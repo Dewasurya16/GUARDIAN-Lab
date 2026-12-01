@@ -1,0 +1,178 @@
+import crypto from "node:crypto";
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { getSocWorkspaceRepository } from "@/features/soc-workspace/repository";
+import {
+  classifyAndResolveRoute,
+  detectSensitiveIndicators,
+  type HybridRouterConfig,
+} from "@/lib/ai/hybrid-router";
+import { getCurrentAnalystSession } from "@/lib/auth/session";
+import {
+  DataClassificationSchema,
+  EmailHeaderAuthSchema,
+} from "@/lib/schemas/security";
+import { analyzeOsintPhishing } from "@/lib/tools/osint-phishing";
+
+export const runtime = "nodejs";
+
+const OsintRouteRequestSchema = z.object({
+  target: z.string().trim().min(1, "Target domain atau URL wajib diisi.").max(2048),
+  declaredClassification: DataClassificationSchema.default("public_ioc"),
+  protectedBrands: z.array(z.string().trim().min(1)).max(50).default([]),
+  includeRdap: z.boolean().default(true),
+  emailHeaders: EmailHeaderAuthSchema.optional(),
+});
+
+function buildSafeRouterConfig(): HybridRouterConfig {
+  const internalDomains = (process.env.INTERNAL_DOMAINS ?? "")
+    .split(",")
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean);
+
+  return {
+    ollamaBaseUrl: process.env.OLLAMA_BASE_URL || "http://127.0.0.1:11434/v1",
+    ollamaModel: process.env.OLLAMA_MODEL || "qwen2.5:14b",
+    cloudProvider: process.env.CLOUD_LLM_PROVIDER === "groq" ? "groq" : "gemini",
+    geminiApiKey: process.env.GEMINI_API_KEY || undefined,
+    geminiModel: process.env.GEMINI_MODEL || "gemini-2.0-flash",
+    groqApiKey: process.env.GROQ_API_KEY || undefined,
+    groqModel: process.env.GROQ_MODEL || "llama-3.3-70b-versatile",
+    internalDomains,
+  };
+}
+
+function redactPrivateIps(text: string, privateIps: string[]): string {
+  let sanitized = text;
+  for (const ip of privateIps) {
+    sanitized = sanitized.split(ip).join("[REDACTED_PRIVATE_IP]");
+  }
+  return sanitized;
+}
+
+export async function POST(request: Request) {
+  const requestId = `req_${crypto.randomUUID()}`;
+  const sessionCheck = await getCurrentAnalystSession();
+
+  if (sessionCheck.status === "unauthenticated") {
+    return NextResponse.json(
+      { error: { code: "UNAUTHENTICATED", message: "Sesi tidak ditemukan.", requestId } },
+      { status: 401 },
+    );
+  }
+  if (sessionCheck.status === "inactive") {
+    return NextResponse.json(
+      { error: { code: "ACCOUNT_INACTIVE", message: sessionCheck.message, requestId } },
+      { status: 403 },
+    );
+  }
+
+  try {
+    const rawBody: unknown = await request.json();
+    const parsed = OsintRouteRequestSchema.safeParse(rawBody);
+
+    if (!parsed.success) {
+      return NextResponse.json(
+        {
+          error: {
+            code: "VALIDATION_ERROR",
+            message: parsed.error.issues[0]?.message ?? "Input OSINT tidak valid.",
+            details: parsed.error.issues.map((issue) => ({
+              field: issue.path.join("."),
+              issue: issue.message,
+            })),
+            requestId,
+          },
+        },
+        { status: 422 },
+      );
+    }
+
+    const routerConfig = buildSafeRouterConfig();
+    const inspectionText = [
+      parsed.data.target,
+      parsed.data.emailHeaders?.fromAddress ?? "",
+      parsed.data.emailHeaders?.replyToAddress ?? "",
+      ...(parsed.data.emailHeaders?.extractedUrls ?? []),
+    ].join("\n");
+
+    const sensitiveReport = detectSensitiveIndicators(
+      inspectionText,
+      routerConfig.internalDomains,
+    );
+
+    // Server-side classification guard: lock internal_sensitive or RFC1918 payloads to local Ollama policy.
+    const routeDecision = classifyAndResolveRoute(
+      {
+        declaredClassification: parsed.data.declaredClassification,
+        contentToInspect: inspectionText,
+      },
+      routerConfig,
+    );
+
+    const isSensitiveLocked =
+      routeDecision.effectiveClassification === "internal_sensitive";
+
+    const safeTarget = sensitiveReport.privateIps.length > 0
+      ? redactPrivateIps(parsed.data.target, sensitiveReport.privateIps)
+      : parsed.data.target;
+
+    const analysis = await analyzeOsintPhishing(
+      {
+        target: parsed.data.target,
+        protectedBrands: parsed.data.protectedBrands,
+        // Never trigger external RDAP lookup if payload is classified internal_sensitive.
+        includeRdap: isSensitiveLocked ? false : parsed.data.includeRdap,
+        emailHeaders: parsed.data.emailHeaders,
+      },
+      {
+        internalDomains: routerConfig.internalDomains,
+      },
+    );
+
+    const repo = getSocWorkspaceRepository();
+    await repo.appendAuditLog({
+      actorId: sessionCheck.session.userId,
+      actorType: "user",
+      action: "osint_phishing_scan_executed",
+      resourceType: "osint_target",
+      resourceId: analysis.etldPlusOne ?? safeTarget,
+      dataClassification: routeDecision.effectiveClassification,
+      modelProvider: routeDecision.primary.provider,
+      modelName: routeDecision.primary.modelName,
+      metadata: {
+        actorRole: sessionCheck.session.role,
+        escalatedFromPublic: routeDecision.escalatedFromPublic,
+        blockedBySsrfGuard: analysis.blockedBySsrfGuard,
+        riskScore: analysis.riskScore,
+        verdict: analysis.verdict,
+        privateIpRedactedCount: sensitiveReport.privateIps.length,
+      },
+    });
+
+    return NextResponse.json(
+      {
+        requestId,
+        data: {
+          analysis,
+          guard: {
+            declaredClassification: routeDecision.declaredClassification,
+            effectiveClassification: routeDecision.effectiveClassification,
+            escalatedFromPublic: routeDecision.escalatedFromPublic,
+            routedProvider: routeDecision.primary.provider,
+            routedModel: routeDecision.primary.modelName,
+            routeReason: routeDecision.routeReason,
+            redactedPrivateIpCount: sensitiveReport.privateIps.length,
+          },
+        },
+      },
+      { status: 200 },
+    );
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Gagal menjalankan analisis OSINT.";
+    return NextResponse.json(
+      { error: { code: "INTERNAL_ERROR", message, requestId } },
+      { status: 500 },
+    );
+  }
+}

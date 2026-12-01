@@ -1,0 +1,117 @@
+import { cookies } from "next/headers";
+import type { VerifiedActor } from "@/features/soc-workspace/types";
+import {
+  AnalystRoleSchema,
+  LoginRequestSchema,
+  SIM_SESSION_COOKIE_NAME,
+  createSimulationCookieValue,
+  parseSimulationCookieValue,
+  resolveMiddlewareAccess,
+  type LoginRequestPayload,
+  type MiddlewareAccessDecision,
+  type MiddlewareAccessInput,
+  type SimulationSessionPayload,
+} from "@/lib/auth/middleware-guard";
+import { isSupabaseConfigured } from "@/lib/db/connection-mode";
+import type { AnalystRole } from "@/lib/db/database.types";
+import { createSupabaseServerClient } from "@/lib/db/supabase-server";
+
+export {
+  AnalystRoleSchema,
+  LoginRequestSchema,
+  SIM_SESSION_COOKIE_NAME,
+  createSimulationCookieValue,
+  parseSimulationCookieValue,
+  resolveMiddlewareAccess,
+  type LoginRequestPayload,
+  type MiddlewareAccessDecision,
+  type MiddlewareAccessInput,
+  type SimulationSessionPayload,
+};
+
+export interface AnalystSession {
+  userId: string;
+  email: string;
+  fullName: string;
+  role: AnalystRole;
+  isActive: true;
+  isSimulation: boolean;
+}
+
+export type AnalystSessionCheck =
+  | { status: "authenticated"; session: AnalystSession }
+  | { status: "inactive"; message: string }
+  | { status: "unauthenticated" };
+
+export const INACTIVE_ACCOUNT_MESSAGE =
+  "Akun Anda berstatus nonaktif atau belum terdaftar sebagai analis SOC. Silakan hubungi Admin SOC instansi untuk aktivasi.";
+
+/**
+ * Resolves and verifies the active analyst session on the server.
+ * Always verifies `user_profiles.is_active === true` and fetches `role` directly
+ * from Supabase when configured; simulation sessions are hard-blocked in production.
+ */
+export async function getCurrentAnalystSession(): Promise<AnalystSessionCheck> {
+  if (isSupabaseConfigured()) {
+    const supabase = await createSupabaseServerClient();
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+
+    if (authError || !user) {
+      return { status: "unauthenticated" };
+    }
+
+    const { data: profile, error: profileError } = await supabase
+      .from("user_profiles")
+      .select("email, full_name, role, is_active")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    if (profileError || !profile || !profile.is_active) {
+      return {
+        status: "inactive",
+        message: INACTIVE_ACCOUNT_MESSAGE,
+      };
+    }
+
+    return {
+      status: "authenticated",
+      session: {
+        userId: user.id,
+        email: profile.email || user.email || "",
+        fullName: profile.full_name || profile.email || "Analis SOC",
+        role: profile.role,
+        isActive: true,
+        isSimulation: false,
+      },
+    };
+  }
+
+  // Hard production guard: never accept simulation cookies in production.
+  if (process.env.NODE_ENV === "production") {
+    return { status: "unauthenticated" };
+  }
+
+  const cookieStore = await cookies();
+  const simRaw = cookieStore.get(SIM_SESSION_COOKIE_NAME)?.value;
+  const simSession = parseSimulationCookieValue(simRaw, process.env.NODE_ENV);
+
+  if (!simSession) {
+    return { status: "unauthenticated" };
+  }
+
+  return {
+    status: "authenticated",
+    session: simSession,
+  };
+}
+
+export function toVerifiedActor(session: AnalystSession): VerifiedActor {
+  return {
+    userId: session.userId,
+    email: session.email,
+    role: session.role,
+  };
+}

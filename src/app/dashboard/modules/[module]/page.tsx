@@ -1,0 +1,45 @@
+import { notFound } from "next/navigation";
+import {
+  ModuleWorkspaceClient,
+  type ModuleSlug,
+} from "@/app/dashboard/modules/[module]/module-workspace-client";
+import { getSocWorkspaceRepository } from "@/features/soc-workspace/repository";
+import { QUEUE_NAMES } from "@/workers/queues";
+
+export const dynamic = "force-dynamic";
+
+const SLUG_TO_QUEUE: Record<ModuleSlug, string> = {
+  "osint-phishing": QUEUE_NAMES.osint_phishing,
+  "malware-scan": QUEUE_NAMES.malware_scan,
+  "web-security": QUEUE_NAMES.web_security,
+  "network-anomaly": QUEUE_NAMES.network_anomaly,
+};
+
+function isModuleSlug(value: string): value is ModuleSlug {
+  return value in SLUG_TO_QUEUE;
+}
+
+export default async function ModuleWorkspacePage({
+  params,
+}: {
+  params: Promise<{ module: string }>;
+}) {
+  const { module: moduleParam } = await params;
+
+  if (!isModuleSlug(moduleParam)) {
+    notFound();
+  }
+
+  const repo = getSocWorkspaceRepository();
+  const incidents = await repo.listIncidents();
+  const defaultIncidentId =
+    incidents[0]?.id ?? "a1000000-0000-4000-8000-000000000001";
+
+  return (
+    <ModuleWorkspaceClient
+      moduleSlug={moduleParam}
+      queueName={SLUG_TO_QUEUE[moduleParam]}
+      defaultIncidentId={defaultIncidentId}
+    />
+  );
+}
