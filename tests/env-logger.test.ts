@@ -79,11 +79,26 @@ describe("Environment Validation (src/lib/env.ts)", () => {
     });
 
     expect(env.LOG_LEVEL).toBe("info");
+    expect(env.AI_ROUTING_MODE).toBe("hybrid");
     expect(env.OLLAMA_BASE_URL).toBe("http://127.0.0.1:11434/v1");
     expect(env.OLLAMA_MODEL).toBe("qwen2.5:14b");
     expect(env.CLOUD_LLM_PROVIDER).toBe("gemini");
+    expect(env.OPENROUTER_BASE_URL).toBe("https://openrouter.ai/api/v1");
     expect(env.REDIS_URL).toBe("redis://127.0.0.1:6379");
     expect(env.INTERNAL_DOMAINS).toEqual([]);
+  });
+
+  it("supports cloud_only routing mode and openrouter provider", () => {
+    const env = parseServerEnv({
+      ...VALID_SERVER_ENV,
+      AI_ROUTING_MODE: "cloud_only",
+      CLOUD_LLM_PROVIDER: "openrouter",
+      OPENROUTER_API_KEY: "test-openrouter-key",
+    });
+
+    expect(env.AI_ROUTING_MODE).toBe("cloud_only");
+    expect(env.CLOUD_LLM_PROVIDER).toBe("openrouter");
+    expect(env.OPENROUTER_API_KEY).toBe("test-openrouter-key");
   });
 
   it("fails fast when SUPABASE_SERVICE_ROLE_KEY is missing", () => {

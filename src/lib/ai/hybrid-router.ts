@@ -2,11 +2,15 @@ import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createGroq } from "@ai-sdk/groq";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import type { LanguageModelV1 } from "ai";
-import { getServerEnv, type CloudLlmProvider } from "@/lib/env";
+import {
+  getServerEnv,
+  type AiRoutingMode,
+  type CloudLlmProvider,
+} from "@/lib/env";
 import { createChildLogger } from "@/lib/logger";
 import type { DataClassification } from "@/lib/schemas/security";
 
-export type ModelProviderKind = "ollama" | "gemini" | "groq";
+export type ModelProviderKind = "ollama" | "gemini" | "groq" | "openrouter";
 
 export interface ModelTarget {
   provider: ModelProviderKind;
@@ -15,6 +19,7 @@ export interface ModelTarget {
 }
 
 export interface HybridRouterConfig {
+  routingMode?: AiRoutingMode;
   ollamaBaseUrl: string;
   ollamaModel: string;
   cloudProvider: CloudLlmProvider;
@@ -22,6 +27,9 @@ export interface HybridRouterConfig {
   geminiModel: string;
   groqApiKey?: string;
   groqModel: string;
+  openrouterApiKey?: string;
+  openrouterModel?: string;
+  openrouterBaseUrl?: string;
   internalDomains: string[];
 }
 
@@ -62,7 +70,8 @@ export interface HybridExecutionResult<T> {
 export type HybridRouterErrorCode =
   | "LOCAL_MODEL_UNAVAILABLE"
   | "ALL_PROVIDERS_UNAVAILABLE"
-  | "CLOUD_BLOCKED_FOR_SENSITIVE";
+  | "CLOUD_BLOCKED_FOR_SENSITIVE"
+  | "CLOUD_PROVIDER_UNCONFIGURED";
 
 export class HybridRouterError extends Error {
   public readonly code: HybridRouterErrorCode;
@@ -205,6 +214,7 @@ export function detectSensitiveIndicators(
 export function loadHybridRouterConfigFromEnv(): HybridRouterConfig {
   const env = getServerEnv();
   return {
+    routingMode: env.AI_ROUTING_MODE,
     ollamaBaseUrl: env.OLLAMA_BASE_URL,
     ollamaModel: env.OLLAMA_MODEL,
     cloudProvider: env.CLOUD_LLM_PROVIDER,
@@ -212,6 +222,9 @@ export function loadHybridRouterConfigFromEnv(): HybridRouterConfig {
     geminiModel: env.GEMINI_MODEL,
     groqApiKey: env.GROQ_API_KEY,
     groqModel: env.GROQ_MODEL,
+    openrouterApiKey: env.OPENROUTER_API_KEY,
+    openrouterModel: env.OPENROUTER_MODEL,
+    openrouterBaseUrl: env.OPENROUTER_BASE_URL,
     internalDomains: env.INTERNAL_DOMAINS,
   };
 }
@@ -224,20 +237,49 @@ function buildOllamaTarget(config: HybridRouterConfig): ModelTarget {
   };
 }
 
-function resolveConfiguredCloudTarget(config: HybridRouterConfig): ModelTarget | null {
-  if (config.cloudProvider === "gemini" && config.geminiApiKey) {
+function buildCloudTargetForProvider(
+  provider: CloudLlmProvider,
+  config: HybridRouterConfig,
+): ModelTarget | null {
+  if (provider === "gemini" && config.geminiApiKey) {
     return {
       provider: "gemini",
       modelName: config.geminiModel,
       isLocal: false,
     };
   }
-  if (config.cloudProvider === "groq" && config.groqApiKey) {
+  if (provider === "groq" && config.groqApiKey) {
     return {
       provider: "groq",
       modelName: config.groqModel,
       isLocal: false,
     };
+  }
+  if (provider === "openrouter" && config.openrouterApiKey) {
+    return {
+      provider: "openrouter",
+      modelName: config.openrouterModel ?? "google/gemini-2.0-flash-001",
+      isLocal: false,
+    };
+  }
+  return null;
+}
+
+function resolveConfiguredCloudTarget(config: HybridRouterConfig): ModelTarget | null {
+  return buildCloudTargetForProvider(config.cloudProvider, config);
+}
+
+function resolveFallbackCloudTarget(
+  config: HybridRouterConfig,
+  excludeProvider: CloudLlmProvider,
+): ModelTarget | null {
+  const candidates: CloudLlmProvider[] = ["groq", "openrouter", "gemini"];
+  for (const candidate of candidates) {
+    if (candidate === excludeProvider) continue;
+    const target = buildCloudTargetForProvider(candidate, config);
+    if (target) {
+      return target;
+    }
   }
   return null;
 }
@@ -246,21 +288,53 @@ export function classifyAndResolveRoute(
   input: HybridRouteInput,
   config: HybridRouterConfig = loadHybridRouterConfigFromEnv(),
 ): HybridRouteDecision {
+  const routingMode: AiRoutingMode = config.routingMode ?? "hybrid";
   const sensitiveReport = detectSensitiveIndicators(
     input.contentToInspect,
     config.internalDomains,
   );
-  const ollamaTarget = buildOllamaTarget(config);
-
-  const mustForceLocal =
+  const escalatedFromPublic =
+    input.declaredClassification === "public_ioc" && sensitiveReport.hasSensitiveData;
+  const effectiveClassification: DataClassification =
     input.declaredClassification === "internal_sensitive" ||
-    sensitiveReport.hasSensitiveData;
+    sensitiveReport.hasSensitiveData
+      ? "internal_sensitive"
+      : "public_ioc";
+
+  if (routingMode === "cloud_only") {
+    const primaryCloud =
+      resolveConfiguredCloudTarget(config) ??
+      resolveFallbackCloudTarget(config, config.cloudProvider);
+
+    if (!primaryCloud) {
+      throw new HybridRouterError(
+        "CLOUD_PROVIDER_UNCONFIGURED",
+        "AI_ROUTING_MODE=cloud_only requires at least one configured cloud API key (GROQ_API_KEY, OPENROUTER_API_KEY, or GEMINI_API_KEY).",
+      );
+    }
+
+    const fallbackCloud = resolveFallbackCloudTarget(
+      config,
+      primaryCloud.provider as CloudLlmProvider,
+    );
+
+    return {
+      declaredClassification: input.declaredClassification,
+      effectiveClassification,
+      escalatedFromPublic,
+      primary: primaryCloud,
+      fallback: fallbackCloud,
+      sensitiveReport,
+      routeReason: fallbackCloud
+        ? `Cloud-only mode active: routed to ${primaryCloud.provider} with ${fallbackCloud.provider} fallback.`
+        : `Cloud-only mode active: routed directly to ${primaryCloud.provider}.`,
+    };
+  }
+
+  const ollamaTarget = buildOllamaTarget(config);
+  const mustForceLocal = effectiveClassification === "internal_sensitive";
 
   if (mustForceLocal) {
-    const escalatedFromPublic =
-      input.declaredClassification === "public_ioc" &&
-      sensitiveReport.hasSensitiveData;
-
     return {
       declaredClassification: input.declaredClassification,
       effectiveClassification: "internal_sensitive",
@@ -327,21 +401,32 @@ export async function executeWithHybridRouter<T>(
   } catch (primaryError) {
     const errorMessage =
       primaryError instanceof Error ? primaryError.message : String(primaryError);
+    const routingMode: AiRoutingMode = config.routingMode ?? "hybrid";
+    const mustFailClosedLocal =
+      routingMode === "hybrid" &&
+      decision.effectiveClassification === "internal_sensitive";
 
-    if (decision.effectiveClassification === "internal_sensitive" || !decision.fallback) {
+    if (mustFailClosedLocal || !decision.fallback) {
       routerLogger.error(
         {
           provider: decision.primary.provider,
           modelName: decision.primary.modelName,
           classification: decision.effectiveClassification,
+          routingMode,
           errorMessage,
         },
-        "Local model execution failed under fail-closed policy",
+        decision.primary.isLocal
+          ? "Local model execution failed under fail-closed policy"
+          : "Cloud model execution failed with no fallback provider configured",
       );
 
       throw new HybridRouterError(
-        "LOCAL_MODEL_UNAVAILABLE",
-        `Local Ollama model (${decision.primary.modelName}) failed for ${decision.effectiveClassification} payload: ${errorMessage}`,
+        decision.primary.isLocal
+          ? "LOCAL_MODEL_UNAVAILABLE"
+          : "ALL_PROVIDERS_UNAVAILABLE",
+        decision.primary.isLocal
+          ? `Local Ollama model (${decision.primary.modelName}) failed for ${decision.effectiveClassification} payload: ${errorMessage}`
+          : `Cloud provider (${decision.primary.provider}) failed (${errorMessage}) with no fallback available.`,
         primaryError,
       );
     }
@@ -350,9 +435,10 @@ export async function executeWithHybridRouter<T>(
       {
         failedProvider: decision.primary.provider,
         fallbackProvider: decision.fallback.provider,
+        routingMode,
         errorMessage,
       },
-      "Cloud provider failed on public_ioc; falling back to local Ollama",
+      "Primary model provider failed; switching to configured fallback provider",
     );
 
     try {
@@ -370,7 +456,7 @@ export async function executeWithHybridRouter<T>(
 
       throw new HybridRouterError(
         "ALL_PROVIDERS_UNAVAILABLE",
-        `Cloud (${decision.primary.provider}) failed (${errorMessage}) and local Ollama fallback failed (${fallbackMessage}).`,
+        `Primary (${decision.primary.provider}) failed (${errorMessage}) and fallback (${decision.fallback.provider}) failed (${fallbackMessage}).`,
         fallbackError,
       );
     }
@@ -393,7 +479,7 @@ export function createLanguageModelForTarget(
   if (target.provider === "gemini") {
     if (!config.geminiApiKey) {
       throw new HybridRouterError(
-        "CLOUD_BLOCKED_FOR_SENSITIVE",
+        "CLOUD_PROVIDER_UNCONFIGURED",
         "GEMINI_API_KEY is missing.",
       );
     }
@@ -401,9 +487,28 @@ export function createLanguageModelForTarget(
     return google(target.modelName);
   }
 
+  if (target.provider === "openrouter") {
+    if (!config.openrouterApiKey) {
+      throw new HybridRouterError(
+        "CLOUD_PROVIDER_UNCONFIGURED",
+        "OPENROUTER_API_KEY is missing.",
+      );
+    }
+    const openrouter = createOpenAICompatible({
+      name: "openrouter",
+      baseURL: config.openrouterBaseUrl ?? "https://openrouter.ai/api/v1",
+      apiKey: config.openrouterApiKey,
+      headers: {
+        "HTTP-Referer": "http://localhost:3000",
+        "X-Title": "GUARDIANS Super App",
+      },
+    });
+    return openrouter(target.modelName);
+  }
+
   if (!config.groqApiKey) {
     throw new HybridRouterError(
-      "CLOUD_BLOCKED_FOR_SENSITIVE",
+      "CLOUD_PROVIDER_UNCONFIGURED",
       "GROQ_API_KEY is missing.",
     );
   }

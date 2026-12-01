@@ -51,7 +51,8 @@ export const LogLevelSchema = z.enum([
   "silent",
 ]);
 
-export const CloudLlmProviderSchema = z.enum(["gemini", "groq"]);
+export const CloudLlmProviderSchema = z.enum(["gemini", "groq", "openrouter"]);
+export const AiRoutingModeSchema = z.enum(["hybrid", "cloud_only"]);
 
 export const PublicEnvSchema = z.object({
   NEXT_PUBLIC_SUPABASE_URL: HttpUrlSchema,
@@ -65,6 +66,8 @@ export const ServerEnvSchema = PublicEnvSchema.extend({
 
   SUPABASE_SERVICE_ROLE_KEY: z.string().trim().min(1, "Required"),
 
+  AI_ROUTING_MODE: AiRoutingModeSchema.default("hybrid"),
+
   OLLAMA_BASE_URL: HttpUrlSchema.default("http://127.0.0.1:11434/v1"),
   OLLAMA_MODEL: z.string().trim().min(1).default("qwen2.5:14b"),
   OLLAMA_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
@@ -74,9 +77,18 @@ export const ServerEnvSchema = PublicEnvSchema.extend({
   GEMINI_MODEL: z.string().trim().min(1).default("gemini-2.0-flash"),
   GROQ_API_KEY: OptionalSecretSchema,
   GROQ_MODEL: z.string().trim().min(1).default("llama-3.3-70b-versatile"),
+  OPENROUTER_API_KEY: OptionalSecretSchema,
+  OPENROUTER_MODEL: z.string().trim().min(1).default("google/gemini-2.0-flash-001"),
+  OPENROUTER_BASE_URL: HttpUrlSchema.default("https://openrouter.ai/api/v1"),
   CLOUD_LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(15_000),
 
   INTERNAL_DOMAINS: InternalDomainsSchema.default([]),
+
+  // Specialized Security & Threat Intelligence APIs (optional — graceful degradation when blank)
+  VIRUSTOTAL_API_KEY: OptionalSecretSchema,
+  ABUSECH_AUTH_KEY: OptionalSecretSchema,
+  URLSCAN_API_KEY: OptionalSecretSchema,
+  SCANNER_TIMEOUT_MS: z.coerce.number().int().positive().default(12_000),
 
   REDIS_URL: RedisUrlSchema.default("redis://127.0.0.1:6379"),
   BULLMQ_PREFIX: z.string().trim().min(1).default("guardians"),
@@ -84,6 +96,7 @@ export const ServerEnvSchema = PublicEnvSchema.extend({
 
 export type LogLevel = z.infer<typeof LogLevelSchema>;
 export type CloudLlmProvider = z.infer<typeof CloudLlmProviderSchema>;
+export type AiRoutingMode = z.infer<typeof AiRoutingModeSchema>;
 export type PublicEnv = z.infer<typeof PublicEnvSchema>;
 export type ServerEnv = z.infer<typeof ServerEnvSchema>;
 

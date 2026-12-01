@@ -21,6 +21,7 @@ describe("Canonical Security Schemas (src/lib/schemas/security.ts)", () => {
       "osint_phishing",
       "malware_scan",
       "web_security",
+      "os_hardening",
       "network_anomaly",
     ]);
     expect(ApprovalStatusSchema.options).toEqual([

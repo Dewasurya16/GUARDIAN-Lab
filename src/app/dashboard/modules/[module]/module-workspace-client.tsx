@@ -10,6 +10,7 @@ export type ModuleSlug =
   | "osint-phishing"
   | "malware-scan"
   | "web-security"
+  | "os-hardening"
   | "network-anomaly";
 
 interface OsintApiResponse {
@@ -30,7 +31,8 @@ interface DispatchApiResponse {
   queueName: string;
   module: string;
   classification: DataClassification;
-  dispatchMode: "bullmq_live" | "validated_simulation";
+  dispatchMode: "bullmq_live" | "direct_live" | "validated_simulation";
+  scanResult?: Record<string, unknown> | null;
 }
 
 interface ModuleWorkspaceClientProps {
@@ -415,6 +417,14 @@ function QueueDispatchWorkspace({
   const [siemProvider, setSiemProvider] = useState<"wazuh" | "opensearch">("wazuh");
   const [sourceIp, setSourceIp] = useState("10.20.4.15");
 
+  const [osFamily, setOsFamily] = useState<"linux" | "windows">("linux");
+  const [hostname, setHostname] = useState("srv-instansi-01");
+  const [osVersion, setOsVersion] = useState("Ubuntu 22.04 LTS");
+  const [configSnapshot, setConfigSnapshot] = useState(
+    "PermitRootLogin yes\nPasswordAuthentication yes\nPermitEmptyPasswords no\nMaxAuthTries 6\nnet.ipv4.ip_forward = 1\nnet.ipv4.tcp_syncookies = 1\nkernel.randomize_va_space = 2\nufw status: inactive",
+  );
+  const [packagesCsv, setPackagesCsv] = useState("openssh-server@1:8.9p1-3ubuntu0.1");
+
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dispatched, setDispatched] = useState<DispatchApiResponse | null>(null);
@@ -437,12 +447,19 @@ function QueueDispatchWorkspace({
         "Jalankan pemeriksaan pasif atau kirim permintaan active scanner berizin (wajib melampirkan approvalId dari persetujuan HITL).",
       policy: "Active Scan Wajib approvalId HITL Terverifikasi",
     },
+    "os-hardening": {
+      code: "Module 04 // CIS Benchmark & OSV CVE",
+      title: "OS Hardening Audit (Linux & Windows Server)",
+      subtitle:
+        "Audit snapshot konfigurasi server terhadap standar CIS Benchmark secara deterministik (tanpa eksekusi shell) + cek CVE nyata via OSV.dev.",
+      policy: "Read-Only Audit + Remediasi Wajib Persetujuan HITL",
+    },
     "network-anomaly": {
-      code: "Module 04 // SIEM Telemetry",
+      code: "Module 04 (Legacy) // SIEM Telemetry",
       title: "Network Anomaly (Konektor SIEM Internal)",
       subtitle:
-        "Korelasi alert SIEM Wazuh atau OpenSearch. Seluruh job dikunci permanen sebagai internal_sensitive (Ollama lokal).",
-      policy: "Permanen internal_sensitive (Ollama Local Only)",
+        "Korelasi alert SIEM Wazuh atau OpenSearch. Gunakan modul OS Hardening untuk audit server terbaru.",
+      policy: "Legacy SIEM Connector",
     },
   };
 
@@ -465,10 +482,10 @@ function QueueDispatchWorkspace({
           fileName: fileName.trim(),
           fileSizeBytes: 2048,
           quarantineStorageKey: storageKey.trim(),
-          classification: "internal_sensitive",
+          classification: "public_ioc",
           enableClamAv: true,
           enableYara: true,
-          allowExternalHashLookup: false,
+          allowExternalHashLookup: true,
         };
       } else if (moduleSlug === "web-security") {
         payload = {
@@ -478,6 +495,30 @@ function QueueDispatchWorkspace({
           mode: webMode,
           classification: "public_ioc",
           ...(approvalId.trim() ? { approvalId: approvalId.trim() } : {}),
+        };
+      } else if (moduleSlug === "os-hardening") {
+        const packages = packagesCsv
+          .split(",")
+          .map((item) => item.trim())
+          .filter(Boolean)
+          .map((entry) => {
+            const [name, version] = entry.split("@");
+            return {
+              name: (name ?? entry).trim(),
+              version: (version ?? "1.0.0").trim(),
+              ecosystem: osFamily === "linux" ? "Ubuntu" : "Windows",
+            };
+          });
+
+        payload = {
+          module: "os_hardening",
+          incidentId: incidentId.trim(),
+          osFamily,
+          hostname: hostname.trim(),
+          osVersion: osVersion.trim(),
+          configSnapshot,
+          packages,
+          classification: "internal_sensitive",
         };
       } else {
         const now = new Date();
@@ -651,6 +692,79 @@ function QueueDispatchWorkspace({
           </div>
         ) : null}
 
+        {moduleSlug === "os-hardening" ? (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="os-family" className="block text-sm font-semibold text-slate-200">
+                Sistem Operasi Target
+              </label>
+              <select
+                id="os-family"
+                value={osFamily}
+                onChange={(event) =>
+                  setOsFamily(event.target.value as "linux" | "windows")
+                }
+                className="mt-1 block min-h-11 w-full rounded-md border border-slate-700 bg-[#060b16] px-3 py-2 text-sm text-white"
+              >
+                <option value="linux">Linux Server (SSH, Sysctl, UFW)</option>
+                <option value="windows">Windows Server (SMBv1, RDP NLA, Defender)</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="os-hostname" className="block text-sm font-semibold text-slate-200">
+                Hostname Server
+              </label>
+              <input
+                id="os-hostname"
+                type="text"
+                required
+                value={hostname}
+                onChange={(event) => setHostname(event.target.value)}
+                className="font-mono-data mt-1 block min-h-11 w-full rounded-md border border-slate-700 bg-[#060b16] px-3 py-2 text-sm text-white"
+              />
+            </div>
+            <div>
+              <label htmlFor="os-version" className="block text-sm font-semibold text-slate-200">
+                Versi OS
+              </label>
+              <input
+                id="os-version"
+                type="text"
+                required
+                value={osVersion}
+                onChange={(event) => setOsVersion(event.target.value)}
+                className="font-mono-data mt-1 block min-h-11 w-full rounded-md border border-slate-700 bg-[#060b16] px-3 py-2 text-sm text-white"
+              />
+            </div>
+            <div>
+              <label htmlFor="os-packages" className="block text-sm font-semibold text-slate-200">
+                Paket untuk Cek CVE OSV.dev (format: nama@versi)
+              </label>
+              <input
+                id="os-packages"
+                type="text"
+                value={packagesCsv}
+                onChange={(event) => setPackagesCsv(event.target.value)}
+                placeholder="openssh-server@1:8.9p1-3ubuntu0.1, nginx@1.18.0"
+                className="font-mono-data mt-1 block min-h-11 w-full rounded-md border border-slate-700 bg-[#060b16] px-3 py-2 text-sm text-white placeholder:text-slate-500"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label htmlFor="os-snapshot" className="block text-sm font-semibold text-slate-200">
+                Snapshot Konfigurasi OS (sshd_config / sysctl / ufw / Windows policy)
+              </label>
+              <textarea
+                id="os-snapshot"
+                rows={6}
+                required
+                value={configSnapshot}
+                onChange={(event) => setConfigSnapshot(event.target.value)}
+                className="font-mono-data mt-1 block w-full rounded-md border border-slate-700 bg-[#060b16] px-3 py-2 text-xs text-slate-100"
+              />
+            </div>
+          </div>
+        ) : null}
+
         {moduleSlug === "network-anomaly" ? (
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
@@ -705,15 +819,22 @@ function QueueDispatchWorkspace({
       {dispatched ? (
         <div
           role="status"
-          className="rounded-xl border border-emerald-500/45 bg-emerald-950/60 p-4 text-sm text-emerald-100 backdrop-blur-md"
+          className="space-y-3 rounded-xl border border-emerald-500/45 bg-emerald-950/60 p-4 text-sm text-emerald-100 backdrop-blur-md"
         >
-          <p className="font-bold text-emerald-300">
-            Job berhasil divalidasi dan dicatat ke log audit.
-          </p>
-          <p className="font-mono-data mt-1 text-xs text-emerald-200/90">
-            Job ID: {dispatched.jobId} | Queue: {dispatched.queueName} | Mode:{" "}
-            {dispatched.dispatchMode}
-          </p>
+          <div>
+            <p className="font-bold text-emerald-300">
+              Scan selesai dijalankan dan dicatat ke log audit.
+            </p>
+            <p className="font-mono-data mt-1 text-xs text-emerald-200/90">
+              Job ID: {dispatched.jobId} | Queue: {dispatched.queueName} | Mode:{" "}
+              {dispatched.dispatchMode}
+            </p>
+          </div>
+          {dispatched.scanResult ? (
+            <pre className="font-mono-data max-h-96 overflow-auto rounded-lg border border-slate-800 bg-[#060b16]/95 p-3 text-xs text-slate-200">
+              {JSON.stringify(dispatched.scanResult, null, 2)}
+            </pre>
+          ) : null}
         </div>
       ) : null}
     </div>

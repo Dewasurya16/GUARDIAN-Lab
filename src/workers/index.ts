@@ -18,6 +18,7 @@ export interface WorkerRegistryHandlers {
   osint_phishing?: SecurityWorkerHandler;
   malware_scan?: SecurityWorkerHandler;
   web_security?: SecurityWorkerHandler;
+  os_hardening?: SecurityWorkerHandler;
   network_anomaly?: SecurityWorkerHandler;
 }
 

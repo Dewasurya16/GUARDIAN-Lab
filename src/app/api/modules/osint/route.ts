@@ -13,6 +13,7 @@ import {
   EmailHeaderAuthSchema,
 } from "@/lib/schemas/security";
 import { analyzeOsintPhishing } from "@/lib/tools/osint-phishing";
+import { enrichOsintWithThreatApis } from "@/lib/tools/threat-intel-enrichment";
 
 export const runtime = "nodejs";
 
@@ -31,13 +32,25 @@ function buildSafeRouterConfig(): HybridRouterConfig {
     .filter(Boolean);
 
   return {
+    routingMode:
+      process.env.AI_ROUTING_MODE === "cloud_only" ? "cloud_only" : "hybrid",
     ollamaBaseUrl: process.env.OLLAMA_BASE_URL || "http://127.0.0.1:11434/v1",
     ollamaModel: process.env.OLLAMA_MODEL || "qwen2.5:14b",
-    cloudProvider: process.env.CLOUD_LLM_PROVIDER === "groq" ? "groq" : "gemini",
+    cloudProvider:
+      process.env.CLOUD_LLM_PROVIDER === "groq"
+        ? "groq"
+        : process.env.CLOUD_LLM_PROVIDER === "openrouter"
+          ? "openrouter"
+          : "gemini",
     geminiApiKey: process.env.GEMINI_API_KEY || undefined,
     geminiModel: process.env.GEMINI_MODEL || "gemini-2.0-flash",
     groqApiKey: process.env.GROQ_API_KEY || undefined,
-    groqModel: process.env.GROQ_MODEL || "llama-3.3-70b-versatile",
+    groqModel: process.env.GROQ_MODEL || "openai/gpt-oss-120b",
+    openrouterApiKey: process.env.OPENROUTER_API_KEY || undefined,
+    openrouterModel:
+      process.env.OPENROUTER_MODEL || "google/gemini-2.0-flash-001",
+    openrouterBaseUrl:
+      process.env.OPENROUTER_BASE_URL || "https://openrouter.ai/api/v1",
     internalDomains,
   };
 }
@@ -130,6 +143,16 @@ export async function POST(request: Request) {
       },
     );
 
+    const externalIntel =
+      !analysis.blockedBySsrfGuard &&
+      !isSensitiveLocked &&
+      analysis.normalizedDomain
+        ? await enrichOsintWithThreatApis(
+            analysis.normalizedDomain,
+            /^\d{1,3}(\.\d{1,3}){3}$/.test(analysis.normalizedDomain),
+          )
+        : null;
+
     const repo = getSocWorkspaceRepository();
     await repo.appendAuditLog({
       actorId: sessionCheck.session.userId,
@@ -147,6 +170,7 @@ export async function POST(request: Request) {
         riskScore: analysis.riskScore,
         verdict: analysis.verdict,
         privateIpRedactedCount: sensitiveReport.privateIps.length,
+        externalSourcesUsed: externalIntel?.sourcesUsed ?? [],
       },
     });
 
@@ -155,6 +179,7 @@ export async function POST(request: Request) {
         requestId,
         data: {
           analysis,
+          externalIntel,
           guard: {
             declaredClassification: routeDecision.declaredClassification,
             effectiveClassification: routeDecision.effectiveClassification,

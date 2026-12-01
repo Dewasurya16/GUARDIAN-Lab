@@ -1,0 +1,190 @@
+import { describe, expect, it, vi } from "vitest";
+import { runMalwareHashScan } from "@/lib/tools/malware-scan";
+import { runOsHardeningAudit } from "@/lib/tools/os-hardening";
+import { runWebSecurityScan } from "@/lib/tools/web-security";
+import { ScanJobPayloadSchema } from "@/workers/queues";
+
+describe("Stage 4C Specialized Scanners & OS Hardening", () => {
+  it("flags malicious hash via MalwareBazaar + VirusTotal and detects double-extension filenames", async () => {
+    const fakeFetch = vi.fn(async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url.includes("mb-api.abuse.ch")) {
+        return new Response(
+          JSON.stringify({
+            query_status: "ok",
+            data: [
+              {
+                signature: "AgentTesla",
+                file_type: "exe",
+                tags: ["stealer", "exe"],
+                first_seen: "2026-11-01 10:00:00",
+              },
+            ],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      if (url.includes("virustotal.com")) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              attributes: {
+                last_analysis_stats: {
+                  malicious: 42,
+                  suspicious: 2,
+                  undetected: 20,
+                  harmless: 0,
+                },
+                popular_threat_classification: {
+                  suggested_threat_label: "trojan.agenttesla/stealer",
+                },
+              },
+            },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      return new Response("{}", { status: 404 });
+    }) as unknown as typeof fetch;
+
+    const report = await runMalwareHashScan(
+      {
+        sha256: "b".repeat(64),
+        fileName: "invoice_tagihan.pdf.exe",
+        allowExternalHashLookup: true,
+      },
+      {
+        fetchImpl: fakeFetch,
+        abuseChAuthKey: "test-abusech",
+        virusTotalApiKey: "test-vt",
+      },
+    );
+
+    expect(report.verdict).toBe("malicious");
+    expect(report.riskScore).toBeGreaterThanOrEqual(92);
+    expect(report.malwareBazaar.found).toBe(true);
+    expect(report.malwareBazaar.signature).toBe("AgentTesla");
+    expect(report.virusTotal.malicious).toBe(42);
+    expect(report.staticSignals.length).toBeGreaterThanOrEqual(1);
+    expect(report.sourcesUsed).toEqual(
+      expect.arrayContaining(["malwarebazaar_abuse_ch", "virustotal_v3"]),
+    );
+  });
+
+  it("blocks private/metadata SSRF targets and grades public web security headers + TLS", async () => {
+    await expect(
+      runWebSecurityScan({ targetUrl: "http://169.254.169.254/latest/meta-data" }),
+    ).rejects.toThrow(/SSRF Guard/);
+
+    const fakeFetch = vi.fn(async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url.includes("urlscan.io")) {
+        return new Response(JSON.stringify({ total: 2, results: [] }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response("<html>ok</html>", {
+        status: 200,
+        headers: {
+          "strict-transport-security": "max-age=31536000; includeSubDomains",
+          "content-security-policy": "default-src 'self'",
+          "x-frame-options": "DENY",
+          "x-content-type-options": "nosniff",
+          "referrer-policy": "strict-origin-when-cross-origin",
+          "permissions-policy": "camera=()",
+        },
+      });
+    }) as unknown as typeof fetch;
+
+    const report = await runWebSecurityScan(
+      { targetUrl: "https://portal.example.org" },
+      {
+        fetchImpl: fakeFetch,
+        dnsLookupImpl: async () => [{ address: "93.184.216.34" }],
+        tlsInspectImpl: async () => ({
+          inspected: true,
+          protocol: "TLSv1.3",
+          subjectCn: "portal.example.org",
+          issuer: "Let's Encrypt",
+          validTo: new Date(Date.now() + 60 * 86_400_000).toISOString(),
+          daysRemaining: 60,
+          isExpired: false,
+        }),
+      },
+    );
+
+    expect(report.grade).toBe("A");
+    expect(report.securityScore).toBe(100);
+    expect(report.tls.protocol).toBe("TLSv1.3");
+    expect(report.sourcesUsed).toEqual(
+      expect.arrayContaining([
+        "http_security_headers",
+        "node_tls_certificate_inspector",
+        "urlscan_io",
+      ]),
+    );
+  });
+
+  it("audits Linux CIS Benchmark controls and queries OSV.dev CVEs for OS Hardening", async () => {
+    const fakeFetch = vi.fn(async () => {
+      return new Response(
+        JSON.stringify({
+          vulns: [
+            {
+              id: "UBUNTU-CVE-2024-6387",
+              summary: "OpenSSH regreSSHion signal handler race condition",
+              aliases: ["CVE-2024-6387"],
+            },
+          ],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }) as unknown as typeof fetch;
+
+    const report = await runOsHardeningAudit(
+      {
+        osFamily: "linux",
+        hostname: "srv-takalar-01",
+        osVersion: "Ubuntu 22.04 LTS",
+        configSnapshot: [
+          "PermitRootLogin yes",
+          "PasswordAuthentication yes",
+          "PermitEmptyPasswords no",
+          "MaxAuthTries 6",
+          "net.ipv4.ip_forward = 1",
+          "net.ipv4.tcp_syncookies = 1",
+          "kernel.randomize_va_space = 2",
+          "ufw status: inactive",
+        ].join("\n"),
+        packages: [
+          { name: "openssh-server", version: "1:8.9p1-3ubuntu0.1", ecosystem: "Ubuntu" },
+        ],
+      },
+      { fetchImpl: fakeFetch },
+    );
+
+    expect(report.riskLevel).toBe("critical");
+    expect(report.failedCount).toBeGreaterThanOrEqual(4);
+    expect(report.cveFindings).toHaveLength(1);
+    expect(report.cveFindings[0]?.aliases).toContain("CVE-2024-6387");
+    expect(report.requiresHitlForRemediation).toBe(true);
+    expect(report.sourcesUsed).toEqual(
+      expect.arrayContaining(["cis_benchmark_linux_rule_engine", "osv_dev_cve_api"]),
+    );
+  });
+
+  it("validates os_hardening payload in ScanJobPayloadSchema", () => {
+    const parsed = ScanJobPayloadSchema.parse({
+      module: "os_hardening",
+      incidentId: "a1000000-0000-4000-8000-000000000001",
+      osFamily: "windows",
+      hostname: "dc-instansi-01",
+      osVersion: "Windows Server 2022",
+      configSnapshot: "SMB1Protocol: False\nUserAuthentication = 1\nMinimumPasswordLength = 14",
+      packages: [],
+    });
+
+    expect(parsed.module).toBe("os_hardening");
+  });
+});

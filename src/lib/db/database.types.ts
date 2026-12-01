@@ -12,6 +12,7 @@ export type SecurityModuleDb =
   | "osint_phishing"
   | "malware_scan"
   | "web_security"
+  | "os_hardening"
   | "network_anomaly";
 export type IncidentSeverityDb = "low" | "medium" | "high" | "critical";
 export type IncidentStatusDb =

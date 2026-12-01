@@ -12,6 +12,7 @@ export const QUEUE_NAMES: Record<SecurityModule, string> = {
   osint_phishing: "guardians-osint",
   malware_scan: "guardians-malware",
   web_security: "guardians-web-scan",
+  os_hardening: "guardians-os-hardening",
   network_anomaly: "guardians-network",
 };
 
@@ -92,10 +93,31 @@ const NetworkAnomalyJobPayloadSchema = z.object({
   limit: z.number().int().min(1).max(500).default(100),
 });
 
+const OsHardeningJobPayloadSchema = z.object({
+  module: z.literal("os_hardening"),
+  incidentId: z.string().uuid(),
+  osFamily: z.enum(["linux", "windows"]).default("linux"),
+  hostname: z.string().trim().min(1).max(255),
+  osVersion: z.string().trim().min(1).max(128),
+  configSnapshot: z.string().trim().min(10).max(50_000),
+  packages: z
+    .array(
+      z.object({
+        name: z.string().trim().min(1).max(128),
+        version: z.string().trim().min(1).max(64),
+        ecosystem: z.string().trim().min(1).max(64).default("Ubuntu"),
+      }),
+    )
+    .max(20)
+    .default([]),
+  classification: DataClassificationSchema.default("internal_sensitive"),
+});
+
 export const ScanJobPayloadSchema = z.union([
   OsintJobPayloadSchema,
   MalwareJobPayloadSchema,
   WebSecurityJobPayloadSchema,
+  OsHardeningJobPayloadSchema,
   NetworkAnomalyJobPayloadSchema,
 ]);
 

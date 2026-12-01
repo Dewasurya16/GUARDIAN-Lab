@@ -145,4 +145,49 @@ describe("Data Classification & RFC1918 Guard (src/lib/ai/hybrid-router.ts)", ()
     expect(invokeTarget).toHaveBeenCalledTimes(1);
     expect(invokeTarget.mock.calls[0]?.[0]?.provider).toBe("ollama");
   });
+
+  it("routes all payloads to Groq with OpenRouter failover when AI_ROUTING_MODE=cloud_only", async () => {
+    const cloudOnlyConfig: HybridRouterConfig = {
+      ...BASE_ROUTER_CONFIG,
+      routingMode: "cloud_only",
+      cloudProvider: "groq",
+      geminiApiKey: undefined,
+      groqApiKey: "test-groq-key",
+      openrouterApiKey: "test-openrouter-key",
+      openrouterModel: "google/gemini-2.0-flash-001",
+    };
+
+    const decision = classifyAndResolveRoute(
+      {
+        declaredClassification: "internal_sensitive",
+        contentToInspect: "Alert on internal host 10.10.1.25",
+      },
+      cloudOnlyConfig,
+    );
+
+    expect(decision.effectiveClassification).toBe("internal_sensitive");
+    expect(decision.primary.provider).toBe("groq");
+    expect(decision.fallback?.provider).toBe("openrouter");
+
+    const invokeTarget = vi.fn(async (target: { provider: string }) => {
+      if (target.provider === "groq") {
+        throw new Error("Groq rate limit");
+      }
+      return { verdict: "ok-from-openrouter" };
+    });
+
+    const outcome = await executeWithHybridRouter(
+      {
+        declaredClassification: "internal_sensitive",
+        contentToInspect: "Alert on internal host 10.10.1.25",
+        runWithTarget: invokeTarget,
+      },
+      cloudOnlyConfig,
+    );
+
+    expect(invokeTarget).toHaveBeenCalledTimes(2);
+    expect(outcome.routedTarget.provider).toBe("openrouter");
+    expect(outcome.fallbackUsed).toBe(true);
+    expect(outcome.value).toEqual({ verdict: "ok-from-openrouter" });
+  });
 });
