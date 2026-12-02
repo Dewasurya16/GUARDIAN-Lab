@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { MalwareForensicsPanel } from "@/app/dashboard/modules/[module]/malware-forensics-panel";
 import type { OsHardeningReport } from "@/features/os-hardening/types";
 import type { AiScanSummary } from "@/lib/ai/scan-summarizer";
 import type { MalwareScanReport } from "@/lib/tools/malware-scan";
@@ -352,6 +353,8 @@ function MalwareResultCard({ report }: { report: MalwareScanReport }) {
           </ul>
         </div>
       ) : null}
+
+      <MalwareForensicsPanel report={report} />
     </div>
   );
 }

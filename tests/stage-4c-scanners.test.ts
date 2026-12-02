@@ -262,5 +262,14 @@ describe("Stage 4C Specialized Scanners & OS Hardening", () => {
       "dokumen/payload.exe",
     );
     expect(zipReport.riskScore).toBeGreaterThanOrEqual(78);
+
+    // Forensics outputs: entropyProfile, hexPreview, MITRE ATT&CK mapping & YARA rule
+    expect(spoofReport.binaryInspection?.entropyProfile?.length).toBeGreaterThanOrEqual(1);
+    expect(spoofReport.binaryInspection?.hexPreview).toContain("4D 5A 90 00");
+    expect(spoofReport.mitreTechniques?.map((t) => t.techniqueId)).toEqual(
+      expect.arrayContaining(["T1036.007", "T1059.001"]),
+    );
+    expect(spoofReport.yaraRule).toContain('import "hash"');
+    expect(spoofReport.yaraRule).toContain(spoofReport.sha256);
   });
 });
