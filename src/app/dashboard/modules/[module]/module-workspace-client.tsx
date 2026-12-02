@@ -1,8 +1,21 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { ClassificationBadge } from "@/components/ui/badges";
-import { ErrorStatePanel, LoadingSkeletonRows } from "@/components/ui/state-views";
+import { ClassificationBadge, SeverityBadge } from "@/components/ui/badges";
+import {
+  EmptyStatePanel,
+  ErrorStatePanel,
+  LoadingSkeletonRows,
+} from "@/components/ui/state-views";
+import {
+  HARDENING_BASELINE_CONTROLS,
+  HARDENING_BENCHMARK_LABELS,
+  HARDENING_DOMAIN_LABELS,
+  type HardeningBenchmarkProfile,
+  type HardeningControlDomain,
+  type HardeningExecutionMode,
+  type HardeningProfileLevel,
+} from "@/features/hardening/types";
 import type { OsintPhishingResult } from "@/features/osint-phishing/types";
 import type { DataClassification } from "@/lib/schemas/security";
 
@@ -10,7 +23,7 @@ export type ModuleSlug =
   | "osint-phishing"
   | "malware-scan"
   | "web-security"
-  | "network-anomaly";
+  | "hardening";
 
 interface OsintApiResponse {
   analysis: OsintPhishingResult;
@@ -46,6 +59,15 @@ export function ModuleWorkspaceClient({
 }: ModuleWorkspaceClientProps) {
   if (moduleSlug === "osint-phishing") {
     return <OsintPhishingWorkspace queueName={queueName} />;
+  }
+
+  if (moduleSlug === "hardening") {
+    return (
+      <HardeningWorkspace
+        queueName={queueName}
+        defaultIncidentId={defaultIncidentId}
+      />
+    );
   }
 
   return (
@@ -396,6 +418,363 @@ function OsintPhishingWorkspace({ queueName }: { queueName: string }) {
   );
 }
 
+function HardeningWorkspace({
+  queueName,
+  defaultIncidentId,
+}: {
+  queueName: string;
+  defaultIncidentId: string;
+}) {
+  const [incidentId, setIncidentId] = useState(defaultIncidentId);
+  const [targetHost, setTargetHost] = useState("10.20.4.15");
+  const [benchmarkProfile, setBenchmarkProfile] =
+    useState<HardeningBenchmarkProfile>("cis_linux");
+  const [mode, setMode] = useState<HardeningExecutionMode>("audit_only");
+  const [profileLevel, setProfileLevel] = useState<HardeningProfileLevel>("level_1");
+  const [selectedDomains, setSelectedDomains] = useState<HardeningControlDomain[]>(
+    HARDENING_BENCHMARK_LABELS.cis_linux.defaultDomains,
+  );
+
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [dispatched, setDispatched] = useState<DispatchApiResponse | null>(null);
+
+  const allDomains = Object.keys(HARDENING_DOMAIN_LABELS) as HardeningControlDomain[];
+  const activeProfileMeta = HARDENING_BENCHMARK_LABELS[benchmarkProfile];
+  const previewControls = selectedDomains.flatMap(
+    (domain) => HARDENING_BASELINE_CONTROLS[domain],
+  );
+
+  function handleProfileChange(nextProfile: HardeningBenchmarkProfile) {
+    setBenchmarkProfile(nextProfile);
+    setSelectedDomains(HARDENING_BENCHMARK_LABELS[nextProfile].defaultDomains);
+    setError(null);
+  }
+
+  function handleToggleDomain(domain: HardeningControlDomain) {
+    setSelectedDomains((prev) =>
+      prev.includes(domain) ? prev.filter((item) => item !== domain) : [...prev, domain],
+    );
+  }
+
+  async function handleDispatch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    setDispatched(null);
+
+    if (selectedDomains.length === 0) {
+      setError("Pilih minimal satu domain kontrol hardening sebelum mengirim job.");
+      return;
+    }
+
+    setSubmitting(true);
+
+    try {
+      const response = await fetch("/api/modules/dispatch", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          module: "hardening",
+          incidentId: incidentId.trim(),
+          targetHost: targetHost.trim(),
+          benchmarkProfile,
+          mode,
+          profileLevel,
+          controlDomains: selectedDomains,
+          classification: "internal_sensitive",
+        }),
+      });
+
+      const body = (await response.json()) as {
+        data?: DispatchApiResponse;
+        error?: { message?: string };
+      };
+
+      if (!response.ok || !body.data) {
+        throw new Error(body.error?.message ?? "Validasi payload hardening ditolak.");
+      }
+
+      setDispatched(body.data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal mengirim job hardening.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <p className="font-mono-data text-xs font-semibold tracking-[0.2em] text-teal-400 uppercase">
+          Module 04 // OS &amp; Server Hardening
+        </p>
+        <div className="mt-1 flex flex-wrap items-center gap-2.5">
+          <h1 className="text-2xl font-bold tracking-tight text-white">Hardening</h1>
+          <span className="font-mono-data rounded-md border border-slate-700 bg-[#0b1220] px-2.5 py-0.5 text-xs font-semibold text-teal-300">
+            {queueName}
+          </span>
+        </div>
+        <p className="mt-1 text-sm text-slate-400">
+          Audit konfigurasi keamanan OS &amp; server (CIS Linux, SSH &amp; Firewall, Web Server
+          Nginx/Apache) serta pembuatan rekomendasi skrip hardening dry-run. Seluruh job dikunci
+          permanen sebagai internal_sensitive (Ollama lokal).
+        </p>
+        <p className="mt-2 inline-flex rounded-md border border-teal-500/40 bg-teal-950/60 px-2.5 py-1 text-xs font-semibold text-teal-200">
+          Kebijakan Modul: Permanen internal_sensitive (Ollama Local Only) + Zero Shell Exec
+        </p>
+      </div>
+
+      <form
+        onSubmit={handleDispatch}
+        className="space-y-4 rounded-xl border border-slate-800 bg-[#0b1220]/90 p-5 backdrop-blur-md"
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label
+              htmlFor="hardening-incident-id"
+              className="block text-sm font-semibold text-slate-200"
+            >
+              Incident ID (UUID)
+            </label>
+            <input
+              id="hardening-incident-id"
+              type="text"
+              required
+              value={incidentId}
+              onChange={(event) => setIncidentId(event.target.value)}
+              className="font-mono-data mt-1 block min-h-11 w-full rounded-md border border-slate-700 bg-[#060b16] px-3 py-2 text-sm text-white focus:border-teal-400 focus:outline-2 focus:outline-teal-400"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="hardening-target-host"
+              className="block text-sm font-semibold text-slate-200"
+            >
+              Target Host / IP Server Internal
+            </label>
+            <input
+              id="hardening-target-host"
+              type="text"
+              required
+              value={targetHost}
+              onChange={(event) => setTargetHost(event.target.value)}
+              placeholder="Contoh: 10.20.4.15 atau srv-web-01.internal"
+              className="font-mono-data mt-1 block min-h-11 w-full rounded-md border border-slate-700 bg-[#060b16] px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-teal-400 focus:outline-2 focus:outline-teal-400"
+            />
+          </div>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div>
+            <label
+              htmlFor="hardening-benchmark"
+              className="block text-sm font-semibold text-slate-200"
+            >
+              Profil Benchmark
+            </label>
+            <select
+              id="hardening-benchmark"
+              value={benchmarkProfile}
+              onChange={(event) =>
+                handleProfileChange(event.target.value as HardeningBenchmarkProfile)
+              }
+              className="mt-1 block min-h-11 w-full rounded-md border border-slate-700 bg-[#060b16] px-3 py-2 text-sm text-white focus:border-teal-400 focus:outline-2 focus:outline-teal-400"
+            >
+              <option value="cis_linux">CIS Linux Benchmark</option>
+              <option value="ssh_firewall">SSH &amp; Firewall Policy</option>
+              <option value="web_server">Web Server (Nginx / Apache)</option>
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="hardening-mode"
+              className="block text-sm font-semibold text-slate-200"
+            >
+              Mode Eksekusi
+            </label>
+            <select
+              id="hardening-mode"
+              value={mode}
+              onChange={(event) =>
+                setMode(event.target.value as HardeningExecutionMode)
+              }
+              className="mt-1 block min-h-11 w-full rounded-md border border-slate-700 bg-[#060b16] px-3 py-2 text-sm text-white focus:border-teal-400 focus:outline-2 focus:outline-teal-400"
+            >
+              <option value="audit_only">Audit Pasif (Compliance Check)</option>
+              <option value="generate_remediation">
+                Audit + Rekomendasi Skrip Hardening (Dry-Run)
+              </option>
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="hardening-level"
+              className="block text-sm font-semibold text-slate-200"
+            >
+              Level Profil CIS
+            </label>
+            <select
+              id="hardening-level"
+              value={profileLevel}
+              onChange={(event) =>
+                setProfileLevel(event.target.value as HardeningProfileLevel)
+              }
+              className="mt-1 block min-h-11 w-full rounded-md border border-slate-700 bg-[#060b16] px-3 py-2 text-sm text-white focus:border-teal-400 focus:outline-2 focus:outline-teal-400"
+            >
+              <option value="level_1">Level 1 (Server Standar)</option>
+              <option value="level_2">Level 2 (Ketat / High Security)</option>
+            </select>
+          </div>
+        </div>
+
+        <p className="rounded-lg border border-slate-800 bg-[#060b16] px-3.5 py-2.5 text-xs leading-relaxed text-slate-300">
+          <strong className="text-teal-300">{activeProfileMeta.label}:</strong>{" "}
+          {activeProfileMeta.summary}
+        </p>
+
+        <fieldset className="rounded-lg border border-slate-800 bg-[#060b16] p-3.5">
+          <legend className="px-1 text-xs font-bold tracking-wider text-slate-300 uppercase">
+            Cakupan Domain Kontrol Hardening ({selectedDomains.length} dipilih)
+          </legend>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {allDomains.map((domain) => {
+              const checked = selectedDomains.includes(domain);
+              const meta = HARDENING_DOMAIN_LABELS[domain];
+              return (
+                <label
+                  key={domain}
+                  className={`flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition ${
+                    checked
+                      ? "border-teal-500/50 bg-teal-950/50 text-teal-200"
+                      : "border-slate-800 bg-[#0b1220] text-slate-300 hover:border-slate-700"
+                  }`}
+                >
+                  <span className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => handleToggleDomain(domain)}
+                      className="h-4 w-4 accent-teal-500"
+                    />
+                    <span>{meta.label}</span>
+                  </span>
+                  <span className="font-mono-data rounded bg-slate-900 px-1.5 py-0.5 text-[10px] text-slate-400">
+                    {meta.shortTag}
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+
+        <button
+          type="submit"
+          disabled={submitting}
+          className="inline-flex min-h-11 items-center rounded-lg bg-teal-500 px-5 py-2 text-sm font-bold text-slate-950 transition hover:bg-teal-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-300 disabled:opacity-60"
+        >
+          {submitting
+            ? "Memvalidasi & Mengirim Job Hardening..."
+            : mode === "audit_only"
+              ? "Jalankan Audit Hardening"
+              : "Kirim Audit & Susun Rekomendasi Hardening"}
+        </button>
+      </form>
+
+      {submitting ? (
+        <LoadingSkeletonRows
+          rows={2}
+          label="Memvalidasi payload hardening dan mengirim ke antrean worker lokal..."
+        />
+      ) : null}
+
+      {error ? (
+        <ErrorStatePanel title="Validasi job hardening ditolak" message={error} />
+      ) : null}
+
+      {dispatched && !submitting ? (
+        <div
+          role="status"
+          className="space-y-2 rounded-xl border border-emerald-500/45 bg-emerald-950/60 p-4 text-sm text-emerald-100 backdrop-blur-md"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="font-bold text-emerald-300">
+              Job Hardening berhasil divalidasi dan dicatat ke log audit.
+            </p>
+            <ClassificationBadge classification={dispatched.classification} />
+          </div>
+          <p className="font-mono-data text-xs text-emerald-200/90">
+            Job ID: {dispatched.jobId} | Queue: {dispatched.queueName} | Target: {targetHost} |
+            Mode: {dispatched.dispatchMode}
+          </p>
+          <p className="text-xs text-emerald-200/80">
+            Rekomendasi konfigurasi hanya bersifat dry-run untuk verifikasi analis, tanpa
+            eksekusi shell otomatis pada server target.
+          </p>
+        </div>
+      ) : null}
+
+      <section className="space-y-4 rounded-xl border border-slate-800 bg-[#0b1220]/90 p-5 backdrop-blur-md">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+          <div>
+            <h2 className="text-base font-bold text-white">
+              Pratinjau Baseline Kontrol ({previewControls.length} Cek)
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-400">
+              Daftar kontrol keamanan yang akan dievaluasi untuk profil{" "}
+              <span className="font-semibold text-slate-200">{activeProfileMeta.label}</span> (
+              {profileLevel === "level_1" ? "Level 1" : "Level 2"}).
+            </p>
+          </div>
+          <span className="font-mono-data rounded-md border border-slate-700 bg-[#060b16] px-2.5 py-1 text-[11px] font-semibold text-teal-300 uppercase">
+            {mode === "audit_only" ? "Read-Only Audit" : "Audit + Dry-Run Remediation"}
+          </span>
+        </div>
+
+        {previewControls.length === 0 ? (
+          <EmptyStatePanel
+            title="Belum ada domain kontrol dipilih"
+            description="Centang minimal satu domain kontrol hardening di atas untuk melihat daftar pemeriksaan baseline."
+          />
+        ) : (
+          <div className="space-y-3">
+            {previewControls.map((control) => (
+              <div
+                key={control.controlId}
+                className="rounded-lg border border-slate-800 bg-[#060b16] p-3.5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono-data rounded bg-slate-900 px-2 py-0.5 text-xs font-bold text-teal-300">
+                      {control.controlId}
+                    </span>
+                    <span className="font-mono-data text-[11px] text-slate-400 uppercase">
+                      {HARDENING_DOMAIN_LABELS[control.domain].shortTag}
+                    </span>
+                  </div>
+                  <SeverityBadge severity={control.severity} />
+                </div>
+                <p className="mt-2 text-sm font-semibold text-white">{control.title}</p>
+                <p className="font-mono-data mt-1.5 text-xs text-slate-300">
+                  Baseline: {control.baselineExpectation}
+                </p>
+                {mode === "generate_remediation" ? (
+                  <p className="mt-2 rounded border border-teal-500/30 bg-teal-950/35 px-2.5 py-1.5 text-xs text-teal-200">
+                    <strong className="text-teal-300">Panduan Dry-Run:</strong>{" "}
+                    {control.dryRunGuidance}
+                  </p>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
 function QueueDispatchWorkspace({
   moduleSlug,
   queueName,
@@ -412,15 +791,12 @@ function QueueDispatchWorkspace({
   );
   const [approvalId, setApprovalId] = useState("");
 
-  const [siemProvider, setSiemProvider] = useState<"wazuh" | "opensearch">("wazuh");
-  const [sourceIp, setSourceIp] = useState("10.20.4.15");
-
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dispatched, setDispatched] = useState<DispatchApiResponse | null>(null);
 
   const META: Record<
-    Exclude<ModuleSlug, "osint-phishing">,
+    Exclude<ModuleSlug, "osint-phishing" | "hardening">,
     { code: string; title: string; subtitle: string; policy: string }
   > = {
     "malware-scan": {
@@ -437,16 +813,9 @@ function QueueDispatchWorkspace({
         "Jalankan pemeriksaan pasif atau kirim permintaan active scanner berizin (wajib melampirkan approvalId dari persetujuan HITL).",
       policy: "Active Scan Wajib approvalId HITL Terverifikasi",
     },
-    "network-anomaly": {
-      code: "Module 04 // SIEM Telemetry",
-      title: "Network Anomaly (Konektor SIEM Internal)",
-      subtitle:
-        "Korelasi alert SIEM Wazuh atau OpenSearch. Seluruh job dikunci permanen sebagai internal_sensitive (Ollama lokal).",
-      policy: "Permanen internal_sensitive (Ollama Local Only)",
-    },
   };
 
-  const info = META[moduleSlug as Exclude<ModuleSlug, "osint-phishing">];
+  const info = META[moduleSlug as Exclude<ModuleSlug, "osint-phishing" | "hardening">];
 
   async function handleDispatch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -470,7 +839,7 @@ function QueueDispatchWorkspace({
           enableYara: true,
           allowExternalHashLookup: false,
         };
-      } else if (moduleSlug === "web-security") {
+      } else {
         payload = {
           module: "web_security",
           incidentId: incidentId.trim(),
@@ -478,19 +847,6 @@ function QueueDispatchWorkspace({
           mode: webMode,
           classification: "public_ioc",
           ...(approvalId.trim() ? { approvalId: approvalId.trim() } : {}),
-        };
-      } else {
-        const now = new Date();
-        const oneHourAgo = new Date(now.getTime() - 60 * 60 * 1000);
-        payload = {
-          module: "network_anomaly",
-          incidentId: incidentId.trim(),
-          siemProvider,
-          classification: "internal_sensitive",
-          timeRangeStartIso: oneHourAgo.toISOString(),
-          timeRangeEndIso: now.toISOString(),
-          sourceIp: sourceIp.trim() || undefined,
-          limit: 50,
         };
       }
 
@@ -646,42 +1002,6 @@ function QueueDispatchWorkspace({
                 onChange={(event) => setApprovalId(event.target.value)}
                 placeholder="Kosongkan untuk pasif; isi UUID untuk active scan"
                 className="font-mono-data mt-1 block min-h-11 w-full rounded-md border border-slate-700 bg-[#060b16] px-3 py-2 text-sm text-white placeholder:text-slate-500"
-              />
-            </div>
-          </div>
-        ) : null}
-
-        {moduleSlug === "network-anomaly" ? (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="siem-provider"
-                className="block text-sm font-semibold text-slate-200"
-              >
-                Konektor SIEM Internal
-              </label>
-              <select
-                id="siem-provider"
-                value={siemProvider}
-                onChange={(event) =>
-                  setSiemProvider(event.target.value as "wazuh" | "opensearch")
-                }
-                className="mt-1 block min-h-11 w-full rounded-md border border-slate-700 bg-[#060b16] px-3 py-2 text-sm text-white"
-              >
-                <option value="wazuh">Wazuh SIEM</option>
-                <option value="opensearch">OpenSearch Security</option>
-              </select>
-            </div>
-            <div>
-              <label htmlFor="siem-ip" className="block text-sm font-semibold text-slate-200">
-                Filter IP Internal Sumber (Opsional)
-              </label>
-              <input
-                id="siem-ip"
-                type="text"
-                value={sourceIp}
-                onChange={(event) => setSourceIp(event.target.value)}
-                className="font-mono-data mt-1 block min-h-11 w-full rounded-md border border-slate-700 bg-[#060b16] px-3 py-2 text-sm text-white"
               />
             </div>
           </div>

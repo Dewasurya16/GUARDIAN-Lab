@@ -255,9 +255,9 @@ export function buildSecurityTriageGraph(deps: AgentWorkflowDeps = {}) {
         routerConfig,
       );
 
-      // Defense-in-depth: SIEM network_anomaly telemetry is always locked to local Ollama.
+      // Defense-in-depth: OS/server hardening jobs are always locked to local Ollama.
       if (
-        state.request.module === "network_anomaly" &&
+        state.request.module === "hardening" &&
         routeDecision.effectiveClassification !== "internal_sensitive"
       ) {
         const forcedDecision = classifyAndResolveRoute(

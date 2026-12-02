@@ -165,9 +165,9 @@ describe("LangGraph.js Security Triage Workflow (src/lib/ai/agent-workflow.ts)",
     const output = await runSecurityTriageWorkflow(
       {
         incidentId: "11111111-1111-4111-8111-111111111111",
-        title: "Suspicious lateral scan",
-        description: "Host 10.10.20.55 probed internal SSH services",
-        module: "network_anomaly",
+        title: "Server SSH hardening audit",
+        description: "Host 10.10.20.55 requires CIS Linux and SSH hardening review",
+        module: "hardening",
         declaredClassification: "public_ioc",
         iocs: [{ iocType: "ip", value: "10.10.20.55" }],
       },

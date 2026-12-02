@@ -35,7 +35,7 @@ Panduan sistem desain resmi untuk seluruh tim pengembang GUARDIANS Super App: me
 1. **Makna Fungsional (Purpose-Gated 3D)**:
    - Inti Geodesik Teal merepresentasikan **Zona Privat Instansi & Ollama Lokal (`internal_sensitive`)**.
    - Cincin Orbital merepresentasikan **Perisai RLS, SSRF & RFC1918 Guard**.
-   - Simpul Satelit merepresentasikan **4 Modul Sensor Keamanan (OSINT, Malware, Web, SIEM)**.
+   - Simpul Satelit merepresentasikan **4 Modul Sensor Keamanan (OSINT, Malware, Web, Hardening)**.
 2. **Isolasi Performa & Memori**:
    - Wajib dimuat secara *client-only* (`next/dynamic` dengan `ssr: false` atau mount di `useEffect`) dengan pembersihan penuh `geometry.dispose()`, `material.dispose()`, dan `renderer.dispose()` saat komponen dilepas.
    - Wajib memiliki fallback SVG/UI bersih apabila WebGL dinonaktifkan di browser pengguna.

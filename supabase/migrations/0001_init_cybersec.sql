@@ -19,7 +19,7 @@ CREATE TYPE public.security_module AS ENUM (
   'osint_phishing',
   'malware_scan',
   'web_security',
-  'network_anomaly'
+  'hardening'
 );
 
 CREATE TYPE public.incident_severity AS ENUM (

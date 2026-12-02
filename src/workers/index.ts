@@ -18,7 +18,7 @@ export interface WorkerRegistryHandlers {
   osint_phishing?: SecurityWorkerHandler;
   malware_scan?: SecurityWorkerHandler;
   web_security?: SecurityWorkerHandler;
-  network_anomaly?: SecurityWorkerHandler;
+  hardening?: SecurityWorkerHandler;
 }
 
 const workerLogger = createChildLogger({ component: "bullmq-worker-registry" });

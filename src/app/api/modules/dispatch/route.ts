@@ -72,13 +72,22 @@ export async function POST(request: Request) {
       resourceType: "scan_job",
       resourceId: jobId,
       dataClassification: parsed.data.classification,
-      modelProvider: parsed.data.module === "network_anomaly" ? "ollama" : null,
+      modelProvider: parsed.data.module === "hardening" ? "ollama" : null,
       modelName: null,
       metadata: {
         actorRole: sessionCheck.session.role,
         module: parsed.data.module,
         queueName,
         dispatchMode: mode,
+        ...(parsed.data.module === "hardening"
+          ? {
+              targetHost: parsed.data.targetHost,
+              benchmarkProfile: parsed.data.benchmarkProfile,
+              mode: parsed.data.mode,
+              profileLevel: parsed.data.profileLevel,
+              controlDomains: parsed.data.controlDomains,
+            }
+          : {}),
       },
     });
 

@@ -9,7 +9,7 @@ export interface LandingQueueNames {
   osint_phishing: string;
   malware_scan: string;
   web_security: string;
-  network_anomaly: string;
+  hardening: string;
 }
 
 interface FeaturedModuleCard {
@@ -58,13 +58,13 @@ const FEATURED_MODULES: FeaturedModuleCard[] = [
     policyLabel: "ACTIVE SCAN WAJIB APPROVED",
   },
   {
-    slug: "network-anomaly",
+    slug: "hardening",
     code: "04",
-    tags: "WAZUH • OPENSEARCH • RFC1918 • MITRE ATT&CK",
-    title: "Network Anomaly SIEM",
+    tags: "CIS LINUX • SSH & FIREWALL • NGINX/APACHE • OLLAMA",
+    title: "Hardening",
     subtitle:
-      "Korelasi alert jaringan internal & pergerakan lateral yang dikunci permanen sebagai internal_sensitive pada Ollama lokal.",
-    queueKey: "network_anomaly",
+      "Audit konfigurasi keamanan OS & server (CIS Linux, SSH/Firewall, Web Server) serta rekomendasi skrip hardening dry-run pada Ollama lokal.",
+    queueKey: "hardening",
     accentHex: "#14b8a6",
     policyLabel: "PERMANEN LOKAL (OLLAMA ONLY)",
   },
@@ -541,8 +541,8 @@ export function LusionGuardiansLanding({
                   <p className="text-base leading-relaxed text-slate-300">
                     Saat Anda melakukan scroll, cincin pelindung 3D di latar belakang mekar
                     memperlihatkan inti lokal Ollama. Setiap indikator jaringan privat RFC1918,
-                    log SIEM internal, dan artefak sensitif terkunci di dalam perimeter lokal
-                    instansi tanpa pernah keluar ke cloud.
+                    baseline hardening server internal, dan artefak sensitif terkunci di dalam
+                    perimeter lokal instansi tanpa pernah keluar ke cloud.
                   </p>
 
                   <div className="flex flex-wrap gap-3">
@@ -573,7 +573,7 @@ export function LusionGuardiansLanding({
                     <p className="font-mono-data text-3xl font-bold text-teal-400">4</p>
                     <p className="mt-1.5 text-sm font-semibold text-white">Antrean BullMQ</p>
                     <p className="mt-1 text-xs leading-relaxed text-slate-400">
-                      Worker terisolasi untuk OSINT, Malware, Web, dan SIEM.
+                      Worker terisolasi untuk OSINT, Malware, Web, dan Hardening.
                     </p>
                   </div>
                 </ScrollReveal3D>

@@ -13,7 +13,7 @@ describe("Three.js Tactical Scene Math (src/components/three/scene-math.ts)", ()
       "osint-phishing",
       "malware-scan",
       "web-security",
-      "network-anomaly",
+      "hardening",
     ]);
 
     for (const node of nodes) {

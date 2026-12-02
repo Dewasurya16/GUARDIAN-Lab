@@ -400,7 +400,7 @@ export function IncidentsClient() {
                     <option value="osint_phishing">OSINT &amp; Phishing</option>
                     <option value="malware_scan">Malware Scan</option>
                     <option value="web_security">Web Security</option>
-                    <option value="network_anomaly">Network Anomaly</option>
+                    <option value="hardening">Hardening</option>
                   </select>
                 </div>
               </div>

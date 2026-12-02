@@ -68,14 +68,14 @@ function createInitialSeedState(): SimulationPersistedState {
       {
         id: incidentTwoId,
         code: "INC-2026-002",
-        title: "[SIMULASI] Anomali koneksi SSH berulang pada segmen internal 10.20.4.0/24",
+        title: "[SIMULASI] Audit hardening SSH & firewall pada server internal 10.20.4.15",
         description:
-          "Korelasi alert SIEM Wazuh menunjukkan pemindaian port dari workstation internal ke server basis data.",
+          "Pemeriksaan baseline CIS Linux mendeteksi konfigurasi PermitRootLogin aktif dan aturan firewall belum default-deny.",
         severity: "critical",
         status: "investigating",
         dataClassification: "internal_sensitive",
-        sourceModule: "network_anomaly",
-        summary: "Seluruh payload dikunci ke Ollama lokal karena mengandung IP RFC1918.",
+        sourceModule: "hardening",
+        summary: "Seluruh payload hardening dikunci ke Ollama lokal karena mengandung IP RFC1918.",
         createdBy: "00000000-0000-4000-8000-000000000001",
         createdAt: now,
         updatedAt: now,
@@ -189,7 +189,22 @@ function readPersistedState(filePath: string): SimulationPersistedState {
       Array.isArray(parsed.approvals) &&
       Array.isArray(parsed.auditLogs)
     ) {
-      return parsed;
+      let migrated = false;
+      const normalizedIncidents = parsed.incidents.map((incident) => {
+        if ((incident.sourceModule as string) === "network_anomaly") {
+          migrated = true;
+          return { ...incident, sourceModule: "hardening" as const };
+        }
+        return incident;
+      });
+      const normalizedState: SimulationPersistedState = {
+        ...parsed,
+        incidents: normalizedIncidents,
+      };
+      if (migrated) {
+        writePersistedState(filePath, normalizedState);
+      }
+      return normalizedState;
     }
   } catch {
     // Fall through to clean re-seed if local dev file was corrupted mid-edit.

@@ -12,7 +12,8 @@ describe("BullMQ Security Queues (src/workers/queues.ts)", () => {
     expect(getQueueNameForModule("osint_phishing")).toBe(QUEUE_NAMES.osint_phishing);
     expect(getQueueNameForModule("malware_scan")).toBe(QUEUE_NAMES.malware_scan);
     expect(getQueueNameForModule("web_security")).toBe(QUEUE_NAMES.web_security);
-    expect(getQueueNameForModule("network_anomaly")).toBe(QUEUE_NAMES.network_anomaly);
+    expect(getQueueNameForModule("hardening")).toBe("hardening");
+    expect(getQueueNameForModule("hardening")).toBe(QUEUE_NAMES.hardening);
   });
 
   it("enforces HITL approvalId when enqueueing authorized_active_scan web jobs", () => {
@@ -38,7 +39,7 @@ describe("BullMQ Security Queues (src/workers/queues.ts)", () => {
     expect(validActive.module).toBe("web_security");
   });
 
-  it("validates malware SHA-256 payload and locks network_anomaly to internal_sensitive", () => {
+  it("validates malware SHA-256 payload and locks hardening jobs to internal_sensitive", () => {
     expect(() =>
       ScanJobPayloadSchema.parse({
         module: "malware_scan",
@@ -53,14 +54,29 @@ describe("BullMQ Security Queues (src/workers/queues.ts)", () => {
 
     expect(() =>
       ScanJobPayloadSchema.parse({
-        module: "network_anomaly",
+        module: "hardening",
         incidentId: "11111111-1111-4111-8111-111111111111",
-        siemProvider: "wazuh",
+        targetHost: "10.20.4.15",
+        benchmarkProfile: "cis_linux",
+        mode: "audit_only",
+        profileLevel: "level_1",
+        controlDomains: ["ssh_access", "firewall_ports"],
         classification: "public_ioc",
-        timeRangeStartIso: "2026-12-01T00:00:00.000Z",
-        timeRangeEndIso: "2026-12-01T01:00:00.000Z",
       }),
     ).toThrow();
+
+    const validHardening = ScanJobPayloadSchema.parse({
+      module: "hardening",
+      incidentId: "11111111-1111-4111-8111-111111111111",
+      targetHost: "10.20.4.15",
+      benchmarkProfile: "ssh_firewall",
+      mode: "generate_remediation",
+      profileLevel: "level_2",
+      controlDomains: ["ssh_access", "firewall_ports"],
+      classification: "internal_sensitive",
+    });
+
+    expect(validHardening.module).toBe("hardening");
   });
 
   it("enqueues validated jobs with exponential backoff defaults via queue adapter", async () => {
@@ -100,5 +116,32 @@ describe("BullMQ Security Queues (src/workers/queues.ts)", () => {
         priority: 2,
       }),
     );
+  });
+
+  it("enqueues hardening jobs to the dedicated 'hardening' queue without prefix", async () => {
+    const addSpy = vi.fn(async () => ({ id: "hardening-job-401" }));
+
+    const result = await enqueueSecurityScanJob(
+      {
+        module: "hardening",
+        incidentId: "11111111-1111-4111-8111-111111111111",
+        targetHost: "10.20.4.15",
+        benchmarkProfile: "cis_linux",
+        mode: "audit_only",
+        profileLevel: "level_1",
+        controlDomains: ["ssh_access", "firewall_ports", "kernel_sysctl"],
+        classification: "internal_sensitive",
+      },
+      {
+        queueResolver: () => ({ add: addSpy }),
+      },
+    );
+
+    expect(result).toEqual({
+      jobId: "hardening-job-401",
+      queueName: "hardening",
+      module: "hardening",
+    });
+    expect(addSpy).toHaveBeenCalledTimes(1);
   });
 });

@@ -12,7 +12,7 @@ export const QUEUE_NAMES: Record<SecurityModule, string> = {
   osint_phishing: "guardians-osint",
   malware_scan: "guardians-malware",
   web_security: "guardians-web-scan",
-  network_anomaly: "guardians-network",
+  hardening: "hardening",
 };
 
 export const DEFAULT_JOB_OPTIONS: JobsOptions = {
@@ -77,26 +77,34 @@ const WebSecurityJobPayloadSchema = z
     }
   });
 
-const NetworkAnomalyJobPayloadSchema = z.object({
-  module: z.literal("network_anomaly"),
+const HardeningJobPayloadSchema = z.object({
+  module: z.literal("hardening"),
   incidentId: z.string().uuid(),
-  siemProvider: z.enum(["wazuh", "opensearch"]),
-  // SIEM telemetry is permanently locked to internal_sensitive.
+  targetHost: z.string().trim().min(1, "Target host atau IP server wajib diisi.").max(255),
+  benchmarkProfile: z.enum(["cis_linux", "ssh_firewall", "web_server"]),
+  mode: z.enum(["audit_only", "generate_remediation"]),
+  profileLevel: z.enum(["level_1", "level_2"]).default("level_1"),
+  controlDomains: z
+    .array(
+      z.enum([
+        "ssh_access",
+        "firewall_ports",
+        "kernel_sysctl",
+        "file_permissions",
+        "web_tls",
+      ]),
+    )
+    .min(1, "Pilih minimal satu domain kontrol hardening.")
+    .default(["ssh_access", "firewall_ports"]),
+  // OS/server hardening configs and internal hosts are permanently locked to internal_sensitive.
   classification: z.literal("internal_sensitive"),
-  timeRangeStartIso: z.string().datetime(),
-  timeRangeEndIso: z.string().datetime(),
-  sourceIp: z.string().trim().optional(),
-  destinationIp: z.string().trim().optional(),
-  agentName: z.string().trim().optional(),
-  ruleIds: z.array(z.string().trim().min(1)).optional(),
-  limit: z.number().int().min(1).max(500).default(100),
 });
 
 export const ScanJobPayloadSchema = z.union([
   OsintJobPayloadSchema,
   MalwareJobPayloadSchema,
   WebSecurityJobPayloadSchema,
-  NetworkAnomalyJobPayloadSchema,
+  HardeningJobPayloadSchema,
 ]);
 
 export type ScanJobPayload = z.infer<typeof ScanJobPayloadSchema>;

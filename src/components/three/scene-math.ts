@@ -3,7 +3,7 @@ export interface OrbitalModuleNode {
     | "osint-phishing"
     | "malware-scan"
     | "web-security"
-    | "network-anomaly";
+    | "hardening";
   label: string;
   colorHex: number;
   position: [number, number, number];
@@ -41,8 +41,8 @@ export function createOrbitalModuleNodes(radius = 2.35): OrbitalModuleNode[] {
       phi: 1.08,
     },
     {
-      moduleKey: "network-anomaly",
-      label: "SIEM Anomaly (Local)",
+      moduleKey: "hardening",
+      label: "Hardening (Local)",
       colorHex: 0x14b8a6,
       theta: 5.05,
       phi: 1.42,

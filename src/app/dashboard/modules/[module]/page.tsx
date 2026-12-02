@@ -12,7 +12,7 @@ const SLUG_TO_QUEUE: Record<ModuleSlug, string> = {
   "osint-phishing": QUEUE_NAMES.osint_phishing,
   "malware-scan": QUEUE_NAMES.malware_scan,
   "web-security": QUEUE_NAMES.web_security,
-  "network-anomaly": QUEUE_NAMES.network_anomaly,
+  hardening: QUEUE_NAMES.hardening,
 };
 
 function isModuleSlug(value: string): value is ModuleSlug {

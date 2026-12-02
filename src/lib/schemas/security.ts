@@ -9,7 +9,7 @@ export const SecurityModuleSchema = z.enum([
   "osint_phishing",
   "malware_scan",
   "web_security",
-  "network_anomaly",
+  "hardening",
 ]);
 
 export const IncidentSeveritySchema = z.enum([
