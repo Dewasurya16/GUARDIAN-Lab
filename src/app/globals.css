@@ -326,6 +326,71 @@ p {
   transition: width 180ms ease-out, opacity 260ms ease-out;
 }
 
+/* ============================================================================
+ * Hardware-Accelerated 3D Action & Panel Loaders (Zero WebGL Overhead)
+ * ========================================================================== */
+
+@keyframes loader3d-ring-x {
+  0% {
+    transform: rotateX(68deg) rotateY(15deg) rotateZ(0deg);
+  }
+  100% {
+    transform: rotateX(68deg) rotateY(15deg) rotateZ(360deg);
+  }
+}
+
+@keyframes loader3d-ring-y {
+  0% {
+    transform: rotateX(-58deg) rotateY(60deg) rotateZ(0deg);
+  }
+  100% {
+    transform: rotateX(-58deg) rotateY(60deg) rotateZ(-360deg);
+  }
+}
+
+@keyframes loader3d-ring-z {
+  0% {
+    transform: rotateX(32deg) rotateY(-52deg) rotateZ(0deg);
+  }
+  100% {
+    transform: rotateX(32deg) rotateY(-52deg) rotateZ(360deg);
+  }
+}
+
+@keyframes loader3d-cube-spin {
+  0% {
+    transform: rotateX(-24deg) rotateY(0deg) rotateZ(0deg);
+  }
+  50% {
+    transform: rotateX(24deg) rotateY(180deg) rotateZ(8deg);
+  }
+  100% {
+    transform: rotateX(-24deg) rotateY(360deg) rotateZ(0deg);
+  }
+}
+
+.loader3d-scene {
+  perspective: 260px;
+  transform-style: preserve-3d;
+}
+
+.loader3d-ring-1 {
+  animation: loader3d-ring-x 1.15s linear infinite;
+}
+
+.loader3d-ring-2 {
+  animation: loader3d-ring-y 1.45s linear infinite;
+}
+
+.loader3d-ring-3 {
+  animation: loader3d-ring-z 1.85s linear infinite;
+}
+
+.loader3d-cube {
+  transform-style: preserve-3d;
+  animation: loader3d-cube-spin 2.6s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
 /* Tactile hover & active elevation for interactive buttons across the app */
 button:not(:disabled),
 a[class*="rounded-"] {

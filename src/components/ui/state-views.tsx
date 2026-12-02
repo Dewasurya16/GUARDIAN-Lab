@@ -1,30 +1,10 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { Gyro3DSpinner, Holo3DCubeLoader } from "@/components/ui/loader-3d";
 
 export function ButtonSpinner({ className = "h-4 w-4" }: { className?: string }) {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      fill="none"
-      className={`animate-spin ${className}`}
-    >
-      <circle
-        cx="12"
-        cy="12"
-        r="10"
-        stroke="currentColor"
-        strokeWidth="3"
-        className="opacity-25"
-      />
-      <path
-        fill="currentColor"
-        d="M4 12a8 8 0 0 1 8-8v3a5 5 0 0 0-5 5H4Z"
-        className="opacity-90"
-      />
-    </svg>
-  );
+  return <Gyro3DSpinner className={className} />;
 }
 
 export function LoadingSkeletonRows({
@@ -38,16 +18,22 @@ export function LoadingSkeletonRows({
     <div
       role="status"
       aria-live="polite"
-      className="space-y-3 rounded-xl border border-slate-800 bg-[#0b1220]/90 p-5 backdrop-blur-md"
+      className="space-y-4 rounded-xl border border-slate-800 bg-[#0b1220]/90 p-5 backdrop-blur-md"
     >
-      <p className="font-mono-data text-xs font-medium text-teal-300">{label}</p>
-      {Array.from({ length: rows }).map((_, index) => (
-        <div
-          key={index}
-          className="h-12 animate-pulse rounded-md bg-slate-800/70"
-          aria-hidden="true"
-        />
-      ))}
+      <Holo3DCubeLoader
+        size="sm"
+        label={label}
+        sublabel="Memproses telemetri & verifikasi keamanan..."
+      />
+      <div className="space-y-2.5">
+        {Array.from({ length: rows }).map((_, index) => (
+          <div
+            key={index}
+            className="h-11 animate-pulse rounded-md bg-slate-800/70"
+            aria-hidden="true"
+          />
+        ))}
+      </div>
     </div>
   );
 }
