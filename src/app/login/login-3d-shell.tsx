@@ -2,6 +2,11 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
+import {
+  EditorialBurgerButton,
+  EditorialMegaMenu,
+} from "@/components/editorial/editorial-mega-menu";
+import { GuardiansCrest } from "@/components/editorial/guardians-crest";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { LusionStageCanvas } from "@/components/three/lusion-stage-canvas";
 
@@ -24,6 +29,7 @@ const SECURITY_GUARANTEES = [
 ] as const;
 
 export function Login3DShell({ children }: { children: ReactNode }) {
+  const [menuOpen, setMenuOpen] = useState(false);
   const [paused3D, setPaused3D] = useState(false);
   const [pulseSignal, setPulseSignal] = useState(0);
 
@@ -41,80 +47,97 @@ export function Login3DShell({ children }: { children: ReactNode }) {
         pulseSignal={pulseSignal}
       />
 
-      {/* Protective dark gradient so login card and left copy remain crystal clear */}
+      {/* Directional contrast scrim so login card and editorial typography stay sharp */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-[1] bg-gradient-to-r from-[#040710]/94 via-[#040710]/68 to-[#040710]/82"
+        className="pointer-events-none fixed inset-0 z-[1] bg-gradient-to-r from-[#040710]/94 via-[#040710]/68 to-[#040710]/84"
       />
 
-      {/* Top Bar */}
-      <header className="relative z-20 border-b border-slate-800/70 bg-[#040710]/75 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-8">
-          <Link
-            href="/"
-            className="inline-flex min-h-11 items-center gap-2.5 text-sm font-bold tracking-[0.2em] text-white uppercase"
-          >
-            <span className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-teal-400/50 bg-teal-500/15 font-mono text-xs font-bold text-teal-300">
-              G
-            </span>
-            <span>GUARDIANS</span>
-          </Link>
+      {/* Minimal Architectural Corner Brackets */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-4 z-20 hidden lg:block"
+      >
+        <span className="absolute top-16 left-0 h-5 w-5 border-t border-l border-slate-700/80" />
+        <span className="absolute top-16 right-0 h-5 w-5 border-t border-r border-slate-700/80" />
+        <span className="absolute bottom-0 left-0 h-5 w-5 border-b border-l border-slate-700/80" />
+        <span className="absolute right-0 bottom-0 h-5 w-5 border-r border-b border-slate-700/80" />
+      </div>
 
-          <div className="flex items-center gap-2">
+      {/* Centered-Crest Editorial Header */}
+      <header className="editorial-header-bar relative z-30">
+        <div className="mx-auto grid max-w-7xl grid-cols-3 items-center px-4 py-3 sm:px-8">
+          <div className="flex items-center justify-start">
+            <EditorialBurgerButton
+              open={menuOpen}
+              onToggle={() => setMenuOpen((prev) => !prev)}
+            />
+          </div>
+
+          <div className="flex items-center justify-center">
+            <GuardiansCrest href="/" subtitle="Command Gate" />
+          </div>
+
+          <div className="flex items-center justify-end gap-2">
             <ThemeToggle compact />
             <button
               type="button"
               onClick={() => setPulseSignal((p) => p + 1)}
-              className="hidden min-h-11 items-center rounded-full border border-teal-500/40 bg-teal-950/60 px-3.5 text-xs font-semibold tracking-wider text-teal-300 uppercase transition hover:border-teal-300 hover:text-white sm:inline-flex"
+              className="ui-wipe-btn hidden min-h-11 items-center rounded-[3px] border border-teal-500/45 bg-teal-950/60 px-3.5 text-xs font-semibold tracking-[0.16em] text-teal-300 uppercase hover:border-teal-300 hover:text-white focus-visible:outline-2 focus-visible:outline-teal-400 md:inline-flex"
             >
-              Picu Sonar 3D
+              <span className="ui-wipe-label">Sonar 3D</span>
             </button>
             <button
               type="button"
               onClick={() => setPaused3D((prev) => !prev)}
               aria-pressed={paused3D}
-              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-slate-700 bg-slate-900/90 px-3.5 text-xs font-semibold tracking-wider text-slate-200 uppercase transition hover:border-teal-400 hover:text-white"
+              className="ui-wipe-btn hidden min-h-11 items-center gap-2 rounded-[3px] border border-slate-700 bg-[#060c18]/85 px-3 text-xs font-semibold tracking-[0.16em] text-slate-200 uppercase hover:border-teal-400 hover:text-white focus-visible:outline-2 focus-visible:outline-teal-400 sm:inline-flex"
             >
-              <span
-                aria-hidden="true"
-                className={`h-2 w-2 rounded-full ${
-                  paused3D ? "bg-amber-400" : "animate-pulse bg-teal-400"
-                }`}
-              />
-              <span>{paused3D ? "3D Jeda" : "3D Aktif"}</span>
+              <span className="ui-wipe-label inline-flex items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  className={`h-2 w-2 rounded-full ${
+                    paused3D ? "bg-amber-400" : "animate-pulse bg-teal-400"
+                  }`}
+                />
+                <span>{paused3D ? "3D Jeda" : "3D Aktif"}</span>
+              </span>
             </button>
           </div>
         </div>
       </header>
 
-      <main className="relative z-10 mx-auto flex min-h-[calc(100vh-73px)] max-w-6xl items-center px-4 py-10 sm:px-8">
+      <EditorialMegaMenu open={menuOpen} onClose={() => setMenuOpen(false)} />
+
+      <main className="relative z-10 mx-auto flex min-h-[calc(100vh-70px)] max-w-7xl items-center px-4 py-10 sm:px-8">
         <div className="grid w-full items-center gap-10 lg:grid-cols-12">
-          {/* Left Column: Command Context & Guarantees */}
+          {/* Left Column: Editorial Command Context & 1px Divided Guarantees */}
           <section className="order-2 space-y-6 lg:order-1 lg:col-span-7">
             <div>
-              <p className="font-mono-data inline-flex items-center gap-2 rounded-md border border-teal-500/40 bg-teal-950/65 px-3 py-1 text-[11px] font-semibold tracking-[0.18em] text-teal-300 uppercase">
-                GUARDIANS COMMAND GATE
-              </p>
-              <h1 className="mt-4 text-3xl font-bold tracking-tight text-white sm:text-4xl lg:text-5xl lg:leading-[1.12]">
+              <div className="inline-flex items-center gap-3 border-l-2 border-teal-400 pl-3">
+                <p className="font-mono-data text-[11px] font-semibold tracking-[0.22em] text-teal-300 uppercase">
+                  GUARDIANS COMMAND GATE
+                </p>
+              </div>
+              <h1 className="font-editorial mt-4 text-4xl font-bold leading-[0.95] tracking-tight text-white sm:text-6xl lg:text-[4.25rem]">
                 Akses Terkendali Menuju Ruang Operasi SOC Hybrid
               </h1>
-              <p className="mt-3 max-w-xl text-sm leading-relaxed text-slate-300 sm:text-base">
+              <p className="mt-4 max-w-xl text-sm leading-relaxed text-slate-300 sm:text-base">
                 Autentikasi berbasis sesi Supabase dengan validasi peran analis di sisi server
                 serta dukungan pratinjau simulasi lokal khusus pengembangan.
               </p>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid divide-y divide-slate-800 border border-slate-800/90 bg-[#070e1c]/88 backdrop-blur-md sm:grid-cols-3 sm:divide-x sm:divide-y-0">
               {SECURITY_GUARANTEES.map((item) => (
-                <div
-                  key={item.code}
-                  className="rounded-xl border border-slate-800/90 bg-[#070e1c]/88 p-4 backdrop-blur-md"
-                >
-                  <p className="font-mono-data text-xs font-bold text-teal-400">
+                <div key={item.code} className="p-4">
+                  <p className="font-editorial text-2xl font-bold leading-none text-teal-400">
                     {item.code}
                   </p>
-                  <h2 className="mt-1.5 text-xs font-bold text-white">{item.title}</h2>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                  <h2 className="mt-2 text-xs font-bold tracking-wide text-white uppercase">
+                    {item.title}
+                  </h2>
+                  <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
                     {item.desc}
                   </p>
                 </div>
@@ -122,19 +145,19 @@ export function Login3DShell({ children }: { children: ReactNode }) {
             </div>
           </section>
 
-          {/* Right Column: High-Contrast Frosted Dark Auth Card */}
+          {/* Right Column: Sharp Editorial Auth Panel */}
           <section className="order-1 lg:order-2 lg:col-span-5">
-            <div className="rounded-2xl border border-slate-700/90 bg-[#0b1220]/94 p-6 shadow-2xl backdrop-blur-xl sm:p-8">
-              <div className="mb-6">
-                <span className="font-mono-data inline-block rounded border border-teal-500/40 bg-teal-500/10 px-2.5 py-0.5 text-[11px] font-bold text-teal-300 uppercase">
+            <div className="rounded-[6px] border border-slate-700/90 bg-[#0b1220]/94 p-6 shadow-2xl backdrop-blur-xl sm:p-8">
+              <div className="mb-6 border-b border-slate-800 pb-5">
+                <span className="font-mono-data inline-block rounded-[3px] border border-teal-500/40 bg-teal-500/10 px-2.5 py-0.5 text-[10px] font-bold tracking-[0.18em] text-teal-300 uppercase">
                   Verifikasi Sesi SOC
                 </span>
-                <h2 className="mt-2 text-2xl font-bold tracking-tight text-white">
+                <h2 className="font-editorial mt-2.5 text-3xl font-bold leading-none tracking-tight text-white">
                   Autentikasi Analis
                 </h2>
-                <p className="mt-1.5 text-sm text-slate-400">
-                  Masuk dengan kredensial instansi untuk mengakses insiden, persetujuan HITL, dan
-                  log audit.
+                <p className="mt-2 text-sm text-slate-400">
+                  Masuk dengan kredensial instansi untuk mengakses 5 modul scanner, insiden,
+                  persetujuan HITL, dan log audit.
                 </p>
               </div>
 
@@ -143,9 +166,9 @@ export function Login3DShell({ children }: { children: ReactNode }) {
               <div className="mt-6 border-t border-slate-800 pt-4 text-center">
                 <Link
                   href="/"
-                  className="inline-flex min-h-11 items-center text-sm font-medium text-slate-400 underline-offset-4 transition hover:text-white hover:underline"
+                  className="ui-wipe-btn inline-flex min-h-11 items-center rounded-[3px] px-4 text-xs font-bold tracking-[0.16em] text-slate-400 uppercase hover:text-white focus-visible:outline-2 focus-visible:outline-teal-400"
                 >
-                  &larr; Kembali ke Beranda Utama
+                  <span className="ui-wipe-label">&larr; Kembali ke Beranda Utama</span>
                 </Link>
               </div>
             </div>

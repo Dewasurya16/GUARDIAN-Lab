@@ -7,14 +7,29 @@ html[data-theme="dark"] {
   --bg-panel-elevated: #111b2e;
   --bg-sidebar: #060b16;
   --border-tactical: #1e293b;
+  --border-editorial: rgba(148, 163, 184, 0.22);
   --text-on-dark: #f8fafc;
   --text-muted-dark: #94a3b8;
   --accent-primary: #14b8a6;
   --accent-primary-hover: #0d9488;
+  --accent-sky: #38bdf8;
   --status-info: #38bdf8;
   --status-warning: #f59e0b;
   --status-danger: #ef4444;
   --status-success: #22c55e;
+  --ui-radius-base: 6px;
+  --ui-radius-small: 3px;
+  --editorial-ease: cubic-bezier(0.23, 1, 0.32, 1);
+  --editorial-bounce: cubic-bezier(0, 0.975, 0, 1);
+  --font-editorial: "Bahnschrift Condensed", "DIN Condensed", "Arial Narrow", "Segoe UI", system-ui, sans-serif;
+  --font-sans-ui: "Bahnschrift", "Segoe UI Variable", "Segoe UI", Inter, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --editorial-overlay-bg: rgba(4, 7, 16, 0.97);
+  --editorial-header-bg: rgba(4, 7, 16, 0.72);
+  --editorial-dock-bg: rgba(7, 13, 25, 0.88);
+  --editorial-drawer-bg: #060c18;
+  --editorial-wipe-surface: rgba(20, 184, 166, 0.16);
+  --editorial-wipe-strong: #14b8a6;
+  --editorial-wipe-strong-ink: #040710;
   color-scheme: dark;
 }
 
@@ -24,10 +39,19 @@ html[data-theme="light"] {
   --bg-panel-elevated: #f7fbff;
   --bg-sidebar: #ffffff;
   --border-tactical: #d4e4f7;
+  --border-editorial: rgba(2, 132, 199, 0.22);
   --text-on-dark: #0f172a;
   --text-muted-dark: #475569;
   --accent-primary: #0284c7;
   --accent-primary-hover: #0369a1;
+  --accent-sky: #0284c7;
+  --editorial-overlay-bg: rgba(242, 247, 253, 0.98);
+  --editorial-header-bg: rgba(255, 255, 255, 0.84);
+  --editorial-dock-bg: rgba(255, 255, 255, 0.94);
+  --editorial-drawer-bg: #ffffff;
+  --editorial-wipe-surface: #e0f2fe;
+  --editorial-wipe-strong: #0284c7;
+  --editorial-wipe-strong-ink: #ffffff;
   color-scheme: light;
 }
 
@@ -35,9 +59,214 @@ html,
 body {
   background-color: var(--bg-obsidian);
   color: var(--text-on-dark);
-  font-family: "Segoe UI", Inter, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: var(--font-sans-ui);
   overflow-x: hidden;
   transition: background-color 180ms ease, color 180ms ease;
+}
+
+/* ============================================================================
+ * Editorial 3D Typography & Architectural Surface Primitives
+ * ========================================================================== */
+
+.font-editorial {
+  font-family: var(--font-editorial);
+  font-stretch: condensed;
+  text-transform: uppercase;
+  letter-spacing: -0.015em;
+}
+
+.editorial-header-bar {
+  background-color: var(--editorial-header-bg);
+  border-bottom: 1px solid var(--border-editorial);
+  backdrop-filter: blur(14px);
+}
+
+.editorial-mega-overlay {
+  background-color: var(--editorial-overlay-bg);
+  backdrop-filter: blur(18px);
+}
+
+.editorial-dock {
+  background-color: var(--editorial-dock-bg);
+  border: 1px solid var(--border-editorial);
+  backdrop-filter: blur(16px);
+}
+
+.editorial-drawer-panel {
+  background-color: var(--editorial-drawer-bg);
+  border-color: var(--border-editorial);
+  transition: transform 0.56s var(--editorial-ease);
+}
+
+/* ============================================================================
+ * Signature Tactile Vertical-Wipe Button System (bottom-to-top scaleY wipe)
+ * ========================================================================== */
+
+.ui-wipe-btn {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.ui-wipe-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-color: var(--editorial-wipe-surface);
+  transform: scaleY(0);
+  transform-origin: center bottom;
+  transition: transform 0.44s var(--editorial-ease);
+}
+
+.ui-wipe-btn[data-active="true"]::before {
+  transform: scaleY(1);
+}
+
+.ui-wipe-primary::before {
+  background-color: var(--editorial-wipe-strong);
+}
+
+.editorial-solid-cta::before {
+  background-color: #ffffff;
+}
+
+html[data-theme="light"] .editorial-solid-cta::before {
+  background-color: #0369a1;
+}
+
+.ui-wipe-invert::before {
+  background-color: var(--accent-sky);
+}
+
+@media (hover: hover) {
+  .ui-wipe-btn:hover::before,
+  .ui-wipe-btn:focus-visible::before {
+    transform: scaleY(1);
+    transition: transform 0.36s var(--editorial-ease);
+  }
+
+  .ui-wipe-btn:hover .ui-wipe-label {
+    animation: uiBounceUpSmall 0.85s var(--editorial-bounce);
+  }
+
+  .ui-wipe-primary:hover,
+  .ui-wipe-primary:focus-visible {
+    color: var(--editorial-wipe-strong-ink) !important;
+    border-color: var(--editorial-wipe-strong) !important;
+  }
+}
+
+/* ============================================================================
+ * Editorial Micro-Motion Keyframes
+ * ========================================================================== */
+
+@keyframes uiBounceUp {
+  0% {
+    transform: translateY(8px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+@keyframes uiBounceUpSmall {
+  0% {
+    transform: translateY(5px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+@keyframes uiScaleBounce {
+  0% {
+    transform: scale(0.88);
+  }
+  70% {
+    transform: scale(1.02);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes uiScaleDown {
+  0% {
+    transform: scaleY(0);
+  }
+  100% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes uiScaleRight {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes editorialLoadSpin {
+  0% {
+    transform: rotate(90deg);
+  }
+  100% {
+    transform: rotate(270deg);
+  }
+}
+
+@keyframes editorialMenuSlideIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 26px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes editorialDrawerInLeft {
+  0% {
+    transform: translate3d(-100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes editorialDrawerInRight {
+  0% {
+    transform: translate3d(100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-editorial-load-spin {
+  animation: editorialLoadSpin 0.8s var(--editorial-ease) infinite;
+}
+
+.animate-editorial-menu-item {
+  opacity: 0;
+  animation: editorialMenuSlideIn 0.52s var(--editorial-ease) forwards;
+}
+
+.animate-editorial-drawer-left {
+  animation: editorialDrawerInLeft 0.48s var(--editorial-ease) forwards;
+}
+
+.animate-editorial-drawer-right {
+  animation: editorialDrawerInRight 0.48s var(--editorial-ease) forwards;
+}
+
+.animate-editorial-rule {
+  transform-origin: left center;
+  animation: uiScaleRight 0.65s var(--editorial-ease) forwards;
 }
 
 /* ============================================================================
@@ -52,6 +281,7 @@ html[data-theme="light"] [class*="bg-[#040710]"] {
 /* Sunken panels, sidebar, inputs, marquee ribbon, footer */
 html[data-theme="light"] [class*="bg-[#050a14]"],
 html[data-theme="light"] [class*="bg-[#060b16]"],
+html[data-theme="light"] [class*="bg-[#060c18]"],
 html[data-theme="light"] [class*="bg-[#060d1b]"] {
   background-color: #f7fbff !important;
 }
@@ -151,16 +381,20 @@ html[data-theme="light"] .hover\:text-white:hover {
 
 /* Primary CTA buttons: calm institutional sky blue with crisp white text */
 html[data-theme="light"] .bg-teal-500,
-html[data-theme="light"] .bg-teal-400 {
+html[data-theme="light"] .bg-teal-400,
+html[data-theme="light"] .editorial-solid-cta {
   background-color: #0284c7 !important;
   color: #ffffff !important;
 }
-html[data-theme="light"] .hover\:bg-teal-400:hover {
+html[data-theme="light"] .hover\:bg-teal-400:hover,
+html[data-theme="light"] .editorial-solid-cta:hover {
   background-color: #0369a1 !important;
+  color: #ffffff !important;
 }
 html[data-theme="light"] .bg-teal-500.text-slate-950,
 html[data-theme="light"] .bg-teal-400.text-slate-950,
-html[data-theme="light"] .bg-teal-500 .text-slate-950 {
+html[data-theme="light"] .bg-teal-500 .text-slate-950,
+html[data-theme="light"] .editorial-solid-cta * {
   color: #ffffff !important;
 }
 
@@ -170,7 +404,8 @@ html[data-theme="light"] [class*="divide-slate-800"] > :not([hidden]) ~ :not([hi
   border-color: #d4e4f7 !important;
 }
 
-html[data-theme="light"] [class*="border-slate-700"] {
+html[data-theme="light"] [class*="border-slate-700"],
+html[data-theme="light"] [class*="border-slate-600"] {
   border-color: #b8d3f2 !important;
 }
 
@@ -328,17 +563,18 @@ p {
 
 /* Tactile hover & active elevation for interactive buttons across the app */
 button:not(:disabled),
-a[class*="rounded-"] {
+a[class*="rounded-"],
+a.ui-wipe-btn {
   transition:
-    transform 140ms cubic-bezier(0.16, 1, 0.36, 1),
-    background-color 160ms ease,
-    border-color 160ms ease,
-    box-shadow 160ms ease,
-    color 160ms ease;
+    transform 160ms var(--editorial-ease),
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    color 180ms ease;
 }
 
 button:not(:disabled):active {
-  transform: scale(0.98);
+  transform: scale(0.985);
 }
 
 @media (prefers-reduced-motion: reduce) {

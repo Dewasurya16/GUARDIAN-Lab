@@ -267,16 +267,17 @@ export function LusionStageCanvas({
     disposableMaterials.push(gyroRing3Mat);
 
     // =========================================================================
-    // 4. 4 SATELLITES + CURVED BEZIER ARCS + 24 FLYING DATA PACKETS
+    // 4. 5 SATELLITES (5 SECURITY MODULES) + BEZIER ARCS + 30 DATA PACKETS
     // =========================================================================
     const orbitalGroup = new THREE.Group();
     reactorRig.add(orbitalGroup);
 
     const satellitePositions: Array<{ pos: THREE.Vector3; color: number }> = [
       { pos: new THREE.Vector3(2.45, 0.95, 0.7), color: 0x38bdf8 },
-      { pos: new THREE.Vector3(-2.15, 1.15, 1.05), color: 0xf59e0b },
-      { pos: new THREE.Vector3(1.85, -1.35, -1.2), color: 0xfb923c },
-      { pos: new THREE.Vector3(-2.35, -0.95, -0.85), color: 0x14b8a6 },
+      { pos: new THREE.Vector3(-2.15, 1.15, 1.05), color: 0xf43f5e },
+      { pos: new THREE.Vector3(1.85, -1.35, -1.2), color: 0xf59e0b },
+      { pos: new THREE.Vector3(-2.35, -0.95, -0.85), color: 0xfb923c },
+      { pos: new THREE.Vector3(0.25, 2.15, -1.35), color: 0x14b8a6 },
     ];
 
     const satCoreGeo = new THREE.OctahedronGeometry(0.14, 0);
