@@ -4,12 +4,14 @@ import { createSimulationRepository } from "@/features/soc-workspace/sim-store";
 import {
   ApprovalConflictError,
   ApprovalNotFoundError,
+  CreateApprovalInputSchema,
   CreateIncidentInputSchema,
   DecideApprovalInputSchema,
   ValidationDomainError,
   type ApprovalRecord,
   type AuditLogFilters,
   type AuditLogRecord,
+  type CreateApprovalInput,
   type CreateIncidentInput,
   type CustomAuditInput,
   type DecideApprovalInput,
@@ -221,6 +223,98 @@ function createSupabaseLiveRepository(): SocWorkspaceRepository {
       }
 
       return (data ?? []).map(mapApprovalRow);
+    },
+
+    async createApproval(
+      rawInput: CreateApprovalInput,
+      actor: VerifiedActor,
+    ): Promise<ApprovalRecord> {
+      const parsed = CreateApprovalInputSchema.safeParse(rawInput);
+      if (!parsed.success) {
+        throw new ValidationDomainError(
+          parsed.error.issues[0]?.message ?? "Permintaan persetujuan HITL tidak valid.",
+        );
+      }
+
+      const supabase = await createSupabaseServerClient();
+      let incidentId = parsed.data.incidentId;
+
+      if (!incidentId) {
+        try {
+          const createdIncident = await this.createIncident(
+            {
+              title: `Remediasi OS Hardening: ${parsed.data.targetResource}`.slice(0, 240),
+              description: parsed.data.actionSummary,
+              severity: parsed.data.riskLevel,
+              dataClassification: "internal_sensitive",
+              sourceModule: "os_hardening",
+            },
+            actor,
+          );
+          incidentId = createdIncident.id;
+        } catch (incErr) {
+          const msg = incErr instanceof Error ? incErr.message : "";
+          if (!msg.toLowerCase().includes("invalid input value for enum")) {
+            throw incErr;
+          }
+          const fallbackIncident = await this.createIncident(
+            {
+              title: `Remediasi OS Hardening: ${parsed.data.targetResource}`.slice(0, 240),
+              description: parsed.data.actionSummary,
+              severity: parsed.data.riskLevel,
+              dataClassification: "internal_sensitive",
+              sourceModule: "network_anomaly",
+            },
+            actor,
+          );
+          incidentId = fallbackIncident.id;
+        }
+      }
+
+      const { data, error } = await supabase
+        .from("approvals")
+        .insert({
+          incident_id: incidentId,
+          action_type: parsed.data.actionType,
+          action_summary: parsed.data.actionSummary,
+          target_resource: parsed.data.targetResource,
+          risk_level: parsed.data.riskLevel,
+          status: "pending",
+          requested_by: actor.userId,
+          payload: sanitizeAuditMetadata(parsed.data.payload ?? {}) as Json,
+        })
+        .select("*")
+        .single();
+
+      if (error || !data) {
+        throw new Error(
+          `Gagal membuat permintaan persetujuan HITL: ${error?.message ?? "no row"}`,
+        );
+      }
+
+      await supabase
+        .from("incidents")
+        .update({ status: "awaiting_approval" })
+        .eq("id", incidentId);
+
+      const admin = createSupabaseAdminClient();
+      await admin.from("audit_logs").insert({
+        incident_id: incidentId,
+        actor_id: actor.userId,
+        actor_type: "user",
+        action: "hitl_approval_requested",
+        resource_type: "approval",
+        resource_id: data.id,
+        data_classification: "internal_sensitive",
+        metadata: sanitizeAuditMetadata({
+          actionType: data.action_type,
+          targetResource: data.target_resource,
+          riskLevel: data.risk_level,
+          actorRole: actor.role,
+        }) as Json,
+      });
+
+      return mapApprovalRow(data);
     },
 
     async decideApproval(

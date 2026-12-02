@@ -58,7 +58,7 @@ export async function GET(request: Request) {
     let query = supabase
       .from("scan_jobs")
       .select(
-        "id, incident_id, queue_name, bullmq_job_id, module, status, result, created_at, completed_at",
+        "id, incident_id, queue_name, bullmq_job_id, module, status, payload, result, created_at, completed_at",
       )
       .order("created_at", { ascending: false })
       .limit(20);
@@ -76,6 +76,13 @@ export async function GET(request: Request) {
 
     const { data, error } = await query;
     if (error) {
+      // Gracefully handle databases where migration 0002 (os_hardening enum) has not yet run.
+      if (error.message.toLowerCase().includes("invalid input value for enum")) {
+        return NextResponse.json(
+          { requestId, data: [], migrationRequired: true },
+          { status: 200 },
+        );
+      }
       throw new Error(error.message);
     }
 

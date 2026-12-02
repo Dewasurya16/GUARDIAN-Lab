@@ -5,12 +5,14 @@ import { sanitizeAuditMetadata } from "@/features/soc-workspace/audit-sanitizer"
 import {
   ApprovalConflictError,
   ApprovalNotFoundError,
+  CreateApprovalInputSchema,
   CreateIncidentInputSchema,
   DecideApprovalInputSchema,
   ValidationDomainError,
   type ApprovalRecord,
   type AuditLogFilters,
   type AuditLogRecord,
+  type CreateApprovalInput,
   type CreateIncidentInput,
   type CustomAuditInput,
   type DecideApprovalInput,
@@ -340,6 +342,87 @@ export function createSimulationRepository(
           incidentCode: item.incidentCode ?? incidentCodes.get(item.incidentId),
         }))
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    },
+
+    async createApproval(
+      rawInput: CreateApprovalInput,
+      actor: VerifiedActor,
+    ): Promise<ApprovalRecord> {
+      const parsed = CreateApprovalInputSchema.safeParse(rawInput);
+      if (!parsed.success) {
+        throw new ValidationDomainError(
+          parsed.error.issues[0]?.message ?? "Permintaan persetujuan HITL tidak valid.",
+        );
+      }
+
+      let incidentId = parsed.data.incidentId;
+      let incidentCode: string | undefined;
+
+      if (!incidentId) {
+        const createdIncident = await this.createIncident(
+          {
+            title: `Remediasi OS Hardening: ${parsed.data.targetResource}`.slice(0, 240),
+            description: parsed.data.actionSummary,
+            severity: parsed.data.riskLevel,
+            dataClassification: "internal_sensitive",
+            sourceModule: "os_hardening",
+          },
+          actor,
+        );
+        incidentId = createdIncident.id;
+        incidentCode = createdIncident.code;
+      }
+
+      const state = readPersistedState(storeFilePath);
+      const now = new Date().toISOString();
+      const linkedIncident = state.incidents.find((item) => item.id === incidentId);
+      if (linkedIncident) {
+        linkedIncident.status = "awaiting_approval";
+        linkedIncident.updatedAt = now;
+        incidentCode = linkedIncident.code;
+      }
+
+      const newApproval: ApprovalRecord = {
+        id: crypto.randomUUID(),
+        incidentId,
+        incidentCode,
+        actionType: parsed.data.actionType,
+        actionSummary: parsed.data.actionSummary,
+        targetResource: parsed.data.targetResource,
+        riskLevel: parsed.data.riskLevel,
+        status: "pending",
+        requestedBy: actor.userId,
+        decidedBy: null,
+        decisionReason: null,
+        decidedAt: null,
+        createdAt: now,
+      };
+
+      const auditEntry: AuditLogRecord = {
+        id: crypto.randomUUID(),
+        incidentId,
+        actorId: actor.userId,
+        actorType: "user",
+        action: "hitl_approval_requested",
+        resourceType: "approval",
+        resourceId: newApproval.id,
+        dataClassification: "internal_sensitive",
+        modelProvider: null,
+        modelName: null,
+        metadata: sanitizeAuditMetadata({
+          actionType: newApproval.actionType,
+          targetResource: newApproval.targetResource,
+          riskLevel: newApproval.riskLevel,
+          actorRole: actor.role,
+        }),
+        createdAt: now,
+      };
+
+      state.approvals.unshift(newApproval);
+      state.auditLogs.unshift(auditEntry);
+      writePersistedState(storeFilePath, state);
+
+      return newApproval;
     },
 
     async decideApproval(

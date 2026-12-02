@@ -5,6 +5,7 @@ import {
   MalwareWorkspace,
   type IncidentOption,
 } from "@/app/dashboard/modules/[module]/malware-workspace";
+import { OsHardeningWorkspace } from "@/app/dashboard/modules/[module]/os-hardening-workspace";
 import { OsintWorkspace } from "@/app/dashboard/modules/[module]/osint-workspace";
 import { PhishingWorkspace } from "@/app/dashboard/modules/[module]/phishing-workspace";
 import {
@@ -80,6 +81,10 @@ export function ModuleWorkspaceClient({
 
   if (moduleSlug === "malware-scan") {
     return <MalwareWorkspace incidents={incidents} />;
+  }
+
+  if (moduleSlug === "os-hardening") {
+    return <OsHardeningWorkspace incidents={incidents} />;
   }
 
   return (

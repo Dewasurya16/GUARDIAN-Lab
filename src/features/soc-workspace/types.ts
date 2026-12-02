@@ -37,7 +37,34 @@ export const DecideApprovalInputSchema = z.object({
     .max(1000, "Alasan keputusan maksimal 1000 karakter."),
 });
 
+export const CreateApprovalInputSchema = z.object({
+  incidentId: z
+    .string()
+    .trim()
+    .uuid("Format Incident ID (UUID) tidak valid.")
+    .optional(),
+  actionType: z
+    .string()
+    .trim()
+    .min(3, "Jenis aksi minimal 3 karakter.")
+    .max(80)
+    .default("os_hardening_remediation"),
+  actionSummary: z
+    .string()
+    .trim()
+    .min(10, "Ringkasan aksi remediasi minimal 10 karakter.")
+    .max(1000),
+  targetResource: z
+    .string()
+    .trim()
+    .min(1, "Target aset wajib diisi.")
+    .max(255),
+  riskLevel: IncidentSeveritySchema.default("high"),
+  payload: z.record(z.string(), z.unknown()).optional(),
+});
+
 export type CreateIncidentInput = z.input<typeof CreateIncidentInputSchema>;
+export type CreateApprovalInput = z.input<typeof CreateApprovalInputSchema>;
 export type DecideApprovalInput = z.infer<typeof DecideApprovalInputSchema>;
 
 export interface VerifiedActor {
@@ -161,6 +188,10 @@ export interface SocWorkspaceRepository {
     actor: VerifiedActor,
   ): Promise<IncidentRecord>;
   listApprovals(statusFilter?: ApprovalStatus): Promise<ApprovalRecord[]>;
+  createApproval(
+    input: CreateApprovalInput,
+    actor: VerifiedActor,
+  ): Promise<ApprovalRecord>;
   decideApproval(
     approvalId: string,
     input: DecideApprovalInput,

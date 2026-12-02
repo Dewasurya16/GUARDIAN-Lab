@@ -150,6 +150,43 @@ describe("Persistent Simulation SOC Repository (src/features/soc-workspace/sim-s
     expect(auditCountAfterConflict).toBe(auditCountAfterFirst);
   });
 
+  it("creates a pending HITL remediation approval with auto-linked incident and immutable audit entry", async () => {
+    const storeFile = createTempStoreFile();
+    const repo = createSimulationRepository(storeFile);
+    const actor = {
+      userId: "11111111-1111-4111-8111-111111111111",
+      email: "analyst@instansi.local",
+      role: "soc_analyst" as const,
+    };
+
+    const approval = await repo.createApproval(
+      {
+        actionType: "os_hardening_remediation",
+        targetResource: "LAPTOP-PEGAWAI-014",
+        riskLevel: "critical",
+        actionSummary:
+          "Persetujuan penerapan skrip hardening BitLocker, Firewall, dan penonaktifan SMBv1.",
+        payload: { currentScore: 0, projectedScore: 100 },
+      },
+      actor,
+    );
+
+    expect(approval.status).toBe("pending");
+    expect(approval.targetResource).toBe("LAPTOP-PEGAWAI-014");
+    expect(approval.incidentId).toBeTruthy();
+
+    const approvals = await repo.listApprovals("pending");
+    expect(approvals.some((item) => item.id === approval.id)).toBe(true);
+
+    const logs = await repo.listAuditLogs();
+    expect(
+      logs.some(
+        (log) =>
+          log.action === "hitl_approval_requested" && log.resourceId === approval.id,
+      ),
+    ).toBe(true);
+  });
+
   it("hard-blocks simulation repository creation when NODE_ENV is production", () => {
     const originalEnv = process.env.NODE_ENV;
     try {

@@ -4,6 +4,11 @@ import {
   runMalwareHashScan,
 } from "@/lib/tools/malware-scan";
 import { runOsHardeningAudit } from "@/lib/tools/os-hardening";
+import { collectLocalHostOsSnapshot } from "@/lib/tools/os-hardening-local";
+import {
+  OS_HARDENING_DEMO_PRESETS,
+  generateReadOnlyCollectorScript,
+} from "@/lib/tools/os-hardening-scripts";
 import { runWebSecurityScan } from "@/lib/tools/web-security";
 import { ScanJobPayloadSchema } from "@/workers/queues";
 
@@ -271,5 +276,131 @@ describe("Stage 4C Specialized Scanners & OS Hardening", () => {
     );
     expect(spoofReport.yaraRule).toContain('import "hash"');
     expect(spoofReport.yaraRule).toContain(spoofReport.sha256);
+  });
+
+  it("audits Windows employee workstation snapshots, generates Executive Brief + PowerShell remediation & read-only collector", async () => {
+    const vulnerablePreset = OS_HARDENING_DEMO_PRESETS.find(
+      (p) => p.id === "win-workstation-vuln",
+    );
+    expect(vulnerablePreset).toBeDefined();
+
+    const vulnReport = await runOsHardeningAudit({
+      osFamily: "windows",
+      assetProfile: "workstation",
+      hostname: vulnerablePreset!.hostname,
+      osVersion: vulnerablePreset!.osVersion,
+      configSnapshot: vulnerablePreset!.configSnapshot,
+      packages: [],
+    });
+
+    expect(vulnReport.assetProfile).toBe("workstation");
+    expect(vulnReport.controls).toHaveLength(12);
+    expect(vulnReport.riskLevel).toBe("critical");
+    expect(vulnReport.executiveBrief.readinessStatus).toBe("kritis_belum_layak");
+    expect(vulnReport.executiveBrief.projectedScoreAfterHardening).toBeGreaterThan(
+      vulnReport.complianceScore,
+    );
+    expect(vulnReport.executiveBrief.standardsCoverage).toHaveLength(3);
+    expect(vulnReport.remediationScript.language).toBe("powershell");
+    expect(vulnReport.remediationScript.controlCount).toBeGreaterThanOrEqual(10);
+    expect(vulnReport.remediationScript.content).toContain("Enable-BitLocker");
+    expect(vulnReport.remediationScript.content).toContain("Set-NetFirewallProfile");
+
+    // Verify real `net accounts` output & hardened workstation passes cleanly
+    const hardenedReport = await runOsHardeningAudit({
+      osFamily: "windows",
+      assetProfile: "workstation",
+      hostname: "LAPTOP-PIMPINAN-01",
+      osVersion: "Windows 11 Enterprise",
+      configSnapshot: [
+        "SMB1Protocol: False",
+        "RealTimeProtectionEnabled: True",
+        "FirewallProfiles: All Enabled",
+        "BitLockerProtectionStatus: On",
+        "fDenyTSConnections = 1",
+        "Minimum password length: 14",
+        "EnableLUA = 1",
+        "GuestAccountEnabled = False",
+        "EnableMulticast = 0",
+        "EnableScriptBlockLogging = 1",
+        "PUAProtection = 1",
+        "MemoryIntegrity = 1",
+      ].join("\n"),
+      packages: [],
+    });
+
+    expect(hardenedReport.complianceScore).toBe(100);
+    expect(hardenedReport.failedCount).toBe(0);
+    expect(hardenedReport.executiveBrief.readinessStatus).toBe("siap_operasi");
+
+    // Verify read-only collector generator for employee laptops & Linux servers
+    const winCollector = generateReadOnlyCollectorScript("windows", "workstation");
+    expect(winCollector.fileName).toBe("guardians-selfcheck-windows.ps1");
+    expect(winCollector.fullScript).toContain("Get-MpComputerStatus");
+    expect(winCollector.fullScript).toContain("Get-BitLockerVolume");
+
+    const linuxCollector = generateReadOnlyCollectorScript("linux", "server");
+    expect(linuxCollector.fileName).toBe("guardians-servercheck-linux.sh");
+    expect(linuxCollector.fullScript).toContain("/etc/ssh/sshd_config");
+  });
+
+  it("collects authentic read-only telemetry via native Guardians-OS-Scanner.exe and detects real Windows Security status", async () => {
+    const telemetry = await collectLocalHostOsSnapshot();
+    expect(telemetry.hostname.length).toBeGreaterThan(0);
+    expect(telemetry.cpuCount).toBeGreaterThan(0);
+    expect(telemetry.totalMemoryGb).toBeGreaterThan(0);
+    expect(telemetry.configSnapshot).toContain("Hostname:");
+    if (process.platform === "win32") {
+      expect(telemetry.collectorEngine).toContain("Guardians-OS-Scanner.exe");
+    }
+
+    const liveAudit = await runOsHardeningAudit({
+      osFamily: telemetry.osFamily,
+      assetProfile: telemetry.assetProfile,
+      hostname: telemetry.hostname,
+      osVersion: telemetry.osVersion,
+      configSnapshot: telemetry.configSnapshot,
+      packages: [],
+    });
+
+    expect(liveAudit.hostname).toBe(telemetry.hostname);
+    expect(liveAudit.controls.length).toBeGreaterThanOrEqual(12);
+    // Proves real host controls were parsed (not stuck at all-warn fallback!)
+    expect(liveAudit.passedCount).toBeGreaterThan(0);
+
+    // Registry-based Windows checks work without WMI/Admin
+    const regReport = await runOsHardeningAudit({
+      osFamily: "windows",
+      assetProfile: "workstation",
+      hostname: "REG-HOST",
+      osVersion: "Windows 11 Home 25H2 (Build 26200)",
+      configSnapshot: [
+        "SMB1Protocol: False",
+        "WinDefendStart = 2",
+        "DisableRealtimeMonitoring = 0",
+        "FirewallDomain = 1",
+        "FirewallPrivate = 1",
+        "FirewallPublic = 1",
+        "BitLockerProtectionStatus: On",
+        "fDenyTSConnections = 1",
+        "Minimum password length: 12",
+        "EnableLUA = 1",
+        "Account active No",
+        "EnableMulticast = 0",
+        "EnableScriptBlockLogging = 1",
+        "PUAProtection = 1",
+        "MemoryIntegrity = 1",
+        "ExposedTcpPorts = 23,445,3389",
+      ].join("\n"),
+      packages: [],
+    });
+
+    expect(regReport.complianceScore).toBe(100);
+    expect(regReport.failedCount).toBe(0);
+    expect(regReport.exposedPorts).toHaveLength(3);
+    expect(regReport.exposedPorts[0]).toMatchObject({
+      port: 23,
+      risk: "critical",
+    });
   });
 });
