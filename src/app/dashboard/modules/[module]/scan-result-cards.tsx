@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import Link from "next/link";
 import type { OsHardeningReport } from "@/features/os-hardening/types";
 import type { AiScanSummary } from "@/lib/ai/scan-summarizer";
 import type { MalwareScanReport } from "@/lib/tools/malware-scan";
@@ -91,6 +93,21 @@ export function OsintExternalIntelStrip({
 }
 
 function MalwareResultCard({ report }: { report: MalwareScanReport }) {
+  const [copiedSha, setCopiedSha] = useState(false);
+
+  async function handleCopySha() {
+    try {
+      await navigator.clipboard.writeText(report.sha256);
+      setCopiedSha(true);
+      window.setTimeout(() => setCopiedSha(false), 1800);
+    } catch {
+      // Ignore clipboard API failure on restricted contexts.
+    }
+  }
+
+  const extractedUrls = report.binaryInspection?.extractedUrls ?? [];
+  const extractedIps = report.binaryInspection?.extractedIps ?? [];
+
   const verdictTone =
     report.verdict === "malicious"
       ? "border-rose-500/50 bg-rose-950/60 text-rose-200"
@@ -103,13 +120,22 @@ function MalwareResultCard({ report }: { report: MalwareScanReport }) {
   return (
     <div className="space-y-4 rounded-xl border border-slate-800 bg-[#0b1220]/95 p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <p className="font-mono-data text-xs text-slate-400 uppercase">
             Hasil Malware &amp; Hash Intelligence — {report.fileName}
           </p>
-          <p className="font-mono-data mt-1 text-xs break-all text-slate-300">
-            SHA-256: {report.sha256}
-          </p>
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <p className="font-mono-data text-xs break-all text-slate-300">
+              SHA-256: {report.sha256}
+            </p>
+            <button
+              type="button"
+              onClick={() => void handleCopySha()}
+              className="font-mono-data inline-flex min-h-8 items-center rounded border border-slate-700 bg-[#060b16] px-2 text-[11px] font-semibold text-teal-300 transition hover:border-teal-400"
+            >
+              {copiedSha ? "Tersalin!" : "Salin Hash"}
+            </button>
+          </div>
         </div>
         <div className="flex items-center gap-3">
           <span
@@ -160,6 +186,11 @@ function MalwareResultCard({ report }: { report: MalwareScanReport }) {
               MD5: {report.binaryInspection.md5} | SHA-1: {report.binaryInspection.sha1}
             </div>
           </div>
+          {report.binaryInspection.rtloSpoofingDetected ? (
+            <p className="mt-2 rounded border border-rose-500/40 bg-rose-950/60 px-3 py-1.5 text-xs font-bold text-rose-200">
+              Teknik Spoofing Unicode RTLO (U+202E) Terdeteksi pada Nama Berkas!
+            </p>
+          ) : null}
           {report.binaryInspection.eicarDetected ? (
             <p className="mt-2 rounded border border-rose-500/40 bg-rose-950/60 px-3 py-1.5 text-xs font-bold text-rose-200">
               Signature Standar Antivirus EICAR Terdeteksi!
@@ -167,15 +198,69 @@ function MalwareResultCard({ report }: { report: MalwareScanReport }) {
           ) : null}
           {report.binaryInspection.suspiciousPatterns.length > 0 ? (
             <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-amber-200">
-              {report.binaryInspection.suspiciousPatterns.map((p) => (
-                <li key={p}>{p}</li>
+              {report.binaryInspection.suspiciousPatterns.map((p, idx) => (
+                <li key={`${idx}-${p}`}>{p}</li>
               ))}
             </ul>
+          ) : null}
+          {report.binaryInspection.zipArchive?.isZip ? (
+            <div className="mt-3 rounded-lg border border-slate-800 bg-[#0b1220]/80 p-3 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-mono-data font-bold text-amber-300 uppercase">
+                  Inspeksi Arsip ZIP ({report.binaryInspection.zipArchive.entryCount} berkas)
+                </p>
+                {report.binaryInspection.zipArchive.isPasswordProtected ? (
+                  <span className="font-mono-data rounded bg-rose-950 px-2 py-0.5 text-[10px] font-bold text-rose-200 uppercase">
+                    TERENKRIPSI / BERPASSWORD
+                  </span>
+                ) : null}
+              </div>
+              {report.binaryInspection.zipArchive.suspiciousEntries.length > 0 ? (
+                <p className="mt-1.5 font-semibold text-rose-300">
+                  Eksekutabel tersembunyi:{" "}
+                  {report.binaryInspection.zipArchive.suspiciousEntries.join(", ")}
+                </p>
+              ) : null}
+              {report.binaryInspection.zipArchive.entries.length > 0 ? (
+                <p className="font-mono-data mt-1 truncate text-[11px] text-slate-400">
+                  Isi: {report.binaryInspection.zipArchive.entries.slice(0, 6).join(", ")}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+          {extractedUrls.length > 0 || extractedIps.length > 0 ? (
+            <div className="mt-3 border-t border-slate-800/80 pt-3">
+              <p className="font-mono-data text-[11px] font-bold text-sky-300 uppercase">
+                IOC Otomatis Ditemukan di Dalam Berkas (Klik untuk Investigasi OSINT)
+              </p>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {extractedUrls.map((u, idx) => (
+                  <Link
+                    key={`url-${idx}-${u}`}
+                    href={`/dashboard/modules/osint?target=${encodeURIComponent(u)}`}
+                    title="Buka & isi otomatis di Modul Threat OSINT"
+                    className="font-mono-data rounded border border-sky-500/35 bg-sky-950/40 px-2 py-0.5 text-[11px] break-all text-sky-200 hover:border-sky-400"
+                  >
+                    URL: {u} &rarr;
+                  </Link>
+                ))}
+                {extractedIps.map((ip, idx) => (
+                  <Link
+                    key={`ip-${idx}-${ip}`}
+                    href={`/dashboard/modules/osint?target=${encodeURIComponent(ip)}`}
+                    title="Buka & isi otomatis di Modul Threat OSINT"
+                    className="font-mono-data rounded border border-teal-500/35 bg-teal-950/40 px-2 py-0.5 text-[11px] text-teal-200 hover:border-teal-400"
+                  >
+                    IP: {ip} &rarr;
+                  </Link>
+                ))}
+              </div>
+            </div>
           ) : null}
         </div>
       ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-lg border border-slate-800 bg-[#060b16] p-4">
           <p className="font-mono-data text-xs font-bold text-teal-300 uppercase">
             MalwareBazaar (abuse.ch)
@@ -186,7 +271,7 @@ function MalwareResultCard({ report }: { report: MalwareScanReport }) {
                 Signature: {report.malwareBazaar.signature ?? "Teridentifikasi"}
               </p>
               <p className="text-xs text-slate-300">
-                Tipe Berkas: {report.malwareBazaar.fileType ?? "-"} | First Seen:{" "}
+                Tipe: {report.malwareBazaar.fileType ?? "-"} | First Seen:{" "}
                 {report.malwareBazaar.firstSeen ?? "-"}
               </p>
               {report.malwareBazaar.tags.length > 0 ? (
@@ -204,14 +289,35 @@ function MalwareResultCard({ report }: { report: MalwareScanReport }) {
             </div>
           ) : (
             <p className="mt-2 text-xs text-slate-400">
-              {report.malwareBazaar.error ?? "Hash tidak ditemukan di database MalwareBazaar."}
+              {report.malwareBazaar.error ?? "Hash tidak ditemukan di MalwareBazaar."}
+            </p>
+          )}
+        </div>
+
+        <div className="rounded-lg border border-slate-800 bg-[#060b16] p-4">
+          <p className="font-mono-data text-xs font-bold text-amber-300 uppercase">
+            ThreatFox (abuse.ch)
+          </p>
+          {report.threatFox?.found ? (
+            <div className="mt-2 space-y-1 text-sm">
+              <p className="font-bold text-rose-300">
+                Malware: {report.threatFox.malware ?? "Teridentifikasi"}
+              </p>
+              <p className="text-xs text-slate-300">
+                Tipe: {report.threatFox.threatType ?? "-"} | Keyakinan:{" "}
+                {report.threatFox.confidenceLevel ?? "-"}%
+              </p>
+            </div>
+          ) : (
+            <p className="mt-2 text-xs text-slate-400">
+              {report.threatFox?.error ?? "Hash tidak ditemukan di ThreatFox IOC."}
             </p>
           )}
         </div>
 
         <div className="rounded-lg border border-slate-800 bg-[#060b16] p-4">
           <p className="font-mono-data text-xs font-bold text-sky-300 uppercase">
-            VirusTotal v3 (70+ Engine AV)
+            VirusTotal v3 (70+ AV)
           </p>
           {report.virusTotal.found ? (
             <div className="mt-2 space-y-1">
@@ -240,8 +346,8 @@ function MalwareResultCard({ report }: { report: MalwareScanReport }) {
         <div className="rounded-lg border border-amber-500/40 bg-amber-950/40 p-3.5 text-xs text-amber-100">
           <p className="font-bold text-amber-300">Sinyal Heuristik Statis:</p>
           <ul className="mt-1 list-disc space-y-1 pl-4">
-            {report.staticSignals.map((sig) => (
-              <li key={sig}>{sig}</li>
+            {report.staticSignals.map((sig, idx) => (
+              <li key={`${idx}-${sig}`}>{sig}</li>
             ))}
           </ul>
         </div>

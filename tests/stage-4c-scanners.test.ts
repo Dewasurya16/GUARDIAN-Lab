@@ -205,27 +205,62 @@ describe("Stage 4C Specialized Scanners & OS Hardening", () => {
     expect(eicarReport.binaryInspection?.eicarDetected).toBe(true);
     expect(eicarReport.sha256).toHaveLength(64);
 
-    // Windows PE/MZ header disguised as a .pdf document
+    // Trailing whitespace filename spoofing (PE/MZ disguised as "dokumen-resmi.pdf ")
     const spoofedBuffer = Buffer.concat([
       Buffer.from([0x4d, 0x5a, 0x90, 0x00]),
-      Buffer.from("powershell.exe -enc SQBFAFgA"),
+      Buffer.from("powershell.exe -enc SQBFAFgA https://c2.evil-demo.xyz/drop 203.0.113.77"),
     ]);
     const spoofReport = await runMalwareFileBufferScan({
       buffer: spoofedBuffer,
-      fileName: "dokumen-resmi.pdf",
+      fileName: "dokumen-resmi.pdf ",
       allowExternalHashLookup: false,
     });
     expect(spoofReport.verdict).toBe("malicious");
     expect(spoofReport.binaryInspection?.extensionSpoofingDetected).toBe(true);
     expect(spoofReport.binaryInspection?.detectedMagicType).toContain("PE/MZ");
     expect(spoofReport.binaryInspection?.suspiciousPatterns.length).toBeGreaterThan(0);
+    expect(spoofReport.binaryInspection?.extractedUrls).toContain(
+      "https://c2.evil-demo.xyz/drop",
+    );
+    expect(spoofReport.binaryInspection?.extractedIps).toContain("203.0.113.77");
 
-    const benignReport = await runMalwareFileBufferScan({
+    // Offline scan with 0 static signals returns 'unknown' (not false 'benign' without AV lookup)
+    const offlineCleanReport = await runMalwareFileBufferScan({
       buffer: Buffer.from("Laporan operasional SOC harian instansi berjalan normal.", "utf8"),
       fileName: "laporan-harian.txt",
       allowExternalHashLookup: false,
     });
-    expect(benignReport.verdict).toBe("benign");
-    expect(benignReport.binaryInspection?.extensionSpoofingDetected).toBe(false);
+    expect(offlineCleanReport.verdict).toBe("unknown");
+    expect(offlineCleanReport.binaryInspection?.extensionSpoofingDetected).toBe(false);
+
+    // Unicode RTLO + PDF JavaScript / OpenAction + Office vbaProject.bin detection
+    const pdfMacroReport = await runMalwareFileBufferScan({
+      buffer: Buffer.from("%PDF-1.7 /OpenAction /JavaScript vbaProject.bin", "utf8"),
+      fileName: "tagihan\u202Efdp.exe",
+      allowExternalHashLookup: false,
+    });
+    expect(pdfMacroReport.verdict).toBe("malicious");
+    expect(pdfMacroReport.binaryInspection?.rtloSpoofingDetected).toBe(true);
+    expect(pdfMacroReport.binaryInspection?.suspiciousPatterns.length).toBeGreaterThanOrEqual(2);
+
+    // Zero-dependency ZIP archive inspector: encrypted bit flag (0x0001) + nested payload.exe
+    const entryName = Buffer.from("dokumen/payload.exe", "utf8");
+    const zipHeader = Buffer.alloc(30 + entryName.length);
+    zipHeader.writeUInt32LE(0x04034b50, 0); // PK\x03\x04
+    zipHeader.writeUInt16LE(0x0001, 6); // encrypted flag
+    zipHeader.writeUInt16LE(entryName.length, 26);
+    entryName.copy(zipHeader, 30);
+
+    const zipReport = await runMalwareFileBufferScan({
+      buffer: zipHeader,
+      fileName: "lampiran-rahasia.zip",
+      allowExternalHashLookup: false,
+    });
+    expect(zipReport.binaryInspection?.zipArchive?.isZip).toBe(true);
+    expect(zipReport.binaryInspection?.zipArchive?.isPasswordProtected).toBe(true);
+    expect(zipReport.binaryInspection?.zipArchive?.suspiciousEntries).toContain(
+      "dokumen/payload.exe",
+    );
+    expect(zipReport.riskScore).toBeGreaterThanOrEqual(78);
   });
 });

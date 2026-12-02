@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   AiSummaryCard,
   OsintExternalIntelStrip,
@@ -32,11 +33,19 @@ interface OsintApiResponse {
 }
 
 export function OsintWorkspace({ queueName }: { queueName: string }) {
+  const searchParams = useSearchParams();
   const [target, setTarget] = useState("");
   const [includeRdap, setIncludeRdap] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<OsintApiResponse | null>(null);
+
+  useEffect(() => {
+    const queryTarget = searchParams.get("target");
+    if (queryTarget && queryTarget.trim().length > 0) {
+      setTarget(queryTarget.trim());
+    }
+  }, [searchParams]);
 
   async function runOsintLookup(targetValue: string) {
     setError(null);

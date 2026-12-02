@@ -1,11 +1,14 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { getCurrentAnalystSession } from "@/lib/auth/session";
 import { isSupabaseConfigured } from "@/lib/db/connection-mode";
 import { createSupabaseServerClient } from "@/lib/db/supabase-server";
 import { SecurityModuleSchema } from "@/lib/schemas/security";
 
 export const runtime = "nodejs";
+
+const UuidQuerySchema = z.string().trim().uuid("Parameter incidentId harus berupa UUID valid.");
 
 export async function GET(request: Request) {
   const requestId = `req_${crypto.randomUUID()}`;
@@ -31,12 +34,32 @@ export async function GET(request: Request) {
   try {
     const url = new URL(request.url);
     const rawModule = url.searchParams.get("module");
-    const incidentId = url.searchParams.get("incidentId");
+    const rawIncidentId = url.searchParams.get("incidentId");
+
+    let validatedIncidentId: string | null = null;
+    if (rawIncidentId && rawIncidentId.trim().length > 0) {
+      const parsedUuid = UuidQuerySchema.safeParse(rawIncidentId);
+      if (!parsedUuid.success) {
+        return NextResponse.json(
+          {
+            error: {
+              code: "VALIDATION_ERROR",
+              message: parsedUuid.error.issues[0]?.message ?? "incidentId tidak valid.",
+              requestId,
+            },
+          },
+          { status: 422 },
+        );
+      }
+      validatedIncidentId = parsedUuid.data;
+    }
 
     const supabase = await createSupabaseServerClient();
     let query = supabase
       .from("scan_jobs")
-      .select("id, incident_id, queue_name, bullmq_job_id, module, status, result, created_at, completed_at")
+      .select(
+        "id, incident_id, queue_name, bullmq_job_id, module, status, result, created_at, completed_at",
+      )
       .order("created_at", { ascending: false })
       .limit(20);
 
@@ -47,8 +70,8 @@ export async function GET(request: Request) {
       }
     }
 
-    if (incidentId) {
-      query = query.eq("incident_id", incidentId);
+    if (validatedIncidentId) {
+      query = query.eq("incident_id", validatedIncidentId);
     }
 
     const { data, error } = await query;
