@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { DashboardAmbientCanvas } from "@/components/three/dashboard-ambient-canvas";
 import type { AnalystSession } from "@/lib/auth/session";
 
@@ -14,8 +15,9 @@ const CORE_NAV_ITEMS = [
 ] as const;
 
 const MODULE_NAV_ITEMS = [
-  { href: "/dashboard/modules/osint-phishing", label: "OSINT & Phishing", tag: "OSINT" },
-  { href: "/dashboard/modules/malware-scan", label: "Malware & File Scan", tag: "HASH" },
+  { href: "/dashboard/modules/osint", label: "Threat OSINT", tag: "OSINT" },
+  { href: "/dashboard/modules/phishing", label: "Phishing & Email", tag: "PHISH" },
+  { href: "/dashboard/modules/malware-scan", label: "Malware & File Scan", tag: "FILE" },
   { href: "/dashboard/modules/web-security", label: "Web Security Scan", tag: "WEB" },
   { href: "/dashboard/modules/os-hardening", label: "OS Hardening Audit", tag: "CIS" },
 ] as const;
@@ -240,12 +242,13 @@ export function SocShell({ session, children }: SocShellProps) {
                 className="h-2 w-2 animate-pulse rounded-full bg-teal-400"
               />
               <span className="font-mono-data text-xs font-semibold tracking-wider text-slate-300 uppercase">
-                Perimeter Aktif // Fail-Closed Local Ollama
+                Perimeter Aktif // GUARDIANS SOC Engine
               </span>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
+            <ThemeToggle compact />
             <button
               type="button"
               onClick={() => setPaused3D((prev) => !prev)}

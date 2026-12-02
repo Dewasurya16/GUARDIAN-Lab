@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { runMalwareHashScan } from "@/lib/tools/malware-scan";
+import {
+  runMalwareFileBufferScan,
+  runMalwareHashScan,
+} from "@/lib/tools/malware-scan";
 import { runOsHardeningAudit } from "@/lib/tools/os-hardening";
 import { runWebSecurityScan } from "@/lib/tools/web-security";
 import { ScanJobPayloadSchema } from "@/workers/queues";
@@ -186,5 +189,43 @@ describe("Stage 4C Specialized Scanners & OS Hardening", () => {
     });
 
     expect(parsed.module).toBe("os_hardening");
+  });
+
+  it("inspects uploaded file buffers for EICAR, extension spoofing (PE disguised as PDF), and benign text", async () => {
+    const eicarBuffer = Buffer.from(
+      "X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*",
+      "utf8",
+    );
+    const eicarReport = await runMalwareFileBufferScan({
+      buffer: eicarBuffer,
+      fileName: "uji-eicar.txt",
+      allowExternalHashLookup: false,
+    });
+    expect(eicarReport.verdict).toBe("malicious");
+    expect(eicarReport.binaryInspection?.eicarDetected).toBe(true);
+    expect(eicarReport.sha256).toHaveLength(64);
+
+    // Windows PE/MZ header disguised as a .pdf document
+    const spoofedBuffer = Buffer.concat([
+      Buffer.from([0x4d, 0x5a, 0x90, 0x00]),
+      Buffer.from("powershell.exe -enc SQBFAFgA"),
+    ]);
+    const spoofReport = await runMalwareFileBufferScan({
+      buffer: spoofedBuffer,
+      fileName: "dokumen-resmi.pdf",
+      allowExternalHashLookup: false,
+    });
+    expect(spoofReport.verdict).toBe("malicious");
+    expect(spoofReport.binaryInspection?.extensionSpoofingDetected).toBe(true);
+    expect(spoofReport.binaryInspection?.detectedMagicType).toContain("PE/MZ");
+    expect(spoofReport.binaryInspection?.suspiciousPatterns.length).toBeGreaterThan(0);
+
+    const benignReport = await runMalwareFileBufferScan({
+      buffer: Buffer.from("Laporan operasional SOC harian instansi berjalan normal.", "utf8"),
+      fileName: "laporan-harian.txt",
+      allowExternalHashLookup: false,
+    });
+    expect(benignReport.verdict).toBe("benign");
+    expect(benignReport.binaryInspection?.extensionSpoofingDetected).toBe(false);
   });
 });

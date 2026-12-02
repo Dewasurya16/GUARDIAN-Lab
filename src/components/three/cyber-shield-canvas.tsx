@@ -61,7 +61,7 @@ export function CyberShieldCanvas({
     const width = container.clientWidth || 480;
     const height = container.clientHeight || 360;
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
     renderer.setSize(width, height);
     container.innerHTML = "";
     container.appendChild(renderer.domElement);
@@ -313,7 +313,7 @@ export function CyberShieldCanvas({
           ref={containerRef}
           aria-label="Visualisasi 3D arsitektur keamanan hybrid GUARDIANS"
           role="img"
-          className={`w-full cursor-grab active:cursor-grabbing ${heightClassName}`}
+          className={`cyber-shield-stage w-full cursor-grab active:cursor-grabbing ${heightClassName}`}
         />
       ) : (
         <div

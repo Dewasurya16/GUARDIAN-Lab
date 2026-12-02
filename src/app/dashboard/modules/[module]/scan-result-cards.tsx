@@ -1,0 +1,480 @@
+"use client";
+
+import type { OsHardeningReport } from "@/features/os-hardening/types";
+import type { AiScanSummary } from "@/lib/ai/scan-summarizer";
+import type { MalwareScanReport } from "@/lib/tools/malware-scan";
+import type { OsintExternalIntel } from "@/lib/tools/threat-intel-enrichment";
+import type { WebSecurityScanReport } from "@/lib/tools/web-security";
+
+export function AiSummaryCard({ aiSummary }: { aiSummary: AiScanSummary }) {
+  return (
+    <div className="rounded-xl border border-teal-500/40 bg-[#071521]/95 p-5 shadow-lg">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="font-mono-data text-xs font-bold tracking-[0.18em] text-teal-300 uppercase">
+          Ringkasan Analisis AI SOC
+        </p>
+        <span className="font-mono-data rounded-md border border-teal-500/40 bg-teal-950/70 px-2.5 py-0.5 text-[11px] font-semibold text-teal-200">
+          {aiSummary.provider} / {aiSummary.modelName}
+        </span>
+      </div>
+      <p className="mt-2.5 text-sm leading-relaxed text-slate-100">
+        {aiSummary.summary}
+      </p>
+      {aiSummary.recommendedActions.length > 0 ? (
+        <div className="mt-4">
+          <p className="text-xs font-bold tracking-wider text-slate-400 uppercase">
+            Rekomendasi Aksi Cepat
+          </p>
+          <ol className="mt-2 space-y-1.5 text-sm text-slate-200">
+            {aiSummary.recommendedActions.map((action, idx) => (
+              <li
+                key={idx}
+                className="flex items-start gap-2.5 rounded-lg border border-slate-800/90 bg-[#0b1220]/80 px-3 py-2"
+              >
+                <span className="font-mono-data mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-teal-500/20 text-xs font-bold text-teal-300">
+                  {idx + 1}
+                </span>
+                <span>{action}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export function OsintExternalIntelStrip({
+  externalIntel,
+}: {
+  externalIntel: OsintExternalIntel;
+}) {
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <div className="rounded-lg border border-slate-800 bg-[#060b16] p-3.5">
+        <p className="font-mono-data text-[11px] font-bold text-slate-400 uppercase">
+          URLhaus (abuse.ch)
+        </p>
+        {externalIntel.urlhaus.found ? (
+          <p className="mt-1 text-sm font-bold text-rose-300">
+            Terdaftar Berbahaya ({externalIntel.urlhaus.threat ?? "malware"})
+          </p>
+        ) : (
+          <p className="mt-1 text-sm font-semibold text-emerald-300">
+            Tidak ditemukan di daftar distribusi aktif
+          </p>
+        )}
+        {externalIntel.urlhaus.error ? (
+          <p className="mt-1 text-xs text-amber-300">{externalIntel.urlhaus.error}</p>
+        ) : null}
+      </div>
+
+      <div className="rounded-lg border border-slate-800 bg-[#060b16] p-3.5">
+        <p className="font-mono-data text-[11px] font-bold text-slate-400 uppercase">
+          VirusTotal v3
+        </p>
+        {externalIntel.virusTotal.queried && externalIntel.virusTotal.found ? (
+          <p className="font-mono-data mt-1 text-sm font-bold text-white">
+            Malicious: {externalIntel.virusTotal.malicious} | Suspicious:{" "}
+            {externalIntel.virusTotal.suspicious} | Harmless:{" "}
+            {externalIntel.virusTotal.harmless}
+          </p>
+        ) : (
+          <p className="mt-1 text-xs text-slate-400">
+            {externalIntel.virusTotal.error ??
+              "Opsional: isi VIRUSTOTAL_API_KEY di .env.local untuk reputasi 70+ vendor."}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function MalwareResultCard({ report }: { report: MalwareScanReport }) {
+  const verdictTone =
+    report.verdict === "malicious"
+      ? "border-rose-500/50 bg-rose-950/60 text-rose-200"
+      : report.verdict === "suspicious"
+        ? "border-amber-500/50 bg-amber-950/60 text-amber-200"
+        : report.verdict === "benign"
+          ? "border-emerald-500/50 bg-emerald-950/60 text-emerald-200"
+          : "border-slate-700 bg-slate-900/70 text-slate-200";
+
+  return (
+    <div className="space-y-4 rounded-xl border border-slate-800 bg-[#0b1220]/95 p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="font-mono-data text-xs text-slate-400 uppercase">
+            Hasil Malware &amp; Hash Intelligence — {report.fileName}
+          </p>
+          <p className="font-mono-data mt-1 text-xs break-all text-slate-300">
+            SHA-256: {report.sha256}
+          </p>
+        </div>
+        <div className="flex items-center gap-3">
+          <span
+            className={`font-mono-data rounded-md border px-3 py-1 text-xs font-bold uppercase ${verdictTone}`}
+          >
+            {report.verdict}
+          </span>
+          <div className="rounded-lg border border-slate-700 bg-[#060b16] px-3 py-1 text-right">
+            <p className="text-[10px] text-slate-400 uppercase">Skor Risiko</p>
+            <p className="font-mono-data text-lg font-extrabold text-white">
+              {report.riskScore}/100
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {report.binaryInspection ? (
+        <div className="rounded-lg border border-slate-800 bg-[#060b16] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="font-mono-data text-xs font-bold text-indigo-300 uppercase">
+              Inspeksi Struktur Biner Berkas (Statis Aman)
+            </p>
+            <span
+              className={`font-mono-data rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
+                report.binaryInspection.extensionSpoofingDetected
+                  ? "bg-rose-950 text-rose-300"
+                  : "bg-emerald-950 text-emerald-300"
+              }`}
+            >
+              {report.binaryInspection.extensionSpoofingDetected
+                ? "SPOOFING EKSTENSI TERDETEKSI"
+                : "Ekstensi & Magic Bytes Konsisten"}
+            </span>
+          </div>
+          <div className="font-mono-data mt-3 grid gap-2 text-xs text-slate-300 sm:grid-cols-3">
+            <div>Tipe Asli: {report.binaryInspection.detectedMagicType}</div>
+            <div>Magic Hex: {report.binaryInspection.magicHex}</div>
+            <div
+              className={
+                report.binaryInspection.highEntropyPacked
+                  ? "font-bold text-amber-300"
+                  : "text-slate-200"
+              }
+            >
+              Entropi: {report.binaryInspection.shannonEntropy} / 8.0
+            </div>
+            <div className="sm:col-span-3 text-[11px] break-all text-slate-400">
+              MD5: {report.binaryInspection.md5} | SHA-1: {report.binaryInspection.sha1}
+            </div>
+          </div>
+          {report.binaryInspection.eicarDetected ? (
+            <p className="mt-2 rounded border border-rose-500/40 bg-rose-950/60 px-3 py-1.5 text-xs font-bold text-rose-200">
+              Signature Standar Antivirus EICAR Terdeteksi!
+            </p>
+          ) : null}
+          {report.binaryInspection.suspiciousPatterns.length > 0 ? (
+            <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-amber-200">
+              {report.binaryInspection.suspiciousPatterns.map((p) => (
+                <li key={p}>{p}</li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="rounded-lg border border-slate-800 bg-[#060b16] p-4">
+          <p className="font-mono-data text-xs font-bold text-teal-300 uppercase">
+            MalwareBazaar (abuse.ch)
+          </p>
+          {report.malwareBazaar.found ? (
+            <div className="mt-2 space-y-1 text-sm">
+              <p className="font-bold text-rose-300">
+                Signature: {report.malwareBazaar.signature ?? "Teridentifikasi"}
+              </p>
+              <p className="text-xs text-slate-300">
+                Tipe Berkas: {report.malwareBazaar.fileType ?? "-"} | First Seen:{" "}
+                {report.malwareBazaar.firstSeen ?? "-"}
+              </p>
+              {report.malwareBazaar.tags.length > 0 ? (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {report.malwareBazaar.tags.map((tag) => (
+                    <span
+                      key={tag}
+                      className="font-mono-data rounded bg-rose-950/80 px-2 py-0.5 text-[11px] text-rose-200"
+                    >
+                      #{tag}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          ) : (
+            <p className="mt-2 text-xs text-slate-400">
+              {report.malwareBazaar.error ?? "Hash tidak ditemukan di database MalwareBazaar."}
+            </p>
+          )}
+        </div>
+
+        <div className="rounded-lg border border-slate-800 bg-[#060b16] p-4">
+          <p className="font-mono-data text-xs font-bold text-sky-300 uppercase">
+            VirusTotal v3 (70+ Engine AV)
+          </p>
+          {report.virusTotal.found ? (
+            <div className="mt-2 space-y-1">
+              <p className="font-mono-data text-sm font-bold text-white">
+                Malicious: {report.virusTotal.malicious} | Suspicious:{" "}
+                {report.virusTotal.suspicious} | Harmless: {report.virusTotal.harmless}
+              </p>
+              {report.virusTotal.popularThreatLabel ? (
+                <p className="text-xs text-rose-300">
+                  Label Ancaman: {report.virusTotal.popularThreatLabel}
+                </p>
+              ) : null}
+            </div>
+          ) : (
+            <p className="mt-2 text-xs text-slate-400">
+              {report.virusTotal.error ??
+                (report.virusTotal.queried
+                  ? "Hash belum pernah diindeks di VirusTotal."
+                  : "Isi VIRUSTOTAL_API_KEY di .env.local untuk cek 70+ engine AV.")}
+            </p>
+          )}
+        </div>
+      </div>
+
+      {report.staticSignals.length > 0 ? (
+        <div className="rounded-lg border border-amber-500/40 bg-amber-950/40 p-3.5 text-xs text-amber-100">
+          <p className="font-bold text-amber-300">Sinyal Heuristik Statis:</p>
+          <ul className="mt-1 list-disc space-y-1 pl-4">
+            {report.staticSignals.map((sig) => (
+              <li key={sig}>{sig}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function WebSecurityResultCard({ report }: { report: WebSecurityScanReport }) {
+  const gradeTone =
+    report.grade === "A" || report.grade === "B"
+      ? "border-emerald-500/50 bg-emerald-950/70 text-emerald-200"
+      : report.grade === "C"
+        ? "border-amber-500/50 bg-amber-950/70 text-amber-200"
+        : "border-rose-500/50 bg-rose-950/70 text-rose-200";
+
+  return (
+    <div className="space-y-4 rounded-xl border border-slate-800 bg-[#0b1220]/95 p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="font-mono-data text-xs text-slate-400 uppercase">
+            Hasil Web Security &amp; TLS Inspection
+          </p>
+          <p className="font-mono-data mt-1 text-sm font-semibold text-white">
+            {report.finalUrl} (HTTP {report.httpStatus ?? "-"})
+          </p>
+        </div>
+        <div className="flex items-center gap-3">
+          <div
+            className={`font-mono-data flex h-12 w-12 items-center justify-center rounded-xl border text-2xl font-black ${gradeTone}`}
+          >
+            {report.grade}
+          </div>
+          <div className="rounded-lg border border-slate-700 bg-[#060b16] px-3 py-1 text-right">
+            <p className="text-[10px] text-slate-400 uppercase">Skor Web</p>
+            <p className="font-mono-data text-lg font-extrabold text-white">
+              {report.securityScore}/100
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div className="rounded-lg border border-slate-800 bg-[#060b16] p-4">
+        <p className="font-mono-data text-xs font-bold text-teal-300 uppercase">
+          Sertifikat SSL / TLS
+        </p>
+        {report.tls.inspected && !report.tls.error ? (
+          <div className="font-mono-data mt-2 grid gap-2 text-xs text-slate-200 sm:grid-cols-3">
+            <div>Protokol: {report.tls.protocol ?? "-"}</div>
+            <div>Penerbit: {report.tls.issuer ?? "-"}</div>
+            <div className={report.tls.isExpired ? "font-bold text-rose-300" : "text-emerald-300"}>
+              Sisa Masa Aktif: {report.tls.daysRemaining ?? "-"} hari
+            </div>
+          </div>
+        ) : (
+          <p className="mt-1.5 text-xs text-amber-300">
+            {report.tls.error ?? "Target tidak menggunakan HTTPS/TLS."}
+          </p>
+        )}
+      </div>
+
+      <div className="space-y-2">
+        <p className="text-xs font-bold tracking-wider text-slate-400 uppercase">
+          Audit HTTP Security Headers
+        </p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {report.headers.map((h) => (
+            <div
+              key={h.header}
+              className="rounded-lg border border-slate-800 bg-[#060b16] p-3 text-xs"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono-data font-bold text-slate-100">
+                  {h.header}
+                </span>
+                <span
+                  className={`font-mono-data rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
+                    h.status === "pass"
+                      ? "bg-emerald-950 text-emerald-300"
+                      : h.status === "warn"
+                        ? "bg-amber-950 text-amber-300"
+                        : "bg-rose-950 text-rose-300"
+                  }`}
+                >
+                  {h.status}
+                </span>
+              </div>
+              <p className="mt-1 text-slate-400">
+                {h.present ? h.value : h.recommendation}
+              </p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function OsHardeningResultCard({ report }: { report: OsHardeningReport }) {
+  return (
+    <div className="space-y-4 rounded-xl border border-slate-800 bg-[#0b1220]/95 p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="font-mono-data text-xs text-teal-400 uppercase">
+            CIS Benchmark &amp; OSV.dev Audit — {report.osFamily.toUpperCase()}
+          </p>
+          <p className="mt-1 text-base font-bold text-white">
+            {report.hostname} ({report.osVersion})
+          </p>
+        </div>
+        <div className="flex items-center gap-3">
+          <div className="rounded-lg border border-slate-700 bg-[#060b16] px-3 py-1.5 text-center">
+            <p className="text-[10px] text-slate-400 uppercase">Kepatuhan CIS</p>
+            <p className="font-mono-data text-xl font-black text-white">
+              {report.complianceScore}/100
+            </p>
+          </div>
+          <div className="font-mono-data flex gap-1.5 text-xs font-bold">
+            <span className="rounded bg-emerald-950 px-2 py-1 text-emerald-300">
+              PASS {report.passedCount}
+            </span>
+            <span className="rounded bg-amber-950 px-2 py-1 text-amber-300">
+              WARN {report.warnCount}
+            </span>
+            <span className="rounded bg-rose-950 px-2 py-1 text-rose-300">
+              FAIL {report.failedCount}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {report.cveFindings.length > 0 ? (
+        <div className="rounded-lg border border-rose-500/45 bg-rose-950/50 p-4">
+          <p className="font-mono-data text-xs font-bold text-rose-300 uppercase">
+            Temuan CVE Nyata dari OSV.dev ({report.cveFindings.length})
+          </p>
+          <ul className="mt-2 space-y-2 text-xs text-rose-100">
+            {report.cveFindings.map((cve) => (
+              <li
+                key={`${cve.packageName}-${cve.vulnId}`}
+                className="rounded border border-rose-500/30 bg-[#060b16]/80 p-2.5"
+              >
+                <p className="font-mono-data font-bold text-rose-200">
+                  {cve.vulnId} {cve.aliases.length > 0 ? `(${cve.aliases.join(", ")})` : ""} —{" "}
+                  {cve.packageName}@{cve.version}
+                </p>
+                <p className="mt-1 text-slate-300">{cve.summary}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      <div className="space-y-2">
+        <p className="text-xs font-bold tracking-wider text-slate-400 uppercase">
+          Daftar Kontrol CIS Benchmark ({report.controls.length})
+        </p>
+        {report.controls.map((ctrl) => (
+          <div
+            key={ctrl.controlId}
+            className="rounded-lg border border-slate-800 bg-[#060b16] p-3.5 text-xs"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-semibold text-white">
+                <span className="font-mono-data mr-2 text-teal-300">
+                  {ctrl.controlId}
+                </span>
+                {ctrl.title}
+              </p>
+              <span
+                className={`font-mono-data rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
+                  ctrl.status === "pass"
+                    ? "bg-emerald-950 text-emerald-300"
+                    : ctrl.status === "warn"
+                      ? "bg-amber-950 text-amber-300"
+                      : "bg-rose-950 text-rose-300"
+                }`}
+              >
+                {ctrl.status} ({ctrl.severity})
+              </span>
+            </div>
+            <p className="font-mono-data mt-1.5 text-slate-400">
+              Bukti: {ctrl.evidence}
+            </p>
+            {ctrl.status !== "pass" ? (
+              <p className="mt-1 text-teal-200">Remediasi: {ctrl.remediation}</p>
+            ) : null}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function ModuleScanResultCards({
+  scanResult,
+  aiSummary,
+}: {
+  scanResult?: Record<string, unknown> | null;
+  aiSummary?: AiScanSummary | null;
+}) {
+  if (!scanResult && !aiSummary) return null;
+
+  const moduleName =
+    typeof scanResult?.module === "string" ? scanResult.module : null;
+  const report = scanResult?.report;
+
+  return (
+    <div className="space-y-4">
+      {aiSummary ? <AiSummaryCard aiSummary={aiSummary} /> : null}
+
+      {moduleName === "malware_scan" && report ? (
+        <MalwareResultCard report={report as MalwareScanReport} />
+      ) : null}
+
+      {moduleName === "web_security" && report ? (
+        <WebSecurityResultCard report={report as WebSecurityScanReport} />
+      ) : null}
+
+      {moduleName === "os_hardening" && report ? (
+        <OsHardeningResultCard report={report as OsHardeningReport} />
+      ) : null}
+
+      {scanResult ? (
+        <details className="rounded-xl border border-slate-800 bg-[#060b16]/90 p-4">
+          <summary className="font-mono-data cursor-pointer text-xs font-semibold text-slate-400 hover:text-slate-200">
+            Lihat Bukti Teknis Mentah (JSON)
+          </summary>
+          <pre className="font-mono-data mt-3 max-h-80 overflow-auto text-xs text-slate-300">
+            {JSON.stringify(scanResult, null, 2)}
+          </pre>
+        </details>
+      ) : null}
+    </div>
+  );
+}

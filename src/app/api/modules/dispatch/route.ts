@@ -1,6 +1,10 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { getSocWorkspaceRepository } from "@/features/soc-workspace/repository";
+import {
+  summarizeScanReportWithAi,
+  type AiScanSummary,
+} from "@/lib/ai/scan-summarizer";
 import { getCurrentAnalystSession } from "@/lib/auth/session";
 import { isSupabaseConfigured } from "@/lib/db/connection-mode";
 import type { Json } from "@/lib/db/database.types";
@@ -79,6 +83,15 @@ export async function POST(request: Request) {
       mode = isSupabaseConfigured() ? "direct_live" : "validated_simulation";
     }
 
+    let aiSummary: AiScanSummary | null = null;
+    if (scanResult) {
+      aiSummary = await summarizeScanReportWithAi({
+        module: parsed.data.module,
+        classification: parsed.data.classification,
+        evidence: scanResult,
+      });
+    }
+
     if (scanResult && isSupabaseConfigured()) {
       try {
         const admin = createSupabaseAdminClient();
@@ -89,7 +102,7 @@ export async function POST(request: Request) {
           bullmq_job_id: jobId,
           status: "completed",
           payload: parsed.data as unknown as Json,
-          result: scanResult as unknown as Json,
+          result: { ...scanResult, aiSummary } as unknown as Json,
           requested_by: sessionCheck.session.userId,
           started_at: new Date().toISOString(),
           completed_at: new Date().toISOString(),
@@ -112,8 +125,8 @@ export async function POST(request: Request) {
       resourceType: "scan_job",
       resourceId: jobId,
       dataClassification: parsed.data.classification,
-      modelProvider: null,
-      modelName: null,
+      modelProvider: aiSummary?.provider ?? null,
+      modelName: aiSummary?.modelName ?? null,
       metadata: {
         actorRole: sessionCheck.session.role,
         module: parsed.data.module,
@@ -132,6 +145,7 @@ export async function POST(request: Request) {
           classification: parsed.data.classification,
           dispatchMode: mode,
           scanResult,
+          aiSummary,
         },
       },
       { status: 201 },

@@ -66,12 +66,16 @@ export function LusionStageCanvas({
     const host = hostRef.current;
     if (!host) return;
 
+    // Full-screen WebGL at DPR 2 + MSAA is the main GPU cost on laptops; cap it.
+    const devicePixelRatio = window.devicePixelRatio || 1;
+    const cappedPixelRatio = Math.min(devicePixelRatio, 1.25);
+
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
-        antialias: true,
+        antialias: devicePixelRatio < 1.25,
         alpha: false,
-        powerPreference: "high-performance",
+        powerPreference: "default",
       });
     } catch {
       setWebglReady(false);
@@ -81,7 +85,7 @@ export function LusionStageCanvas({
     const width = window.innerWidth || 1280;
     const height = window.innerHeight || 800;
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(cappedPixelRatio);
     renderer.setSize(width, height);
     renderer.setClearColor(0x040710, 1);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -450,12 +454,19 @@ export function LusionStageCanvas({
     let frameId = 0;
     let elapsed = 0;
     let autoPulseTimer = 0;
+    let lastFrameTime = 0;
+    // ~50 fps ceiling keeps motion smooth while freeing GPU time for the UI thread.
+    const MIN_FRAME_INTERVAL_MS = 20;
 
-    const animate = () => {
+    const animate = (now: number) => {
       frameId = window.requestAnimationFrame(animate);
       if (document.hidden || pausedRef.current) {
         return;
       }
+      if (now - lastFrameTime < MIN_FRAME_INTERVAL_MS) {
+        return;
+      }
+      lastFrameTime = now;
 
       elapsed += 0.014;
       autoPulseTimer += 0.014;

@@ -1,12 +1,31 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type ChangeEvent, type DragEvent, type FormEvent } from "react";
+import {
+  MalwareWorkspace,
+  type IncidentOption,
+} from "@/app/dashboard/modules/[module]/malware-workspace";
+import { OsintWorkspace } from "@/app/dashboard/modules/[module]/osint-workspace";
+import { PhishingWorkspace } from "@/app/dashboard/modules/[module]/phishing-workspace";
+import {
+  AiSummaryCard,
+  ModuleScanResultCards,
+  OsintExternalIntelStrip,
+} from "@/app/dashboard/modules/[module]/scan-result-cards";
 import { ClassificationBadge } from "@/components/ui/badges";
-import { ErrorStatePanel, LoadingSkeletonRows } from "@/components/ui/state-views";
+import {
+  ButtonSpinner,
+  ErrorStatePanel,
+  LoadingSkeletonRows,
+} from "@/components/ui/state-views";
 import type { OsintPhishingResult } from "@/features/osint-phishing/types";
+import type { AiScanSummary } from "@/lib/ai/scan-summarizer";
 import type { DataClassification } from "@/lib/schemas/security";
+import type { OsintExternalIntel } from "@/lib/tools/threat-intel-enrichment";
 
 export type ModuleSlug =
+  | "osint"
+  | "phishing"
   | "osint-phishing"
   | "malware-scan"
   | "web-security"
@@ -15,6 +34,8 @@ export type ModuleSlug =
 
 interface OsintApiResponse {
   analysis: OsintPhishingResult;
+  externalIntel?: OsintExternalIntel | null;
+  aiSummary?: AiScanSummary | null;
   guard: {
     declaredClassification: DataClassification;
     effectiveClassification: DataClassification;
@@ -33,21 +54,32 @@ interface DispatchApiResponse {
   classification: DataClassification;
   dispatchMode: "bullmq_live" | "direct_live" | "validated_simulation";
   scanResult?: Record<string, unknown> | null;
+  aiSummary?: AiScanSummary | null;
 }
 
 interface ModuleWorkspaceClientProps {
   moduleSlug: ModuleSlug;
   queueName: string;
   defaultIncidentId: string;
+  incidents?: IncidentOption[];
 }
 
 export function ModuleWorkspaceClient({
   moduleSlug,
   queueName,
   defaultIncidentId,
+  incidents = [],
 }: ModuleWorkspaceClientProps) {
-  if (moduleSlug === "osint-phishing") {
-    return <OsintPhishingWorkspace queueName={queueName} />;
+  if (moduleSlug === "osint" || moduleSlug === "osint-phishing") {
+    return <OsintWorkspace queueName={queueName} />;
+  }
+
+  if (moduleSlug === "phishing") {
+    return <PhishingWorkspace queueName={queueName} />;
+  }
+
+  if (moduleSlug === "malware-scan") {
+    return <MalwareWorkspace incidents={incidents} />;
   }
 
   return (
@@ -388,6 +420,14 @@ function OsintPhishingWorkspace({ queueName }: { queueName: string }) {
             </div>
           ) : null}
 
+          {result.externalIntel ? (
+            <OsintExternalIntelStrip externalIntel={result.externalIntel} />
+          ) : null}
+
+          {result.aiSummary ? (
+            <AiSummaryCard aiSummary={result.aiSummary} />
+          ) : null}
+
           <p className="text-xs text-slate-400">
             Eksekusi ini telah dicatat otomatis ke tabel{" "}
             <code className="font-mono-data text-teal-300">audit_logs</code>.
@@ -406,7 +446,21 @@ function QueueDispatchWorkspace({
   const [incidentId, setIncidentId] = useState(defaultIncidentId);
   const [sha256, setSha256] = useState("a".repeat(64));
   const [fileName, setFileName] = useState("lampiran-mencurigakan.pdf");
+  const [fileSizeBytes, setFileSizeBytes] = useState(2048);
   const [storageKey, setStorageKey] = useState("quarantine/2026/sample.bin");
+  const [hashingFile, setHashingFile] = useState(false);
+  const [dragActive, setDragActive] = useState(false);
+
+  const [historyJobs, setHistoryJobs] = useState<
+    Array<{
+      id: string;
+      bullmq_job_id: string | null;
+      module: string;
+      status: string;
+      created_at: string;
+    }>
+  >([]);
+  const [loadingHistory, setLoadingHistory] = useState(true);
 
   const [targetUrl, setTargetUrl] = useState("https://portal.example.org");
   const [webMode, setWebMode] = useState<"passive_headers_tls" | "authorized_active_scan">(
@@ -430,7 +484,7 @@ function QueueDispatchWorkspace({
   const [dispatched, setDispatched] = useState<DispatchApiResponse | null>(null);
 
   const META: Record<
-    Exclude<ModuleSlug, "osint-phishing">,
+    Exclude<ModuleSlug, "osint" | "phishing" | "osint-phishing">,
     { code: string; title: string; subtitle: string; policy: string }
   > = {
     "malware-scan": {
@@ -463,7 +517,85 @@ function QueueDispatchWorkspace({
     },
   };
 
-  const info = META[moduleSlug as Exclude<ModuleSlug, "osint-phishing">];
+  const info =
+    META[moduleSlug as Exclude<ModuleSlug, "osint" | "phishing" | "osint-phishing">];
+
+  const moduleDbName =
+    moduleSlug === "malware-scan"
+      ? "malware_scan"
+      : moduleSlug === "web-security"
+        ? "web_security"
+        : moduleSlug === "os-hardening"
+          ? "os_hardening"
+          : "network_anomaly";
+
+  const fetchHistory = useCallback(async () => {
+    setLoadingHistory(true);
+    try {
+      const res = await fetch(`/api/modules/jobs?module=${moduleDbName}`, {
+        cache: "no-store",
+      });
+      if (!res.ok) return;
+      const body = (await res.json()) as {
+        data?: Array<{
+          id: string;
+          bullmq_job_id: string | null;
+          module: string;
+          status: string;
+          created_at: string;
+        }>;
+      };
+      setHistoryJobs(body.data ?? []);
+    } finally {
+      setLoadingHistory(false);
+    }
+  }, [moduleDbName]);
+
+  useEffect(() => {
+    void fetchHistory();
+  }, [fetchHistory]);
+
+  async function hashDroppedFile(file: File) {
+    const MAX_CLIENT_BYTES = 50 * 1024 * 1024;
+    if (file.size > MAX_CLIENT_BYTES) {
+      setError("Ukuran berkas melebihi batas 50 MB untuk perhitungan hash di browser.");
+      return;
+    }
+
+    setError(null);
+    setHashingFile(true);
+    try {
+      const buffer = await file.arrayBuffer();
+      const digest = await crypto.subtle.digest("SHA-256", buffer);
+      const hex = Array.from(new Uint8Array(digest))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+      setSha256(hex);
+      setFileName(file.name);
+      setFileSizeBytes(Math.max(1, file.size));
+      setStorageKey(`quarantine/${new Date().toISOString().slice(0, 10)}/${hex.slice(0, 12)}.bin`);
+    } catch {
+      setError("Gagal menghitung SHA-256 dari berkas yang dipilih.");
+    } finally {
+      setHashingFile(false);
+    }
+  }
+
+  function handleFileInputChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (file) {
+      void hashDroppedFile(file);
+    }
+  }
+
+  function handleFileDrop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    setDragActive(false);
+    const file = event.dataTransfer.files?.[0];
+    if (file) {
+      void hashDroppedFile(file);
+    }
+  }
 
   async function handleDispatch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -480,7 +612,7 @@ function QueueDispatchWorkspace({
           incidentId: incidentId.trim(),
           sha256: sha256.trim(),
           fileName: fileName.trim(),
-          fileSizeBytes: 2048,
+          fileSizeBytes,
           quarantineStorageKey: storageKey.trim(),
           classification: "public_ioc",
           enableClamAv: true,
@@ -551,6 +683,7 @@ function QueueDispatchWorkspace({
       }
 
       setDispatched(body.data);
+      void fetchHistory();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal mengirim job ke antrean.");
     } finally {
@@ -599,6 +732,39 @@ function QueueDispatchWorkspace({
 
         {moduleSlug === "malware-scan" ? (
           <div className="grid gap-4 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragActive(true);
+                }}
+                onDragLeave={() => setDragActive(false)}
+                onDrop={handleFileDrop}
+                className={`rounded-xl border border-dashed p-5 text-center transition ${
+                  dragActive
+                    ? "border-teal-400 bg-teal-950/50"
+                    : "border-slate-700 bg-[#060b16]/90 hover:border-slate-500"
+                }`}
+              >
+                <p className="text-sm font-semibold text-white">
+                  {hashingFile
+                    ? "Menghitung SHA-256 di browser..."
+                    : "Tarik & Lepas Berkas di Sini untuk Hitung SHA-256 Otomatis"}
+                </p>
+                <p className="mt-1 text-xs text-slate-400">
+                  Aman: perhitungan hash berjalan 100% lokal di browser (maks 50 MB). Isi berkas
+                  tidak pernah dieksekusi di server.
+                </p>
+                <label className="mt-3 inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-teal-500/50 bg-teal-950/60 px-4 py-2 text-xs font-bold text-teal-200 transition hover:bg-teal-900/70">
+                  Pilih Berkas dari Komputer
+                  <input
+                    type="file"
+                    onChange={handleFileInputChange}
+                    className="sr-only"
+                  />
+                </label>
+              </div>
+            </div>
             <div className="sm:col-span-2">
               <label htmlFor="malware-sha" className="block text-sm font-semibold text-slate-200">
                 Hash SHA-256 (64 karakter heksadesimal)
@@ -804,11 +970,14 @@ function QueueDispatchWorkspace({
         <button
           type="submit"
           disabled={submitting}
-          className="inline-flex min-h-11 items-center rounded-lg bg-teal-500 px-5 py-2 text-sm font-bold text-slate-950 transition hover:bg-teal-400 disabled:opacity-60"
+          className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-teal-500 px-5 py-2 text-sm font-bold text-slate-950 transition hover:bg-teal-400 hover:shadow-[0_0_20px_rgba(20,184,166,0.35)] disabled:opacity-60"
         >
-          {submitting
-            ? "Memvalidasi & Mengirim Job..."
-            : "Validasi & Kirim ke Antrean Worker"}
+          {submitting ? <ButtonSpinner /> : null}
+          <span>
+            {submitting
+              ? "Memproses Scan & Analisis AI..."
+              : "Jalankan Scan & Analisis Sekarang"}
+          </span>
         </button>
       </form>
 
@@ -817,11 +986,8 @@ function QueueDispatchWorkspace({
       ) : null}
 
       {dispatched ? (
-        <div
-          role="status"
-          className="space-y-3 rounded-xl border border-emerald-500/45 bg-emerald-950/60 p-4 text-sm text-emerald-100 backdrop-blur-md"
-        >
-          <div>
+        <div role="status" className="space-y-4">
+          <div className="rounded-xl border border-emerald-500/45 bg-emerald-950/60 p-4 text-sm text-emerald-100 backdrop-blur-md">
             <p className="font-bold text-emerald-300">
               Scan selesai dijalankan dan dicatat ke log audit.
             </p>
@@ -830,13 +996,56 @@ function QueueDispatchWorkspace({
               {dispatched.dispatchMode}
             </p>
           </div>
-          {dispatched.scanResult ? (
-            <pre className="font-mono-data max-h-96 overflow-auto rounded-lg border border-slate-800 bg-[#060b16]/95 p-3 text-xs text-slate-200">
-              {JSON.stringify(dispatched.scanResult, null, 2)}
-            </pre>
-          ) : null}
+          <ModuleScanResultCards
+            scanResult={dispatched.scanResult}
+            aiSummary={dispatched.aiSummary}
+          />
         </div>
       ) : null}
+
+      <section className="rounded-xl border border-slate-800 bg-[#0b1220]/90 p-5 backdrop-blur-md">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-bold text-white">
+            Riwayat Eksekusi Modul ({historyJobs.length})
+          </h2>
+          <button
+            type="button"
+            onClick={() => void fetchHistory()}
+            className="font-mono-data inline-flex min-h-11 items-center rounded-md border border-slate-700 px-3 text-xs font-semibold text-slate-300 hover:border-teal-400 hover:text-white"
+          >
+            Muat Ulang
+          </button>
+        </div>
+
+        {loadingHistory ? (
+          <div className="mt-3">
+            <LoadingSkeletonRows rows={2} />
+          </div>
+        ) : historyJobs.length === 0 ? (
+          <p className="mt-3 text-xs text-slate-400">
+            Belum ada riwayat scan tersimpan di tabel scan_jobs untuk modul ini.
+          </p>
+        ) : (
+          <div className="mt-3 divide-y divide-slate-800/80 text-xs">
+            {historyJobs.slice(0, 8).map((job) => (
+              <div
+                key={job.id}
+                className="flex flex-wrap items-center justify-between gap-2 py-2.5"
+              >
+                <span className="font-mono-data font-semibold text-teal-300">
+                  {job.bullmq_job_id ?? job.id.slice(0, 8)}
+                </span>
+                <span className="font-mono-data rounded bg-emerald-950 px-2 py-0.5 text-[10px] font-bold text-emerald-300 uppercase">
+                  {job.status}
+                </span>
+                <span className="font-mono-data text-slate-400">
+                  {new Date(job.created_at).toLocaleString("id-ID")}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

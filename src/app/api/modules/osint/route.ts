@@ -7,6 +7,7 @@ import {
   detectSensitiveIndicators,
   type HybridRouterConfig,
 } from "@/lib/ai/hybrid-router";
+import { summarizeScanReportWithAi } from "@/lib/ai/scan-summarizer";
 import { getCurrentAnalystSession } from "@/lib/auth/session";
 import {
   DataClassificationSchema,
@@ -153,6 +154,15 @@ export async function POST(request: Request) {
           )
         : null;
 
+    const aiSummary = await summarizeScanReportWithAi(
+      {
+        module: "osint_phishing",
+        classification: routeDecision.effectiveClassification,
+        evidence: { analysis, externalIntel },
+      },
+      routerConfig,
+    );
+
     const repo = getSocWorkspaceRepository();
     await repo.appendAuditLog({
       actorId: sessionCheck.session.userId,
@@ -161,8 +171,8 @@ export async function POST(request: Request) {
       resourceType: "osint_target",
       resourceId: analysis.etldPlusOne ?? safeTarget,
       dataClassification: routeDecision.effectiveClassification,
-      modelProvider: routeDecision.primary.provider,
-      modelName: routeDecision.primary.modelName,
+      modelProvider: aiSummary.provider,
+      modelName: aiSummary.modelName,
       metadata: {
         actorRole: sessionCheck.session.role,
         escalatedFromPublic: routeDecision.escalatedFromPublic,
@@ -180,6 +190,7 @@ export async function POST(request: Request) {
         data: {
           analysis,
           externalIntel,
+          aiSummary,
           guard: {
             declaredClassification: routeDecision.declaredClassification,
             effectiveClassification: routeDecision.effectiveClassification,

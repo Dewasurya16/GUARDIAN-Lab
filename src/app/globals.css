@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
-:root {
+:root,
+html[data-theme="dark"] {
   --bg-obsidian: #040710;
   --bg-panel: #0b1220;
   --bg-panel-elevated: #111b2e;
@@ -17,12 +18,222 @@
   color-scheme: dark;
 }
 
+html[data-theme="light"] {
+  --bg-obsidian: #f2f7fd;
+  --bg-panel: #ffffff;
+  --bg-panel-elevated: #f7fbff;
+  --bg-sidebar: #ffffff;
+  --border-tactical: #d4e4f7;
+  --text-on-dark: #0f172a;
+  --text-muted-dark: #475569;
+  --accent-primary: #0284c7;
+  --accent-primary-hover: #0369a1;
+  color-scheme: light;
+}
+
 html,
 body {
   background-color: var(--bg-obsidian);
   color: var(--text-on-dark);
   font-family: "Segoe UI", Inter, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   overflow-x: hidden;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+/* ============================================================================
+ * WCAG AA Calm Light Mode — White & Soft Light Blue (Putih Biru Muda)
+ * ========================================================================== */
+
+/* Base page & frosted header canvas */
+html[data-theme="light"] [class*="bg-[#040710]"] {
+  background-color: rgba(242, 247, 253, 0.94) !important;
+}
+
+/* Sunken panels, sidebar, inputs, marquee ribbon, footer */
+html[data-theme="light"] [class*="bg-[#050a14]"],
+html[data-theme="light"] [class*="bg-[#060b16]"],
+html[data-theme="light"] [class*="bg-[#060d1b]"] {
+  background-color: #f7fbff !important;
+}
+
+/* Primary elevated cards & modals — crisp pure white with gentle blue-tinted shadow */
+html[data-theme="light"] [class*="bg-[#070e1c]"],
+html[data-theme="light"] [class*="bg-[#070d19]"],
+html[data-theme="light"] [class*="bg-[#08101f]"],
+html[data-theme="light"] [class*="bg-[#0b1220]"] {
+  background-color: rgba(255, 255, 255, 0.97) !important;
+  box-shadow: 0 2px 6px rgba(14, 116, 144, 0.05), 0 8px 24px rgba(15, 23, 42, 0.04);
+}
+
+/* Soft light-blue stage for Dashboard 3D Sonar (zero black box in Light Mode!) */
+html[data-theme="light"] .cyber-shield-stage {
+  background: radial-gradient(
+    circle at 50% 45%,
+    #dbeafe 0%,
+    #eff6ff 58%,
+    #f8fbff 100%
+  ) !important;
+}
+html[data-theme="light"] .cyber-shield-stage canvas {
+  filter: saturate(1.25) contrast(1.08) !important;
+  opacity: 0.96 !important;
+}
+
+/* Dashboard KPI & AI insight cards — calm soft pastel tints (zero dark blocks!) */
+html[data-theme="light"] [class*="bg-[#071521]"],
+html[data-theme="light"] [class*="bg-[#08171a]"] {
+  background-color: #eef7ff !important;
+  border-color: #bae6fd !important;
+}
+
+html[data-theme="light"] [class*="bg-[#160b12]"] {
+  background-color: #fff5f6 !important;
+  border-color: #fecdd3 !important;
+}
+
+html[data-theme="light"] [class*="bg-[#17120a]"] {
+  background-color: #fffbeb !important;
+  border-color: #fde68a !important;
+}
+
+/* Slate dark pills, tags, secondary buttons */
+html[data-theme="light"] [class*="bg-slate-900"],
+html[data-theme="light"] [class*="bg-slate-950"] {
+  background-color: #eef6ff !important;
+  color: #0f172a !important;
+}
+
+html[data-theme="light"] [class*="bg-slate-800"],
+html[data-theme="light"] .hover\:bg-slate-800:hover,
+html[data-theme="light"] .hover\:bg-slate-800\/40:hover {
+  background-color: #e0effe !important;
+}
+
+/* Hero & Login protective gradient scrims: calm white-to-soft-blue fade */
+html[data-theme="light"] [class*="from-[#040710]"] {
+  background-image: linear-gradient(
+    to right,
+    rgba(248, 251, 255, 0.97) 0%,
+    rgba(240, 247, 255, 0.8) 54%,
+    rgba(240, 247, 255, 0.22) 100%
+  ) !important;
+}
+
+/* Transform WebGL dark scenes into soft white-porcelain & sky-blue 3D sculptures */
+html[data-theme="light"] canvas {
+  filter: invert(0.95) hue-rotate(190deg) saturate(1.15) brightness(1.03);
+  opacity: 0.72;
+}
+
+/* High-contrast Light Mode Typography (WCAG AA >= 4.5:1) */
+html[data-theme="light"] .text-white {
+  color: #0f172a !important;
+}
+
+html[data-theme="light"] .text-slate-100,
+html[data-theme="light"] .text-slate-200 {
+  color: #1e293b !important;
+}
+
+html[data-theme="light"] .text-slate-300 {
+  color: #334155 !important;
+}
+
+html[data-theme="light"] .text-slate-400,
+html[data-theme="light"] .text-slate-500,
+html[data-theme="light"] .text-slate-600 {
+  color: #475569 !important;
+}
+
+html[data-theme="light"] .hover\:text-white:hover {
+  color: #0f172a !important;
+}
+
+/* Primary CTA buttons: calm institutional sky blue with crisp white text */
+html[data-theme="light"] .bg-teal-500,
+html[data-theme="light"] .bg-teal-400 {
+  background-color: #0284c7 !important;
+  color: #ffffff !important;
+}
+html[data-theme="light"] .hover\:bg-teal-400:hover {
+  background-color: #0369a1 !important;
+}
+html[data-theme="light"] .bg-teal-500.text-slate-950,
+html[data-theme="light"] .bg-teal-400.text-slate-950,
+html[data-theme="light"] .bg-teal-500 .text-slate-950 {
+  color: #ffffff !important;
+}
+
+/* Soft Blue-Slate Borders */
+html[data-theme="light"] [class*="border-slate-800"],
+html[data-theme="light"] [class*="divide-slate-800"] > :not([hidden]) ~ :not([hidden]) {
+  border-color: #d4e4f7 !important;
+}
+
+html[data-theme="light"] [class*="border-slate-700"] {
+  border-color: #b8d3f2 !important;
+}
+
+/* Calm Semantic Status Surfaces & Text in Light Mode (WCAG AA) */
+html[data-theme="light"] [class*="bg-teal-950"],
+html[data-theme="light"] [class*="bg-teal-500/15"],
+html[data-theme="light"] [class*="bg-teal-500/20"],
+html[data-theme="light"] [class*="bg-cyan-950"] {
+  background-color: #e0f2fe !important;
+}
+html[data-theme="light"] .text-teal-200,
+html[data-theme="light"] .text-teal-300,
+html[data-theme="light"] .text-teal-400,
+html[data-theme="light"] .text-cyan-300 {
+  color: #0369a1 !important;
+}
+
+html[data-theme="light"] [class*="bg-sky-950"] {
+  background-color: #eff6ff !important;
+}
+html[data-theme="light"] .text-sky-200,
+html[data-theme="light"] .text-sky-300,
+html[data-theme="light"] .text-sky-400 {
+  color: #1d4ed8 !important;
+}
+
+html[data-theme="light"] [class*="bg-emerald-950"] {
+  background-color: #ecfdf5 !important;
+}
+html[data-theme="light"] .text-emerald-100,
+html[data-theme="light"] .text-emerald-200,
+html[data-theme="light"] .text-emerald-300 {
+  color: #047857 !important;
+}
+
+html[data-theme="light"] [class*="bg-amber-950"],
+html[data-theme="light"] [class*="bg-orange-950"] {
+  background-color: #fffbeb !important;
+}
+html[data-theme="light"] .text-amber-100,
+html[data-theme="light"] .text-amber-200,
+html[data-theme="light"] .text-amber-300,
+html[data-theme="light"] .text-amber-400,
+html[data-theme="light"] .text-orange-300,
+html[data-theme="light"] .text-orange-400 {
+  color: #b45309 !important;
+}
+
+html[data-theme="light"] [class*="bg-rose-950"],
+html[data-theme="light"] [class*="bg-red-950"] {
+  background-color: #fff1f2 !important;
+}
+html[data-theme="light"] .text-rose-100,
+html[data-theme="light"] .text-rose-200,
+html[data-theme="light"] .text-rose-300,
+html[data-theme="light"] .text-red-200,
+html[data-theme="light"] .text-red-300,
+html[data-theme="light"] .text-red-400 {
+  color: #be123c !important;
+}
+
+html[data-theme="light"] .text-indigo-300 {
+  color: #4338ca !important;
 }
 
 .tactical-grid-bg {
@@ -32,6 +243,13 @@ body {
     linear-gradient(to right, rgba(30, 41, 59, 0.35) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(30, 41, 59, 0.35) 1px, transparent 1px);
   background-size: 100% 100%, 40px 40px, 40px 40px;
+}
+
+html[data-theme="light"] .tactical-grid-bg {
+  background-image:
+    radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.14), transparent 55%),
+    linear-gradient(to right, rgba(148, 163, 184, 0.18) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.18) 1px, transparent 1px);
 }
 
 .font-mono-data {
@@ -82,6 +300,45 @@ p {
 
 .animate-marquee-slow {
   animation: marquee-slide 28s linear infinite;
+}
+
+@keyframes nav-progress-indeterminate {
+  0% {
+    width: 12%;
+    transform: translateX(-20%);
+  }
+  50% {
+    width: 58%;
+    transform: translateX(45%);
+  }
+  100% {
+    width: 82%;
+    transform: translateX(120%);
+  }
+}
+
+.nav-progress-loading {
+  animation: nav-progress-indeterminate 1.15s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.nav-progress-done {
+  width: 100%;
+  transition: width 180ms ease-out, opacity 260ms ease-out;
+}
+
+/* Tactile hover & active elevation for interactive buttons across the app */
+button:not(:disabled),
+a[class*="rounded-"] {
+  transition:
+    transform 140ms cubic-bezier(0.16, 1, 0.36, 1),
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    color 160ms ease;
+}
+
+button:not(:disabled):active {
+  transform: scale(0.98);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -24,7 +24,7 @@ export function DashboardAmbientCanvas({ paused }: { paused: boolean }) {
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
-        antialias: true,
+        antialias: false,
         alpha: false,
         powerPreference: "low-power",
       });
@@ -36,7 +36,7 @@ export function DashboardAmbientCanvas({ paused }: { paused: boolean }) {
     const width = window.innerWidth || 1280;
     const height = window.innerHeight || 800;
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setPixelRatio(1);
     renderer.setSize(width, height);
     renderer.setClearColor(0x040710, 1);
     renderer.domElement.style.display = "block";
@@ -143,14 +143,21 @@ export function DashboardAmbientCanvas({ paused }: { paused: boolean }) {
 
     let frameId = 0;
     let elapsed = 0;
+    let lastFrameTime = 0;
+    // Background ambience only needs ~30 fps; the analyst workspace gets the GPU headroom.
+    const MIN_FRAME_INTERVAL_MS = 33;
 
-    const animate = () => {
+    const animate = (now: number) => {
       frameId = window.requestAnimationFrame(animate);
       if (document.hidden || pausedRef.current) {
         return;
       }
+      if (now - lastFrameTime < MIN_FRAME_INTERVAL_MS) {
+        return;
+      }
+      lastFrameTime = now;
 
-      elapsed += 0.008;
+      elapsed += 0.016;
       gridGroup.position.z = ((elapsed * 1.4) % 16) - 10;
       ringA.rotation.z = elapsed * 0.25;
       ringB.rotation.x = -elapsed * 0.22;

@@ -3,13 +3,15 @@
 import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { ScrollReveal3D } from "@/components/landing/scroll-reveal";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { LusionStageCanvas } from "@/components/three/lusion-stage-canvas";
 
 export interface LandingQueueNames {
   osint_phishing: string;
   malware_scan: string;
   web_security: string;
-  network_anomaly: string;
+  os_hardening: string;
+  network_anomaly?: string;
 }
 
 interface FeaturedModuleCard {
@@ -25,48 +27,59 @@ interface FeaturedModuleCard {
 
 const FEATURED_MODULES: FeaturedModuleCard[] = [
   {
-    slug: "osint-phishing",
+    slug: "osint",
     code: "01",
-    tags: "DNS • RDAP • TLDTS • SPF/DMARC • SSRF GUARD",
-    title: "Threat OSINT & Phishing",
+    tags: "DNS • RDAP • URLHAUS • VIRUSTOTAL • SSRF GUARD",
+    title: "Threat OSINT Intelligence",
     subtitle:
-      "Analisis domain lookalike, reputasi URL/IP, dan evaluasi header email phishing secara cepat dengan fallback otomatis ke model lokal.",
+      "Investigasi reputasi domain, IP publik, dan URL dari 90+ vendor keamanan beserta catatan DNS & registrasi RDAP.",
     queueKey: "osint_phishing",
     accentHex: "#38bdf8",
-    policyLabel: "PUBLIC IOC + FALLBACK OLLAMA",
+    policyLabel: "OSINT + VIRUSTOTAL + AI SOC",
+  },
+  {
+    slug: "phishing",
+    code: "02",
+    tags: "TYPOSQUATTING • SPF/DKIM/DMARC • REPLY-TO CHECK",
+    title: "Phishing & Email Detector",
+    subtitle:
+      "Deteksi tautan tiruan instansi, spoofing pengirim email, dan evaluasi kegagalan autentikasi header email phishing.",
+    queueKey: "osint_phishing",
+    accentHex: "#f43f5e",
+    policyLabel: "EMAIL AUTH + LOOKALIKE GUARD",
   },
   {
     slug: "malware-scan",
-    code: "02",
-    tags: "SHA-256 • CLAMAV • YARA • ISOLATED SANDBOX",
+    code: "03",
+    tags: "BINARY INSPECTOR • SHA-256 • MALWAREBAZAAR • VIRUSTOTAL",
     title: "Malware & File Scan",
     subtitle:
-      "Pemindaian artefak mencurigakan melalui worker terisolasi dan quarantine bucket tanpa mengeksekusi berkas di server web.",
+      "Unggah berkas aman (tanpa eksekusi) untuk deteksi spoofing ekstensi, entropi, MalwareBazaar, dan 70+ engine VirusTotal.",
     queueKey: "malware_scan",
     accentHex: "#f59e0b",
-    policyLabel: "ISOLATED WORKER + HITL",
+    policyLabel: "SAFE BINARY SCAN + 70+ AV",
   },
   {
     slug: "web-security",
-    code: "03",
-    tags: "HTTP HEADERS • TLS AUDIT • AUTHORIZED SCANNER",
+    code: "04",
+    tags: "HTTP HEADERS • TLS AUDIT • URLSCAN.IO",
     title: "Web Security Scan",
     subtitle:
-      "Audit pasif keamanan header & sertifikat TLS, serta gerbang persetujuan analis wajib sebelum active vulnerability scan dijalankan.",
+      "Audit pasif keamanan HTTP header (Grade A–F) & sertifikat SSL/TLS, plus gerbang persetujuan HITL untuk active scan.",
     queueKey: "web_security",
     accentHex: "#fb923c",
     policyLabel: "ACTIVE SCAN WAJIB APPROVED",
   },
   {
-    slug: "network-anomaly",
-    code: "04",
-    tags: "WAZUH • OPENSEARCH • RFC1918 • MITRE ATT&CK",
-    title: "Network Anomaly SIEM",
+    slug: "os-hardening",
+    code: "05",
+    tags: "CIS BENCHMARK • LINUX/WIN • OSV.DEV CVE • HITL",
+    title: "OS Hardening Audit",
     subtitle:
-      "Korelasi alert jaringan internal & pergerakan lateral yang dikunci permanen sebagai internal_sensitive pada Ollama lokal.",
-    queueKey: "network_anomaly",
+      "Audit konfigurasi Linux & Windows Server terhadap standar CIS Benchmark secara deterministik plus cek CVE nyata via OSV.dev.",
+    queueKey: "os_hardening",
     accentHex: "#14b8a6",
-    policyLabel: "PERMANEN LOKAL (OLLAMA ONLY)",
+    policyLabel: "CIS BENCHMARK + REMEDIASI HITL",
   },
 ];
 
@@ -326,6 +339,7 @@ export function LusionGuardiansLanding({
           </Link>
 
           <div className="flex items-center gap-2 sm:gap-2.5">
+            <ThemeToggle compact />
             <button
               type="button"
               onClick={() => triggerPulse()}

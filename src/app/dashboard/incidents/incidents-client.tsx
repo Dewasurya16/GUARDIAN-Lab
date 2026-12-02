@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
 import {
   ClassificationBadge,
   IncidentStatusBadge,
@@ -249,10 +250,20 @@ export function IncidentsClient() {
               {incidents.map((item) => (
                 <tr key={item.id} className="transition hover:bg-slate-800/40">
                   <td className="font-mono-data px-4 py-3.5 align-top text-xs font-bold whitespace-nowrap text-teal-300">
-                    {item.code}
+                    <Link
+                      href={`/dashboard/incidents/${item.id}`}
+                      className="underline-offset-4 hover:underline"
+                    >
+                      {item.code}
+                    </Link>
                   </td>
                   <td className="px-4 py-3.5 align-top">
-                    <p className="font-semibold text-white">{item.title}</p>
+                    <Link
+                      href={`/dashboard/incidents/${item.id}`}
+                      className="font-semibold text-white transition hover:text-teal-300"
+                    >
+                      {item.title}
+                    </Link>
                     <p className="mt-1 line-clamp-2 text-xs text-slate-400">
                       {item.description}
                     </p>
@@ -400,7 +411,7 @@ export function IncidentsClient() {
                     <option value="osint_phishing">OSINT &amp; Phishing</option>
                     <option value="malware_scan">Malware Scan</option>
                     <option value="web_security">Web Security</option>
-                    <option value="network_anomaly">Network Anomaly</option>
+                    <option value="os_hardening">OS Hardening Audit</option>
                   </select>
                 </div>
               </div>

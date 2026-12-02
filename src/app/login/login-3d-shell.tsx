@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { LusionStageCanvas } from "@/components/three/lusion-stage-canvas";
 
 const SECURITY_GUARANTEES = [
@@ -60,6 +61,7 @@ export function Login3DShell({ children }: { children: ReactNode }) {
           </Link>
 
           <div className="flex items-center gap-2">
+            <ThemeToggle compact />
             <button
               type="button"
               onClick={() => setPulseSignal((p) => p + 1)}

@@ -9,6 +9,8 @@ import { QUEUE_NAMES } from "@/workers/queues";
 export const dynamic = "force-dynamic";
 
 const SLUG_TO_QUEUE: Record<ModuleSlug, string> = {
+  osint: QUEUE_NAMES.osint_phishing,
+  phishing: QUEUE_NAMES.osint_phishing,
   "osint-phishing": QUEUE_NAMES.osint_phishing,
   "malware-scan": QUEUE_NAMES.malware_scan,
   "web-security": QUEUE_NAMES.web_security,
@@ -36,11 +38,18 @@ export default async function ModuleWorkspacePage({
   const defaultIncidentId =
     incidents[0]?.id ?? "a1000000-0000-4000-8000-000000000001";
 
+  const incidentOptions = incidents.slice(0, 30).map((item) => ({
+    id: item.id,
+    code: item.code,
+    title: item.title,
+  }));
+
   return (
     <ModuleWorkspaceClient
       moduleSlug={moduleParam}
       queueName={SLUG_TO_QUEUE[moduleParam]}
       defaultIncidentId={defaultIncidentId}
+      incidents={incidentOptions}
     />
   );
 }
