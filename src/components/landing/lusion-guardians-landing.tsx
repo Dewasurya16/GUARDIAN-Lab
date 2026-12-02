@@ -20,9 +20,11 @@ interface FeaturedModuleCard {
   tags: string;
   title: string;
   subtitle: string;
-  queueKey: keyof LandingQueueNames;
+  queueKey?: keyof LandingQueueNames;
+  queueLabel?: string;
   accentHex: string;
   policyLabel: string;
+  comingSoon?: boolean;
 }
 
 const FEATURED_MODULES: FeaturedModuleCard[] = [
@@ -81,6 +83,18 @@ const FEATURED_MODULES: FeaturedModuleCard[] = [
     accentHex: "#14b8a6",
     policyLabel: "CIS BENCHMARK + REMEDIASI HITL",
   },
+  {
+    slug: "ss7",
+    code: "06",
+    tags: "SS7 SIGNALING • MAP/CAP AUDIT • TELECOM DEFENSE",
+    title: "SS7 Security Scan",
+    subtitle:
+      "Analisis anomali trafik signaling telekomunikasi SS7 untuk deteksi pelacakan lokasi, intersepsi SMS/OTP, dan spoofing jaringan.",
+    queueLabel: "guardians-ss7",
+    accentHex: "#22d3ee",
+    policyLabel: "COMING SOON · DALAM PENGEMBANGAN",
+    comingSoon: true,
+  },
 ];
 
 const FLOATING_MENU_LINKS = [
@@ -95,7 +109,7 @@ const FLOATING_MENU_LINKS = [
 const SCROLL_CHAPTERS = [
   { id: "act-hero", label: "01 PERIMETER" },
   { id: "act-manifesto", label: "02 KEDAULATAN" },
-  { id: "act-modules", label: "03 4 MODUL" },
+  { id: "act-modules", label: "03 6 MODUL" },
   { id: "act-command", label: "04 KOMANDO" },
 ] as const;
 
@@ -126,12 +140,14 @@ function RegistrationCrosses({ count = 4 }: { count?: number }) {
 function Tilt3DCard({
   href,
   accentHex,
+  comingSoon = false,
   onActivateAccent,
   onResetAccent,
   children,
 }: {
   href: string;
   accentHex: string;
+  comingSoon?: boolean;
   onActivateAccent: () => void;
   onResetAccent: () => void;
   children: ReactNode;
@@ -178,7 +194,11 @@ function Tilt3DCard({
           ? "transform 85ms ease-out, border-color 180ms ease"
           : "transform 380ms cubic-bezier(0.16, 1, 0.3, 1), border-color 180ms ease",
       }}
-      className="group relative flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-slate-800 bg-[#08101f]/90 p-6 backdrop-blur-md hover:border-slate-500 focus-visible:outline-2 focus-visible:outline-teal-400"
+      className={`group relative flex h-full flex-col justify-between overflow-hidden rounded-2xl border bg-[#08101f]/90 p-6 backdrop-blur-md focus-visible:outline-2 focus-visible:outline-teal-400 ${
+        comingSoon
+          ? "border-dashed border-slate-700/90 hover:border-cyan-400/60"
+          : "border-slate-800 hover:border-slate-500"
+      }`}
     >
       <div
         aria-hidden="true"
@@ -647,10 +667,10 @@ export function LusionGuardiansLanding({
             <div className="flex flex-col gap-3 border-b border-slate-800 pb-6 md:flex-row md:items-end md:justify-between">
               <div>
                 <p className="font-mono-data text-xs font-semibold tracking-[0.2em] text-teal-400 uppercase">
-                  Act 03 // Warp Tunnel &amp; 4 Sensor Modules
+                  Act 03 // Warp Tunnel &amp; 6 Sensor Modules
                 </p>
                 <h2 className="mt-2 text-3xl font-bold tracking-tight text-white sm:text-4xl">
-                  4 Modul Keamanan Utama
+                  6 Modul Keamanan Utama
                 </h2>
               </div>
               <p className="max-w-md text-sm leading-relaxed text-slate-400">
@@ -661,65 +681,86 @@ export function LusionGuardiansLanding({
           </ScrollReveal3D>
 
           <div className="mt-8 grid gap-6 md:grid-cols-2">
-            {FEATURED_MODULES.map((mod, idx) => (
-              <ScrollReveal3D
-                key={mod.slug}
-                direction={idx % 2 === 0 ? "left" : "right"}
-                delayMs={idx * 90}
-              >
-                <Tilt3DCard
-                  href={`/dashboard/modules/${mod.slug}`}
-                  accentHex={mod.accentHex}
-                  onActivateAccent={() => triggerPulse(mod.accentHex)}
-                  onResetAccent={() => setActiveAccent("#14b8a6")}
+            {FEATURED_MODULES.map((mod, idx) => {
+              const queueBadgeText =
+                mod.queueLabel ?? (mod.queueKey ? queueNames[mod.queueKey] : undefined);
+              return (
+                <ScrollReveal3D
+                  key={mod.slug}
+                  direction={idx % 2 === 0 ? "left" : "right"}
+                  delayMs={idx * 90}
                 >
-                  <div>
-                    <div className="flex items-center justify-between gap-3">
+                  <Tilt3DCard
+                    href={`/dashboard/modules/${mod.slug}`}
+                    accentHex={mod.accentHex}
+                    comingSoon={mod.comingSoon}
+                    onActivateAccent={() => triggerPulse(mod.accentHex)}
+                    onResetAccent={() => setActiveAccent("#14b8a6")}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-2.5">
+                          <span
+                            className="font-mono-data text-2xl font-bold tracking-tight"
+                            style={{ color: mod.accentHex }}
+                          >
+                            {mod.code}
+                          </span>
+                          {mod.comingSoon ? (
+                            <span className="font-mono-data rounded-full border border-amber-500/45 bg-amber-950/60 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-amber-300 uppercase">
+                              Coming Soon
+                            </span>
+                          ) : null}
+                        </div>
+                        {queueBadgeText ? (
+                          <span className="font-mono-data rounded-md border border-slate-700 bg-slate-950 px-2.5 py-1 text-[11px] font-medium text-slate-300">
+                            {queueBadgeText}
+                          </span>
+                        ) : null}
+                      </div>
+
                       <span
-                        className="font-mono-data text-2xl font-bold tracking-tight"
-                        style={{ color: mod.accentHex }}
+                        className="font-mono-data mt-4 inline-block rounded border px-2 py-0.5 text-[10px] font-semibold tracking-wider uppercase"
+                        style={{
+                          borderColor: `${mod.accentHex}55`,
+                          color: mod.accentHex,
+                          backgroundColor: `${mod.accentHex}14`,
+                        }}
                       >
-                        {mod.code}
+                        {mod.policyLabel}
                       </span>
-                      <span className="font-mono-data rounded-md border border-slate-700 bg-slate-950 px-2.5 py-1 text-[11px] font-medium text-slate-300">
-                        {queueNames[mod.queueKey]}
-                      </span>
+
+                      <h3 className="mt-3 text-xl font-bold text-white transition group-hover:text-teal-300">
+                        {mod.title}
+                      </h3>
+
+                      <p className="mt-2 text-sm leading-relaxed text-slate-300">
+                        {mod.subtitle}
+                      </p>
                     </div>
 
-                    <span
-                      className="font-mono-data mt-4 inline-block rounded border px-2 py-0.5 text-[10px] font-semibold tracking-wider uppercase"
-                      style={{
-                        borderColor: `${mod.accentHex}55`,
-                        color: mod.accentHex,
-                        backgroundColor: `${mod.accentHex}14`,
-                      }}
-                    >
-                      {mod.policyLabel}
-                    </span>
-
-                    <h3 className="mt-3 text-xl font-bold text-white transition group-hover:text-teal-300">
-                      {mod.title}
-                    </h3>
-
-                    <p className="mt-2 text-sm leading-relaxed text-slate-300">
-                      {mod.subtitle}
-                    </p>
-                  </div>
-
-                  <div className="mt-6 flex items-center justify-between gap-3 border-t border-slate-800 pt-4">
-                    <p className="font-mono-data truncate text-[11px] tracking-wider text-slate-400">
-                      {mod.tags}
-                    </p>
-                    <span
-                      aria-hidden="true"
-                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-700 text-sm text-white transition group-hover:translate-x-1 group-hover:border-teal-400 group-hover:bg-teal-400 group-hover:text-slate-950"
-                    >
-                      &rarr;
-                    </span>
-                  </div>
-                </Tilt3DCard>
-              </ScrollReveal3D>
-            ))}
+                    <div className="mt-6 flex items-center justify-between gap-3 border-t border-slate-800 pt-4">
+                      <p className="font-mono-data truncate text-[11px] tracking-wider text-slate-400">
+                        {mod.tags}
+                      </p>
+                      {mod.comingSoon ? (
+                        <span className="font-mono-data inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-950/50 px-3 text-[10px] font-bold tracking-wider text-amber-300 uppercase transition group-hover:border-amber-400 group-hover:text-amber-200">
+                          <span>Segera</span>
+                          <span aria-hidden="true">&rarr;</span>
+                        </span>
+                      ) : (
+                        <span
+                          aria-hidden="true"
+                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-700 text-sm text-white transition group-hover:translate-x-1 group-hover:border-teal-400 group-hover:bg-teal-400 group-hover:text-slate-950"
+                        >
+                          &rarr;
+                        </span>
+                      )}
+                    </div>
+                  </Tilt3DCard>
+                </ScrollReveal3D>
+              );
+            })}
           </div>
         </section>
 
@@ -801,16 +842,21 @@ export function LusionGuardiansLanding({
 
             <div>
               <p className="font-mono-data text-xs font-semibold tracking-wider text-slate-300 uppercase">
-                4 Modul Sensor
+                6 Modul Sensor
               </p>
               <ul className="mt-3 space-y-2 text-sm text-slate-400">
                 {FEATURED_MODULES.map((mod) => (
                   <li key={mod.slug}>
                     <Link
                       href={`/dashboard/modules/${mod.slug}`}
-                      className="hover:text-teal-300"
+                      className="inline-flex items-center gap-2 hover:text-teal-300"
                     >
-                      {mod.title}
+                      <span>{mod.title}</span>
+                      {mod.comingSoon ? (
+                        <span className="font-mono-data rounded border border-amber-500/40 bg-amber-950/50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300 uppercase">
+                          Soon
+                        </span>
+                      ) : null}
                     </Link>
                   </li>
                 ))}
