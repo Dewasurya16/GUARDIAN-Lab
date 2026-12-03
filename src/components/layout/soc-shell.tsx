@@ -14,13 +14,26 @@ const CORE_NAV_ITEMS = [
   { href: "/dashboard/audit-logs", label: "Log Audit", code: "04", exact: false },
 ] as const;
 
-const MODULE_NAV_ITEMS = [
+interface ModuleNavItem {
+  href: string;
+  label: string;
+  tag: string;
+  comingSoon?: boolean;
+}
+
+const MODULE_NAV_ITEMS: readonly ModuleNavItem[] = [
   { href: "/dashboard/modules/osint", label: "Threat OSINT", tag: "OSINT" },
   { href: "/dashboard/modules/phishing", label: "Phishing & Email", tag: "PHISH" },
   { href: "/dashboard/modules/malware-scan", label: "Malware & File Scan", tag: "FILE" },
   { href: "/dashboard/modules/web-security", label: "Web Security Scan", tag: "WEB" },
   { href: "/dashboard/modules/os-hardening", label: "OS Hardening Audit", tag: "CIS" },
-] as const;
+  {
+    href: "/dashboard/modules/ss7",
+    label: "SS7 Security Scan",
+    tag: "SOON",
+    comingSoon: true,
+  },
+];
 
 interface SocShellProps {
   session: AnalystSession;
@@ -127,7 +140,7 @@ export function SocShell({ session, children }: SocShellProps) {
 
         <div>
           <p className="font-mono-data px-3 text-[10px] font-semibold tracking-widest text-slate-500 uppercase">
-            4 Modul Sensor
+            6 Modul Sensor
           </p>
           <ul className="mt-2 space-y-1">
             {MODULE_NAV_ITEMS.map((item) => {
@@ -138,18 +151,22 @@ export function SocShell({ session, children }: SocShellProps) {
                     href={item.href}
                     onClick={() => setDrawerOpen(false)}
                     aria-current={active ? "page" : undefined}
-                    className={`flex min-h-11 items-center justify-between rounded-lg px-3 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-400 ${
+                    className={`flex min-h-11 items-center justify-between gap-2 rounded-lg px-3 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-400 ${
                       active
                         ? "border border-teal-400/40 bg-teal-500/15 text-teal-200"
-                        : "border border-transparent text-slate-300 hover:bg-slate-800/70 hover:text-white"
+                        : item.comingSoon
+                          ? "border border-dashed border-slate-800/80 text-slate-400 hover:border-amber-500/40 hover:bg-slate-800/50 hover:text-slate-200"
+                          : "border border-transparent text-slate-300 hover:bg-slate-800/70 hover:text-white"
                     }`}
                   >
                     <span className="truncate">{item.label}</span>
                     <span
-                      className={`font-mono-data rounded px-1.5 py-0.5 text-[10px] ${
-                        active
-                          ? "bg-teal-500/25 text-teal-200"
-                          : "bg-slate-900 text-slate-400"
+                      className={`font-mono-data shrink-0 rounded px-1.5 py-0.5 text-[10px] ${
+                        item.comingSoon
+                          ? "border border-amber-500/40 bg-amber-950/60 font-semibold text-amber-300"
+                          : active
+                            ? "bg-teal-500/25 text-teal-200"
+                            : "bg-slate-900 text-slate-400"
                       }`}
                     >
                       {item.tag}

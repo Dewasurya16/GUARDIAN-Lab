@@ -11,7 +11,16 @@ import { getSocWorkspaceRepository } from "@/features/soc-workspace/repository";
 
 export const dynamic = "force-dynamic";
 
-const QUICK_MODULES = [
+interface QuickModuleCard {
+  code: string;
+  href: string;
+  title: string;
+  desc: string;
+  accent: string;
+  comingSoon?: boolean;
+}
+
+const QUICK_MODULES: readonly QuickModuleCard[] = [
   {
     code: "01",
     href: "/dashboard/modules/osint",
@@ -47,7 +56,15 @@ const QUICK_MODULES = [
     desc: "CIS Benchmark & CVE OSV.dev",
     accent: "text-teal-400 border-teal-500/35 bg-teal-950/35",
   },
-] as const;
+  {
+    code: "06",
+    href: "/dashboard/modules/ss7",
+    title: "SS7 Security Scan",
+    desc: "SS7 Signaling, MAP/CAP & Telecom Defense",
+    accent: "text-cyan-300 border-cyan-500/35 bg-cyan-950/35",
+    comingSoon: true,
+  },
+];
 
 export default async function DashboardOverviewPage() {
   const repo = getSocWorkspaceRepository();
@@ -77,8 +94,8 @@ export default async function DashboardOverviewPage() {
             Ringkasan Operasi SOC
           </h1>
           <p className="mt-1 text-sm text-slate-400">
-            Pantau insiden aktif, antrean persetujuan HITL, dan akses cepat ke 4 modul scanner
-            keamanan.
+            Pantau insiden aktif, antrean persetujuan HITL, dan akses cepat ke 6 modul scanner
+            keamanan (5 aktif, 1 segera hadir).
           </p>
         </div>
 
@@ -170,13 +187,13 @@ export default async function DashboardOverviewPage() {
         </Link>
       </section>
 
-      {/* Balanced Middle Row: 3D Perimeter Monitor + 4 Quick-Launch Modules */}
+      {/* Balanced Middle Row: 3D Perimeter Monitor + 6 Quick-Launch Modules */}
       <section className="grid items-stretch gap-5 lg:grid-cols-12">
         <div className="lg:col-span-5">
           <CyberShieldCanvas
             compact
             heightClassName="h-[225px]"
-            caption="Status 3D Perimeter GUARDIANS: 4 modul scanner terhubung dan siap beroperasi."
+            caption="Status 3D Perimeter GUARDIANS: 5 modul scanner aktif dan 1 modul SS7 dalam pengembangan."
           />
         </div>
 
@@ -187,7 +204,7 @@ export default async function DashboardOverviewPage() {
                 Akses Cepat Modul Keamanan
               </p>
               <h2 className="mt-0.5 text-lg font-bold text-white">
-                5 Engine Scanner &amp; Audit Aktif
+                5 Engine Aktif &amp; 1 Modul Segera Hadir
               </h2>
             </div>
             <span className="font-mono-data rounded-md border border-teal-500/35 bg-teal-950/50 px-2.5 py-1 text-[11px] font-semibold text-teal-300">
@@ -200,7 +217,11 @@ export default async function DashboardOverviewPage() {
               <Link
                 key={mod.href}
                 href={mod.href}
-                className="group flex flex-col justify-between rounded-xl border border-slate-800 bg-[#060b16]/90 p-3.5 transition hover:-translate-y-0.5 hover:border-teal-400/60"
+                className={`group flex flex-col justify-between rounded-xl border bg-[#060b16]/90 p-3.5 transition hover:-translate-y-0.5 ${
+                  mod.comingSoon
+                    ? "border-dashed border-slate-700/90 hover:border-amber-400/60"
+                    : "border-slate-800 hover:border-teal-400/60"
+                }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <span
@@ -208,9 +229,15 @@ export default async function DashboardOverviewPage() {
                   >
                     MOD {mod.code}
                   </span>
-                  <span className="font-mono-data text-xs text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-teal-400">
-                    Buka &rarr;
-                  </span>
+                  {mod.comingSoon ? (
+                    <span className="font-mono-data rounded border border-amber-500/40 bg-amber-950/60 px-2 py-0.5 text-[10px] font-bold tracking-wider text-amber-300 uppercase">
+                      Coming Soon
+                    </span>
+                  ) : (
+                    <span className="font-mono-data text-xs text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-teal-400">
+                      Buka &rarr;
+                    </span>
+                  )}
                 </div>
                 <div className="mt-2.5">
                   <p className="text-sm font-bold text-white">{mod.title}</p>

@@ -16,6 +16,7 @@ const SLUG_TO_QUEUE: Record<ModuleSlug, string> = {
   "web-security": QUEUE_NAMES.web_security,
   "os-hardening": QUEUE_NAMES.os_hardening,
   "network-anomaly": QUEUE_NAMES.network_anomaly,
+  ss7: "guardians-ss7",
 };
 
 function isModuleSlug(value: string): value is ModuleSlug {
