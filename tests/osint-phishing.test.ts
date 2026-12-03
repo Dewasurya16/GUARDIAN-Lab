@@ -2,8 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 import {
   OsintPhishingResultSchema,
   analyzeOsintPhishing,
+  applyExternalThreatIntelToAnalysis,
+  defangIoc,
   detectTyposquatting,
   extractDomainIntelligence,
+  parseRawEmailInput,
 } from "@/lib/tools/osint-phishing";
 
 describe("OSINT & Phishing Tool (src/lib/tools/osint-phishing.ts)", () => {
@@ -108,5 +111,163 @@ describe("OSINT & Phishing Tool (src/lib/tools/osint-phishing.ts)", () => {
     expect(result.emailAssessment?.authFailures).toEqual(["spf:fail", "dkim:fail", "dmarc:fail"]);
     expect(result.riskScore).toBeGreaterThanOrEqual(70);
     expect(result.verdict).toBe("malicious");
+  });
+
+  it("detects corporate/HR BEC phishing on free webmail (hr.winglobal.logistics@gmail.com) without false positives on personal Gmail", async () => {
+    const offlineDeps = {
+      dnsResolver: {
+        resolveA: vi.fn(async () => ["142.250.190.5"]),
+        resolveAAAA: vi.fn(async () => []),
+        resolveMx: vi.fn(async () => [{ exchange: "gmail-smtp-in.l.google.com", priority: 5 }]),
+        resolveTxt: vi.fn(async () => [["v=spf1 redirect=_spf.google.com"]]),
+      },
+      rdapClient: { lookupDomain: vi.fn(async () => null) },
+    };
+
+    const becResult = await analyzeOsintPhishing(
+      {
+        target: "hr.winglobal.logistics@gmail.com",
+        protectedBrands: ["instansi.go.id", "google.com", "kemenkeu.go.id"],
+        includeRdap: false,
+      },
+      offlineDeps,
+    );
+
+    expect(becResult.emailAssessment?.fromAddress).toBe("hr.winglobal.logistics@gmail.com");
+    expect(becResult.emailAssessment?.isFreeWebmail).toBe(true);
+    expect(becResult.emailAssessment?.freemailImpersonation).toBe(true);
+    expect(becResult.riskScore).toBeGreaterThanOrEqual(70);
+    expect(becResult.verdict).toBe("malicious");
+    expect(becResult.warnings.length).toBeGreaterThan(0);
+    expect(becResult.warnings.every((w) => !w.includes("—"))).toBe(true);
+    expect(becResult.scoreBreakdown?.reduce((acc, f) => acc + f.points, 0)).toBe(70);
+    expect(becResult.mitreTechniques?.map((t) => t.techniqueId)).toEqual(
+      expect.arrayContaining(["T1656", "T1586.002"]),
+    );
+    expect(becResult.defangedIocs).toContain("hr.winglobal.logistics[@]gmail[.]com");
+    expect(becResult.defenseRules?.emailGatewayRule).toContain("hr\\.winglobal\\.logistics@gmail\\.com");
+    expect(becResult.defenseRules?.emailGatewayRule).not.toContain("/@gmail\\.com/i");
+    expect(becResult.defenseRules?.siemKqlQuery).toContain(
+      'SenderFromAddress =~ "hr.winglobal.logistics@gmail.com"',
+    );
+
+    const personalResult = await analyzeOsintPhishing(
+      {
+        target: "budi.santoso@gmail.com",
+        protectedBrands: ["instansi.go.id", "google.com"],
+        includeRdap: false,
+      },
+      offlineDeps,
+    );
+
+    expect(personalResult.emailAssessment?.freemailImpersonation).toBe(false);
+    expect(personalResult.riskScore).toBe(0);
+    expect(personalResult.warnings).toHaveLength(0);
+  });
+
+  it("parses raw .eml headers, SPF/DKIM/DMARC, HTML link mismatch, and Indonesian phishing lures", async () => {
+    const rawEml = [
+      'From: "HRD PT WinGlobal Logistics" <hr.winglobal.logistics@gmail.com>',
+      "Reply-To: konfirmasi@win-gl0bal-rekrutmen.xyz",
+      "Return-Path: <bounce@mailer-unknown.top>",
+      "Authentication-Results: mx.google.com; spf=fail; dkim=fail; dmarc=fail",
+      "Subject: Undangan Wawancara Kerja - Konfirmasi Dalam 24 Jam",
+      "",
+      'Harap segera konfirmasi panggilan interview dan lakukan pembayaran biaya akomodasi tiket pesawat melalui <a href="https://bit.ly/3fakehr">https://winglobal-logistics.com/karir</a>.',
+    ].join("\r\n");
+
+    const parsed = parseRawEmailInput(rawEml);
+    expect(parsed.fromAddress).toBe("hr.winglobal.logistics@gmail.com");
+    expect(parsed.displayName).toBe("HRD PT WinGlobal Logistics");
+    expect(parsed.replyToAddress).toBe("konfirmasi@win-gl0bal-rekrutmen.xyz");
+    expect(parsed.spfResult).toBe("fail");
+    expect(parsed.dkimResult).toBe("fail");
+    expect(parsed.dmarcResult).toBe("fail");
+    expect(parsed.mismatchedHtmlLinks).toHaveLength(1);
+
+    const analysis = await analyzeOsintPhishing(
+      {
+        rawEmail: rawEml,
+        protectedBrands: ["instansi.go.id", "google.com"],
+        includeRdap: false,
+      },
+      {
+        dnsResolver: {
+          resolveA: vi.fn(async () => []),
+          resolveAAAA: vi.fn(async () => []),
+          resolveMx: vi.fn(async () => []),
+          resolveTxt: vi.fn(async () => []),
+        },
+        rdapClient: { lookupDomain: vi.fn(async () => null) },
+      },
+    );
+
+    expect(analysis.verdict).toBe("malicious");
+    expect(analysis.riskScore).toBeGreaterThanOrEqual(85);
+    expect(analysis.emailAssessment?.replyToMismatch).toBe(true);
+    expect(analysis.emailAssessment?.displayNameSpoofing).toBe(true);
+    expect(analysis.emailAssessment?.extractedUrls).toContain("https://bit.ly/3fakehr");
+  });
+
+  it("merges VirusTotal and URLhaus detections into final riskScore and verdict", async () => {
+    const base = await analyzeOsintPhishing(
+      {
+        target: "https://example-unknown-portal.net/home",
+        includeRdap: false,
+      },
+      {
+        dnsResolver: {
+          resolveA: vi.fn(async () => []),
+          resolveAAAA: vi.fn(async () => []),
+          resolveMx: vi.fn(async () => []),
+          resolveTxt: vi.fn(async () => []),
+        },
+        rdapClient: { lookupDomain: vi.fn(async () => null) },
+      },
+    );
+    expect(base.verdict).toBe("unknown");
+
+    const enriched = applyExternalThreatIntelToAnalysis(base, {
+      virusTotal: {
+        queried: true,
+        found: true,
+        malicious: 12,
+        suspicious: 1,
+        harmless: 60,
+      },
+      urlhaus: {
+        queried: true,
+        found: true,
+        threat: "phishing_payload",
+        urlStatus: "online",
+        tags: ["phishing"],
+      },
+      sourcesUsed: ["virustotal_v3", "urlhaus_abuse_ch"],
+      sourcesSkipped: [],
+    });
+
+    expect(enriched.verdict).toBe("malicious");
+    expect(enriched.riskScore).toBeGreaterThanOrEqual(90);
+    expect(enriched.warnings.some((w) => w.includes("URLhaus"))).toBe(true);
+    expect(enriched.warnings.some((w) => w.includes("VirusTotal"))).toBe(true);
+    expect(enriched.scoreBreakdown?.some((f) => f.category === "threat_intel")).toBe(true);
+    expect(enriched.mitreTechniques?.map((t) => t.techniqueId)).toContain("T1566.002");
+  });
+
+  it("defangs emails, URLs, and domains safely for Blue Team reports", () => {
+    expect(defangIoc("hr.winglobal.logistics@gmail.com")).toBe(
+      "hr.winglobal.logistics[@]gmail[.]com",
+    );
+    expect(defangIoc("https://g00gle-login.xyz/signin")).toBe(
+      "hxxps://g00gle-login[.]xyz/signin",
+    );
+    expect(defangIoc("evil-portal.xyz")).toBe("evil-portal[.]xyz");
+  });
+
+  it("detects brand-in-subdomain spoofing via detectTyposquatting", () => {
+    const subSpoof = detectTyposquatting("google.com.verify-login.site", ["google.com"]);
+    expect(subSpoof.isSuspected).toBe(true);
+    expect(subSpoof.matchedBrand).toBe("google.com");
+    expect(subSpoof.signals).toContain("brand_in_subdomain:google.com");
   });
 });

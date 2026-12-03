@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 const SLUG_TO_QUEUE: Record<ModuleSlug, string> = {
   osint: QUEUE_NAMES.osint_phishing,
-  phishing: QUEUE_NAMES.osint_phishing,
+  phishing: "guardians-phising",
   "osint-phishing": QUEUE_NAMES.osint_phishing,
   "malware-scan": QUEUE_NAMES.malware_scan,
   "web-security": QUEUE_NAMES.web_security,

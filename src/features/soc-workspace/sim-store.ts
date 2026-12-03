@@ -24,11 +24,24 @@ import {
 export { ApprovalConflictError, ApprovalNotFoundError, ValidationDomainError };
 import type { ApprovalStatus } from "@/lib/schemas/security";
 
+export interface SimScanJobRecord {
+  id: string;
+  incident_id: string | null;
+  queue_name: string;
+  bullmq_job_id: string | null;
+  module: string;
+  status: string;
+  result: Record<string, unknown> | null;
+  created_at: string;
+  completed_at: string | null;
+}
+
 interface SimulationPersistedState {
   version: 1;
   incidents: IncidentRecord[];
   approvals: ApprovalRecord[];
   auditLogs: AuditLogRecord[];
+  scanJobs?: SimScanJobRecord[];
 }
 
 const DEFAULT_SIM_STORE_PATH = path.resolve(process.cwd(), ".data", "sim-store.json");
@@ -465,4 +478,43 @@ export function createSimulationRepository(
       return record;
     },
   };
+}
+
+export function appendSimulationScanJob(
+  entry: Omit<SimScanJobRecord, "id" | "created_at"> & { created_at?: string },
+  storeFilePath: string = DEFAULT_SIM_STORE_PATH,
+): SimScanJobRecord {
+  assertNotProduction();
+  const state = readPersistedState(storeFilePath);
+  const record: SimScanJobRecord = {
+    id: crypto.randomUUID(),
+    incident_id: entry.incident_id ?? null,
+    queue_name: entry.queue_name,
+    bullmq_job_id: entry.bullmq_job_id ?? null,
+    module: entry.module,
+    status: entry.status,
+    result: entry.result ?? null,
+    created_at: entry.created_at ?? new Date().toISOString(),
+    completed_at: entry.completed_at ?? null,
+  };
+  const existing = Array.isArray(state.scanJobs) ? state.scanJobs : [];
+  state.scanJobs = [record, ...existing].slice(0, 50);
+  writePersistedState(storeFilePath, state);
+  return record;
+}
+
+export function listSimulationScanJobs(
+  filters: { module?: string; incidentId?: string } = {},
+  storeFilePath: string = DEFAULT_SIM_STORE_PATH,
+): SimScanJobRecord[] {
+  assertNotProduction();
+  const state = readPersistedState(storeFilePath);
+  const jobs = Array.isArray(state.scanJobs) ? state.scanJobs : [];
+  return jobs
+    .filter((job) => {
+      if (filters.module && job.module !== filters.module) return false;
+      if (filters.incidentId && job.incident_id !== filters.incidentId) return false;
+      return true;
+    })
+    .slice(0, 20);
 }

@@ -1,6 +1,9 @@
 import { runMalwareHashScan } from "@/lib/tools/malware-scan";
 import { runOsHardeningAudit } from "@/lib/tools/os-hardening";
-import { analyzeOsintPhishing } from "@/lib/tools/osint-phishing";
+import {
+  analyzeOsintPhishing,
+  applyExternalThreatIntelToAnalysis,
+} from "@/lib/tools/osint-phishing";
 import { enrichOsintWithThreatApis } from "@/lib/tools/threat-intel-enrichment";
 import { runWebSecurityScan } from "@/lib/tools/web-security";
 import type { ScanJobPayload } from "@/workers/queues";
@@ -10,17 +13,18 @@ export async function executeSecurityScanJob(
 ): Promise<Record<string, unknown>> {
   switch (payload.module) {
     case "osint_phishing": {
-      const osint = await analyzeOsintPhishing({
+      const baseOsint = await analyzeOsintPhishing({
         target: payload.target,
         protectedBrands: payload.protectedBrands,
       });
       const externalIntel =
-        !osint.blockedBySsrfGuard && osint.normalizedDomain
+        !baseOsint.blockedBySsrfGuard && baseOsint.normalizedDomain
           ? await enrichOsintWithThreatApis(
-              osint.normalizedDomain,
-              /^\d{1,3}(\.\d{1,3}){3}$/.test(osint.normalizedDomain),
+              baseOsint.normalizedDomain,
+              /^\d{1,3}(\.\d{1,3}){3}$/.test(baseOsint.normalizedDomain),
             )
           : null;
+      const osint = applyExternalThreatIntelToAnalysis(baseOsint, externalIntel);
       return {
         module: "osint_phishing",
         osint,

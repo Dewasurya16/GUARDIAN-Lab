@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { listSimulationScanJobs } from "@/features/soc-workspace/sim-store";
 import { getCurrentAnalystSession } from "@/lib/auth/session";
 import { isSupabaseConfigured } from "@/lib/db/connection-mode";
 import { createSupabaseServerClient } from "@/lib/db/supabase-server";
@@ -28,7 +29,17 @@ export async function GET(request: Request) {
   }
 
   if (!isSupabaseConfigured()) {
-    return NextResponse.json({ requestId, data: [] }, { status: 200 });
+    if (process.env.NODE_ENV === "production") {
+      return NextResponse.json({ requestId, data: [] }, { status: 200 });
+    }
+    const url = new URL(request.url);
+    const rawModule = url.searchParams.get("module") ?? undefined;
+    const rawIncidentId = url.searchParams.get("incidentId") ?? undefined;
+    const data = listSimulationScanJobs({
+      module: rawModule || undefined,
+      incidentId: rawIncidentId || undefined,
+    });
+    return NextResponse.json({ requestId, data }, { status: 200 });
   }
 
   try {

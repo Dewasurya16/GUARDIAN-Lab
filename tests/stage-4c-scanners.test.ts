@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  parsePeHeaderForensics,
   runMalwareFileBufferScan,
   runMalwareHashScan,
 } from "@/lib/tools/malware-scan";
@@ -271,5 +272,134 @@ describe("Stage 4C Specialized Scanners & OS Hardening", () => {
     );
     expect(spoofReport.yaraRule).toContain('import "hash"');
     expect(spoofReport.yaraRule).toContain(spoofReport.sha256);
+    expect(spoofReport.huntingQuery).toContain("DeviceFileEvents");
+    expect(spoofReport.defangedIocs?.some((ioc) => ioc.includes("SHA256:"))).toBe(true);
+  });
+
+  it("parses PE32+ headers, RWX sections, overlay, UTF-16LE API capabilities, and tail EICAR beyond 1 MB", async () => {
+    // Build a valid minimal PE32+ (x64) header with 2 sections (.text RX and .upx RWX) + overlay
+    const headerBuf = Buffer.alloc(512, 0x00);
+    headerBuf.write("MZ", 0, "ascii");
+    const peOffset = 0x80;
+    headerBuf.writeUInt32LE(peOffset, 0x3c);
+    headerBuf.write("PE\0\0", peOffset, "ascii");
+
+    const coffStart = peOffset + 4;
+    headerBuf.writeUInt16LE(0x8664, coffStart); // AMD64
+    headerBuf.writeUInt16LE(2, coffStart + 2); // 2 sections
+    headerBuf.writeUInt32LE(1733184000, coffStart + 4); // 2024-12-03 UTC
+    const optSize = 112 + 16 * 8; // PE32+ optional header with 16 data directories
+    headerBuf.writeUInt16LE(optSize, coffStart + 16);
+    headerBuf.writeUInt16LE(0x0022, coffStart + 18); // EXECUTABLE_IMAGE | LARGE_ADDRESS_AWARE
+
+    const optStart = coffStart + 20;
+    headerBuf.writeUInt16LE(0x20b, optStart); // PE32+
+    headerBuf.writeUInt16LE(2, optStart + 68); // Windows GUI
+    headerBuf.writeUInt32LE(16, optStart + 108); // NumberOfRvaAndSizes
+
+    const secStart = optStart + optSize;
+    // Ensure buffer is large enough for headers + section table (2 * 40 bytes)
+    const fullHeader = Buffer.alloc(secStart + 80, 0x00);
+    headerBuf.copy(fullHeader, 0);
+
+    // Section 1: .text (RX, rawPtr = fullHeader.length, rawSize = 512)
+    fullHeader.write(".text", secStart, "ascii");
+    fullHeader.writeUInt32LE(512, secStart + 8);
+    fullHeader.writeUInt32LE(512, secStart + 16);
+    fullHeader.writeUInt32LE(fullHeader.length, secStart + 20);
+    fullHeader.writeUInt32LE(0x60000020, secStart + 36); // READ | EXECUTE
+
+    // Section 2: UPX1 (RWX, rawPtr = fullHeader.length + 512, rawSize = 512)
+    const sec2 = secStart + 40;
+    fullHeader.write("UPX1", sec2, "ascii");
+    fullHeader.writeUInt32LE(512, sec2 + 8);
+    fullHeader.writeUInt32LE(512, sec2 + 16);
+    fullHeader.writeUInt32LE(fullHeader.length + 512, sec2 + 20);
+    fullHeader.writeUInt32LE(0xe0000040, sec2 + 36); // READ | WRITE | EXECUTE (RWX)
+
+    const sectionBodies = Buffer.alloc(1024, 0x41);
+    const padding = Buffer.alloc(1_100_000, 0x00);
+
+    // Deterministic high-entropy overlay (512 KB) + odd-aligned UTF-16LE APIs + tail EICAR
+    const highEntropyOverlay = Buffer.alloc(512 * 1024);
+    let state = 0x12345678;
+    for (let i = 0; i < highEntropyOverlay.length; i++) {
+      state ^= state << 13;
+      state ^= state >>> 17;
+      state ^= state << 5;
+      highEntropyOverlay[i] = state & 0xff;
+    }
+
+    const oddByte = Buffer.from([0xff]);
+    const widePayload = Buffer.from(
+      "powershell.exe -enc SQBFAFgA URLDownloadToFileW RegSetValueExW IsDebuggerPresent https://c2.wide-payload.test/beacon",
+      "utf16le",
+    );
+    const tailEicar = Buffer.from(
+      "X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*",
+      "ascii",
+    );
+
+    const largeExe = Buffer.concat([
+      fullHeader,
+      sectionBodies,
+      padding,
+      oddByte,
+      widePayload,
+      highEntropyOverlay,
+      tailEicar,
+    ]);
+
+    const peDirect = parsePeHeaderForensics(largeExe);
+    expect(peDirect?.isValidPe).toBe(true);
+    expect(peDirect?.architecture).toBe("x64 (AMD64)");
+    expect(peDirect?.subsystem).toBe("Windows GUI");
+    expect(peDirect?.isSignedAuthenticode).toBe(false);
+    expect(peDirect?.rwxSections).toContain("UPX1");
+    expect(peDirect?.overlaySizeBytes).toBeGreaterThan(1_000_000);
+
+    const report = await runMalwareFileBufferScan({
+      buffer: largeExe,
+      fileName: "packed-sample.exe",
+      allowExternalHashLookup: false,
+    });
+
+    expect(report.verdict).toBe("malicious");
+    expect(report.riskScore).toBeGreaterThanOrEqual(90);
+    expect(report.binaryInspection?.eicarDetected).toBe(true);
+    expect(report.binaryInspection?.peMetadata?.rwxSections).toContain("UPX1");
+    expect(report.binaryInspection?.apiCapabilities?.map((g) => g.category)).toEqual(
+      expect.arrayContaining([
+        "Network & Download",
+        "Persistence & Registry",
+        "Anti-Analysis & Evasion",
+      ]),
+    );
+    expect(report.mitreTechniques?.map((t) => t.techniqueId)).toEqual(
+      expect.arrayContaining(["T1027", "T1059.001", "T1547.001", "T1105", "T1622"]),
+    );
+    expect(report.defangedIocs).toContain("URL: hxxps://c2[.]wide-payload[.]test/beacon");
+    expect(report.huntingQuery).toContain(report.sha256);
+    expect(report.scoreBreakdown?.length).toBeGreaterThanOrEqual(3);
+
+    const profile = report.binaryInspection?.entropyProfile ?? [];
+    expect(profile.length).toBe(32);
+    expect(Math.max(...profile.slice(-8))).toBeGreaterThanOrEqual(7.0);
+
+    // Binary certificate bytes after URL and PE version strings (e.g. 6.0.0.0) must be stripped/filtered
+    const certNoiseBuf = Buffer.concat([
+      Buffer.from("http://crls.ssl.com/root.crl", "ascii"),
+      Buffer.from([0x1d, 0x06, 0x03, 0x55, 0xff]),
+      Buffer.from(" version 6.0.0.0 host 198.51.100.42", "ascii"),
+    ]);
+    const cleanIocReport = await runMalwareFileBufferScan({
+      buffer: certNoiseBuf,
+      fileName: "cert-check.bin",
+      allowExternalHashLookup: false,
+    });
+    expect(cleanIocReport.binaryInspection?.extractedUrls).toEqual([
+      "http://crls.ssl.com/root.crl",
+    ]);
+    expect(cleanIocReport.binaryInspection?.extractedIps).toEqual(["198.51.100.42"]);
   });
 });

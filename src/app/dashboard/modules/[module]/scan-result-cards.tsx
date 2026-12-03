@@ -62,13 +62,17 @@ export function OsintExternalIntelStrip({
           <p className="mt-1 text-sm font-bold text-rose-300">
             Terdaftar Berbahaya ({externalIntel.urlhaus.threat ?? "malware"})
           </p>
+        ) : externalIntel.urlhaus.error ? (
+          <p className="mt-1 text-sm font-semibold text-amber-300">
+            Belum diperiksa (API Key / koneksi diperlukan)
+          </p>
         ) : (
           <p className="mt-1 text-sm font-semibold text-emerald-300">
             Tidak ditemukan di daftar distribusi aktif
           </p>
         )}
         {externalIntel.urlhaus.error ? (
-          <p className="mt-1 text-xs text-amber-300">{externalIntel.urlhaus.error}</p>
+          <p className="mt-1 text-xs text-slate-400">{externalIntel.urlhaus.error}</p>
         ) : null}
       </div>
 
@@ -321,17 +325,41 @@ function MalwareResultCard({ report }: { report: MalwareScanReport }) {
             VirusTotal v3 (70+ AV)
           </p>
           {report.virusTotal.found ? (
-            <div className="mt-2 space-y-1">
-              <p className="font-mono-data text-sm font-bold text-white">
-                Malicious: {report.virusTotal.malicious} | Suspicious:{" "}
-                {report.virusTotal.suspicious} | Harmless: {report.virusTotal.harmless}
-              </p>
-              {report.virusTotal.popularThreatLabel ? (
-                <p className="text-xs text-rose-300">
-                  Label Ancaman: {report.virusTotal.popularThreatLabel}
-                </p>
-              ) : null}
-            </div>
+            (() => {
+              const totalEngines =
+                report.virusTotal.malicious +
+                report.virusTotal.suspicious +
+                report.virusTotal.undetected +
+                report.virusTotal.harmless;
+              const ratioTone =
+                report.virusTotal.malicious > 0
+                  ? "text-rose-300"
+                  : report.virusTotal.suspicious > 0
+                    ? "text-amber-300"
+                    : "text-emerald-300";
+              return (
+                <div className="mt-2 space-y-1">
+                  <p className={`tabular-nums font-mono-data text-sm font-extrabold ${ratioTone}`}>
+                    {report.virusTotal.malicious} / {totalEngines} Engine AV
+                    {report.virusTotal.malicious === 0 && report.virusTotal.suspicious === 0
+                      ? " (Bersih)"
+                      : " (Terdeteksi)"}
+                  </p>
+                  <p className="tabular-nums font-mono-data text-[11px] text-slate-300">
+                    Malicious: {report.virusTotal.malicious} | Suspicious:{" "}
+                    {report.virusTotal.suspicious} | Undetected: {report.virusTotal.undetected}
+                    {report.virusTotal.harmless > 0
+                      ? ` | Harmless: ${report.virusTotal.harmless}`
+                      : ""}
+                  </p>
+                  {report.virusTotal.popularThreatLabel ? (
+                    <p className="text-xs text-rose-300">
+                      Label Ancaman: {report.virusTotal.popularThreatLabel}
+                    </p>
+                  ) : null}
+                </div>
+              );
+            })()
           ) : (
             <p className="mt-2 text-xs text-slate-400">
               {report.virusTotal.error ??

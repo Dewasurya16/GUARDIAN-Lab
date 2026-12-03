@@ -43,11 +43,11 @@ const FEATURED_MODULES: FeaturedModuleCard[] = [
     slug: "phishing",
     code: "02",
     tags: "TYPOSQUATTING • SPF/DKIM/DMARC • REPLY-TO CHECK",
-    title: "Phishing & Email Detector",
+    title: "Phising & Email Detector",
     subtitle:
-      "Deteksi tautan tiruan instansi, spoofing pengirim email, dan evaluasi kegagalan autentikasi header email phishing.",
-    queueKey: "osint_phishing",
-    accentHex: "#f43f5e",
+      "Deteksi tautan tiruan instansi, spoofing pengirim email, dan evaluasi kegagalan autentikasi header email phising.",
+    queueLabel: "guardians-phising",
+    accentHex: "#38bdf8",
     policyLabel: "EMAIL AUTH + LOOKALIKE GUARD",
   },
   {
@@ -58,7 +58,7 @@ const FEATURED_MODULES: FeaturedModuleCard[] = [
     subtitle:
       "Unggah berkas aman (tanpa eksekusi) untuk deteksi spoofing ekstensi, entropi, MalwareBazaar, dan 70+ engine VirusTotal.",
     queueKey: "malware_scan",
-    accentHex: "#f59e0b",
+    accentHex: "#38bdf8",
     policyLabel: "SAFE BINARY SCAN + 70+ AV",
   },
   {
@@ -69,7 +69,7 @@ const FEATURED_MODULES: FeaturedModuleCard[] = [
     subtitle:
       "Audit pasif keamanan HTTP header (Grade A–F) & sertifikat SSL/TLS, plus gerbang persetujuan HITL untuk active scan.",
     queueKey: "web_security",
-    accentHex: "#fb923c",
+    accentHex: "#38bdf8",
     policyLabel: "ACTIVE SCAN WAJIB APPROVED",
   },
   {
@@ -80,7 +80,7 @@ const FEATURED_MODULES: FeaturedModuleCard[] = [
     subtitle:
       "Audit konfigurasi Linux & Windows Server terhadap standar CIS Benchmark secara deterministik plus cek CVE nyata via OSV.dev.",
     queueKey: "os_hardening",
-    accentHex: "#14b8a6",
+    accentHex: "#38bdf8",
     policyLabel: "CIS BENCHMARK + REMEDIASI HITL",
   },
   {
@@ -91,7 +91,7 @@ const FEATURED_MODULES: FeaturedModuleCard[] = [
     subtitle:
       "Analisis anomali trafik signaling telekomunikasi SS7 untuk deteksi pelacakan lokasi, intersepsi SMS/OTP, dan spoofing jaringan.",
     queueLabel: "guardians-ss7",
-    accentHex: "#22d3ee",
+    accentHex: "#f59e0b",
     policyLabel: "COMING SOON · DALAM PENGEMBANGAN",
     comingSoon: true,
   },
@@ -110,7 +110,7 @@ const SCROLL_CHAPTERS = [
   { id: "act-hero", label: "01 PERIMETER" },
   { id: "act-manifesto", label: "02 KEDAULATAN" },
   { id: "act-modules", label: "03 6 MODUL" },
-  { id: "act-command", label: "04 KOMANDO" },
+  { id: "act-command", label: "04 SOC Operations" },
 ] as const;
 
 const TICKER_ITEMS = [
@@ -139,14 +139,12 @@ function RegistrationCrosses({ count = 4 }: { count?: number }) {
 
 function Tilt3DCard({
   href,
-  accentHex,
   comingSoon = false,
   onActivateAccent,
   onResetAccent,
   children,
 }: {
   href: string;
-  accentHex: string;
   comingSoon?: boolean;
   onActivateAccent: () => void;
   onResetAccent: () => void;
@@ -194,10 +192,10 @@ function Tilt3DCard({
           ? "transform 85ms ease-out, border-color 180ms ease"
           : "transform 380ms cubic-bezier(0.16, 1, 0.3, 1), border-color 180ms ease",
       }}
-      className={`group relative flex h-full flex-col justify-between overflow-hidden rounded-2xl border bg-[#08101f]/90 p-6 backdrop-blur-md focus-visible:outline-2 focus-visible:outline-teal-400 ${
+      className={`group relative flex h-full flex-col justify-between overflow-hidden rounded-2xl border bg-[#08101f]/90 p-6 backdrop-blur-md focus-visible:outline-2 focus-visible:outline-sky-300/80 ${
         comingSoon
-          ? "border-dashed border-slate-700/90 hover:border-cyan-400/60"
-          : "border-slate-800 hover:border-slate-500"
+          ? "border-dashed border-slate-700/90 hover:border-amber-400/50"
+          : "border-slate-800 hover:border-sky-400/45"
       }`}
     >
       <div
@@ -205,7 +203,9 @@ function Tilt3DCard({
         className="pointer-events-none absolute inset-0 transition-opacity duration-200"
         style={{
           opacity: glowPos.active ? 1 : 0,
-          background: `radial-gradient(280px circle at ${glowPos.x}% ${glowPos.y}%, ${accentHex}28, transparent 70%)`,
+          background: comingSoon
+            ? `radial-gradient(280px circle at ${glowPos.x}% ${glowPos.y}%, rgba(245, 158, 11, 0.11), transparent 70%)`
+            : `radial-gradient(280px circle at ${glowPos.x}% ${glowPos.y}%, rgba(56, 189, 248, 0.11), transparent 70%)`,
         }}
       />
       <div className="relative z-10 flex h-full flex-col justify-between">{children}</div>
@@ -289,7 +289,7 @@ export function LusionGuardiansLanding({
     scrollProgress < 0.22 ? 0 : scrollProgress < 0.52 ? 1 : scrollProgress < 0.8 ? 2 : 3;
 
   return (
-    <div className="relative isolate min-h-screen bg-[#040710] text-slate-100 selection:bg-teal-400 selection:text-slate-950">
+    <div className="relative isolate min-h-screen bg-[#040710] text-slate-100 selection:bg-slate-200 selection:text-slate-950">
       {/* 4-Act Scroll-Choreographed 3D Stage (Ferrofluid + Exploded View + 18-Ring Warp Tunnel + Horizon Grid) */}
       <LusionStageCanvas
         paused={paused3D}
@@ -308,13 +308,13 @@ export function LusionGuardiansLanding({
         aria-label="Indikator progres scroll"
         className="fixed top-1/2 right-4 z-30 hidden -translate-y-1/2 flex-col items-end gap-3 xl:flex"
       >
-        <span className="tabular-nums font-mono-data text-[10px] font-bold tracking-widest text-teal-300">
+        <span className="tabular-nums font-mono-data text-[10px] font-semibold tracking-widest text-sky-300/90">
           {String(Math.round(scrollProgress * 100)).padStart(2, "0")}%
         </span>
 
         <div className="h-28 w-[3px] overflow-hidden rounded-full bg-slate-800/90">
           <div
-            className="w-full rounded-full bg-teal-400 transition-transform duration-100"
+            className="w-full rounded-full bg-sky-400/80 transition-transform duration-100"
             style={{
               height: "100%",
               transform: `scaleY(${Math.max(0.06, scrollProgress)})`,
@@ -333,7 +333,7 @@ export function LusionGuardiansLanding({
                 onClick={() => scrollToSection(chap.id)}
                 className={`font-mono-data rounded px-1.5 py-0.5 text-[10px] font-semibold tracking-wider transition ${
                   active
-                    ? "bg-teal-500/20 text-teal-300"
+                    ? "border border-sky-400/35 bg-sky-500/15 text-sky-200"
                     : "text-slate-500 hover:text-slate-200"
                 }`}
               >
@@ -350,9 +350,9 @@ export function LusionGuardiansLanding({
           <Link
             href="/"
             aria-label="Beranda GUARDIANS"
-            className="inline-flex min-h-11 items-center gap-2.5 text-sm font-bold tracking-[0.2em] text-white uppercase focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-400"
+            className="inline-flex min-h-11 items-center gap-2.5 text-sm font-bold tracking-[0.2em] text-white uppercase focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-300/80"
           >
-            <span className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-teal-400/50 bg-teal-500/15 font-mono text-xs font-bold text-teal-300">
+            <span className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-sky-400/40 bg-sky-500/15 font-mono text-xs font-bold text-sky-300">
               G
             </span>
             <span>GUARDIANS</span>
@@ -363,7 +363,7 @@ export function LusionGuardiansLanding({
             <button
               type="button"
               onClick={() => triggerPulse()}
-              className="hidden min-h-11 items-center gap-1.5 rounded-full border border-teal-500/40 bg-teal-950/60 px-3.5 text-xs font-semibold tracking-wider text-teal-300 uppercase transition hover:border-teal-300 hover:bg-teal-900/70 hover:text-white focus-visible:outline-2 focus-visible:outline-teal-400 md:inline-flex"
+              className="hidden min-h-11 items-center gap-1.5 rounded-full border border-sky-500/35 bg-sky-950/45 px-3.5 text-xs font-semibold tracking-wider text-sky-200 uppercase transition hover:border-sky-400/70 hover:text-white focus-visible:outline-2 focus-visible:outline-sky-300/80 md:inline-flex"
             >
               <span>Picu Sonar 3D</span>
             </button>
@@ -373,12 +373,12 @@ export function LusionGuardiansLanding({
               onClick={() => setPaused3D((prev) => !prev)}
               aria-pressed={paused3D}
               aria-label={paused3D ? "Aktifkan animasi 3D" : "Jeda animasi 3D"}
-              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-slate-700 bg-slate-900/90 px-3.5 text-xs font-semibold tracking-wider text-slate-200 uppercase transition hover:border-teal-400 hover:text-white focus-visible:outline-2 focus-visible:outline-teal-400"
+              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-slate-700 bg-slate-900/90 px-3.5 text-xs font-semibold tracking-wider text-slate-200 uppercase transition hover:border-sky-400/50 hover:text-white focus-visible:outline-2 focus-visible:outline-sky-300/80"
             >
               <span
                 aria-hidden="true"
                 className={`h-2 w-2 rounded-full ${
-                  paused3D ? "bg-amber-400" : "animate-pulse bg-teal-400"
+                  paused3D ? "bg-amber-400" : "bg-emerald-400"
                 }`}
               />
               <span className="hidden sm:inline">{paused3D ? "3D Jeda" : "3D Aktif"}</span>
@@ -386,7 +386,7 @@ export function LusionGuardiansLanding({
 
             <Link
               href="/dashboard"
-              className="group hidden min-h-11 items-center gap-2 rounded-full bg-white px-4 text-xs font-bold tracking-wider text-slate-950 uppercase transition hover:bg-teal-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-300 sm:inline-flex"
+              className="btn-editorial-primary group hidden min-h-11 items-center gap-2 rounded-full px-4 text-xs font-bold tracking-wider uppercase transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300/80 sm:inline-flex"
             >
               <span>Buka SOC</span>
               <span aria-hidden="true" className="transition-transform group-hover:translate-x-0.5">
@@ -399,12 +399,12 @@ export function LusionGuardiansLanding({
               onClick={() => setMenuOpen((prev) => !prev)}
               aria-expanded={menuOpen}
               aria-controls="guardians-floating-menu"
-              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-slate-700 bg-slate-900/90 px-4 text-xs font-bold tracking-wider text-white uppercase transition hover:border-white focus-visible:outline-2 focus-visible:outline-teal-400"
+              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-slate-700 bg-slate-900/90 px-4 text-xs font-bold tracking-wider text-slate-100 uppercase transition hover:border-sky-400/50 hover:text-white focus-visible:outline-2 focus-visible:outline-sky-300/80"
             >
               <span>{menuOpen ? "Tutup" : "Menu"}</span>
               <span aria-hidden="true" className="flex items-center gap-1">
-                <span className="h-1.5 w-1.5 rounded-full bg-white" />
-                <span className="h-1.5 w-1.5 rounded-full bg-teal-400" />
+                <span className="h-1.5 w-1.5 rounded-full bg-slate-200" />
+                <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />
               </span>
             </button>
           </div>
@@ -425,12 +425,12 @@ export function LusionGuardiansLanding({
                     <Link
                       href={item.href}
                       onClick={() => setMenuOpen(false)}
-                      className="group flex min-h-11 items-center justify-between rounded-xl px-4 py-2 text-sm font-semibold text-slate-100 transition hover:bg-white hover:text-slate-950"
+                      className="group flex min-h-11 items-center justify-between rounded-xl px-4 py-2 text-sm font-semibold text-slate-100 transition hover:bg-slate-800 hover:text-white"
                     >
                       <span>{item.label}</span>
                       <span
                         aria-hidden="true"
-                        className="text-teal-400 group-hover:text-slate-950"
+                        className="text-slate-400 group-hover:text-white"
                       >
                         &rarr;
                       </span>
@@ -441,9 +441,9 @@ export function LusionGuardiansLanding({
 
               <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-800 pt-3">
                 <Link
-                  href="/dashboard/modules/osint-phishing"
+                  href="/dashboard/modules/osint"
                   onClick={() => setMenuOpen(false)}
-                  className="flex min-h-11 items-center justify-center rounded-xl bg-teal-500 px-3 text-xs font-bold tracking-wide text-slate-950 uppercase transition hover:bg-teal-400"
+                  className="btn-editorial-primary flex min-h-11 items-center justify-center rounded-xl px-3 text-xs font-bold tracking-wide uppercase transition"
                 >
                   Scanner OSINT
                 </Link>
@@ -470,27 +470,27 @@ export function LusionGuardiansLanding({
             className="my-auto grid items-center gap-10 py-8 lg:grid-cols-12"
           >
             <div className="max-w-xl space-y-6 lg:col-span-6">
-              <p className="font-mono-data inline-flex items-center gap-2 rounded-md border border-teal-500/40 bg-teal-950/70 px-3 py-1 text-[11px] font-semibold tracking-[0.18em] text-teal-300 uppercase">
-                <span aria-hidden="true" className="h-1.5 w-1.5 animate-pulse rounded-full bg-teal-300" />
+              <p className="font-mono-data inline-flex items-center gap-2 rounded-md border border-sky-500/35 bg-sky-950/50 px-3 py-1 text-[11px] font-semibold tracking-[0.18em] text-sky-200 uppercase">
+                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-sky-300" />
                 Act 01 // Sovereign Hybrid Perimeter
               </p>
 
               <h1 className="text-4xl font-bold tracking-tight text-white sm:text-5xl lg:text-[3.3rem] lg:leading-[1.1]">
-                Pertahanan Siber Instansi dengan Kendali Model Lokal Penuh
+                Pusat Deteksi Ancaman dan Forensik Siber Terpadu
               </h1>
 
               <p className="text-base leading-relaxed text-slate-300 sm:text-lg">
-                Orkestrasi AI LangGraph.js yang mengunci data sensitif internal ke Ollama lokal
-                (fail-closed), mempercepat IOC publik via cloud dengan fallback lokal, serta
-                dilindungi antrean worker BullMQ dan Supabase Row-Level Security.
+                Analisis tautan mencurigakan, periksa berkas berisiko tanpa eksekusi, dan evaluasi
+                keamanan server dari satu layar. Dirancang dengan kendali penuh atas privasi data
+                dan persetujuan berlapis.
               </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-2">
                 <Link
                   href="/dashboard"
-                  className="group inline-flex min-h-11 items-center gap-2.5 rounded-full bg-teal-400 px-6 py-3 text-sm font-bold tracking-wide text-slate-950 uppercase transition hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-300"
+                  className="btn-editorial-primary group inline-flex min-h-11 items-center gap-2.5 rounded-full px-6 py-3 text-sm font-bold tracking-wide uppercase transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300/80"
                 >
-                  <span>Masuk Ruang Komando</span>
+                  <span>Buka Panel Keamanan</span>
                   <span aria-hidden="true" className="transition-transform group-hover:translate-x-1">
                     &rarr;
                   </span>
@@ -498,7 +498,7 @@ export function LusionGuardiansLanding({
 
                 <Link
                   href="/login"
-                  className="inline-flex min-h-11 items-center rounded-full border border-slate-600 bg-slate-900/90 px-6 py-3 text-sm font-semibold tracking-wide text-slate-100 uppercase transition hover:border-white hover:text-white focus-visible:outline-2 focus-visible:outline-teal-400"
+                  className="inline-flex min-h-11 items-center rounded-full border border-slate-700 bg-slate-900/90 px-6 py-3 text-sm font-semibold tracking-wide text-slate-200 uppercase transition hover:border-sky-400/50 hover:text-white focus-visible:outline-2 focus-visible:outline-sky-300/80"
                 >
                   Autentikasi Analis
                 </Link>
@@ -509,23 +509,26 @@ export function LusionGuardiansLanding({
               <div className="mt-80 flex flex-wrap items-center justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => triggerPulse("#14b8a6")}
-                  className="font-mono-data inline-flex min-h-11 items-center gap-2 rounded-full border border-teal-500/45 bg-[#060d1b]/85 px-3.5 text-[11px] font-semibold text-teal-300 backdrop-blur-md transition hover:border-teal-300 hover:text-white"
+                  onClick={() => triggerPulse("#38bdf8")}
+                  className="font-mono-data inline-flex min-h-11 items-center gap-2 rounded-full border border-sky-500/35 bg-[#060d1b]/85 px-3.5 text-[11px] font-semibold text-sky-200 backdrop-blur-md transition hover:border-sky-400/70 hover:text-white"
                 >
+                  <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-sky-400" />
                   Inti Ollama Lokal
                 </button>
                 <button
                   type="button"
                   onClick={() => triggerPulse("#38bdf8")}
-                  className="font-mono-data inline-flex min-h-11 items-center gap-2 rounded-full border border-sky-500/45 bg-[#060d1b]/85 px-3.5 text-[11px] font-semibold text-sky-300 backdrop-blur-md transition hover:border-sky-300 hover:text-white"
+                  className="font-mono-data inline-flex min-h-11 items-center gap-2 rounded-full border border-sky-500/35 bg-[#060d1b]/85 px-3.5 text-[11px] font-semibold text-sky-200 backdrop-blur-md transition hover:border-sky-400/70 hover:text-white"
                 >
+                  <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-sky-400" />
                   Sensor OSINT
                 </button>
                 <button
                   type="button"
                   onClick={() => triggerPulse("#f59e0b")}
-                  className="font-mono-data inline-flex min-h-11 items-center gap-2 rounded-full border border-amber-500/45 bg-[#060d1b]/85 px-3.5 text-[11px] font-semibold text-amber-300 backdrop-blur-md transition hover:border-amber-300 hover:text-white"
+                  className="font-mono-data inline-flex min-h-11 items-center gap-2 rounded-full border border-amber-500/35 bg-[#060d1b]/85 px-3.5 text-[11px] font-semibold text-amber-200 backdrop-blur-md transition hover:border-amber-400/70 hover:text-white"
                 >
+                  <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-amber-400" />
                   Gerbang HITL
                 </button>
               </div>
@@ -539,7 +542,7 @@ export function LusionGuardiansLanding({
               <button
                 type="button"
                 onClick={() => scrollToSection("act-manifesto")}
-                className="group inline-flex min-h-11 flex-col items-center gap-2 px-4 py-1 text-slate-300 transition hover:text-teal-300 focus-visible:outline-2 focus-visible:outline-teal-400"
+                className="group inline-flex min-h-11 flex-col items-center gap-2 px-4 py-1 text-slate-300 transition hover:text-sky-200 focus-visible:outline-2 focus-visible:outline-sky-300/80"
               >
                 <span className="font-mono-data text-[11px] font-semibold tracking-[0.26em] uppercase">
                   Scroll untuk Eksplorasi 3D
@@ -548,26 +551,26 @@ export function LusionGuardiansLanding({
                   aria-hidden="true"
                   className="relative h-8 w-[2px] overflow-hidden rounded-full bg-slate-800"
                 >
-                  <span className="animate-scroll-beam absolute inset-x-0 top-0 h-4 rounded-full bg-gradient-to-b from-transparent via-teal-400 to-white" />
+                  <span className="animate-scroll-beam absolute inset-x-0 top-0 h-4 rounded-full bg-gradient-to-b from-transparent via-sky-400 to-white" />
                 </span>
               </button>
             </div>
           </div>
         </section>
 
-        {/* ACT 2: EXPLODED-VIEW REACTOR & ARCHITECTURAL MANIFESTO (Right-Aligned Panel so Left 3D Exploded Reactor Shines!) */}
+        {/* ACT 2: EXPLODED-VIEW REACTOR & ARCHITECTURAL MANIFESTO */}
         <section id="act-manifesto" className="mx-auto max-w-6xl px-4 py-24 sm:px-8">
           <ScrollReveal3D direction="up">
             <div className="rounded-2xl border border-slate-800/90 bg-[#070e1c]/86 p-6 shadow-2xl backdrop-blur-xl sm:p-10">
               <div className="grid items-start gap-8 lg:grid-cols-12">
                 <div className="lg:col-span-5">
-                  <p className="font-mono-data text-xs font-semibold tracking-[0.2em] text-teal-400 uppercase">
+                  <p className="font-mono-data text-xs font-semibold tracking-[0.2em] text-sky-300/90 uppercase">
                     Act 02 // Exploded 3D Architecture
                   </p>
                   <h2 className="mt-2 text-3xl font-bold tracking-tight text-white sm:text-4xl sm:leading-[1.12]">
                     Kedaulatan Data,
                     <br />
-                    <span className="text-teal-400">Tanpa Kompromi</span>
+                    <span className="text-sky-300">Tanpa Kompromi</span>
                   </h2>
                 </div>
 
@@ -582,14 +585,14 @@ export function LusionGuardiansLanding({
                   <div className="flex flex-wrap gap-3">
                     <Link
                       href="/dashboard/audit-logs"
-                      className="inline-flex min-h-11 items-center gap-2 rounded-full border border-slate-700 bg-slate-900 px-5 py-2 text-xs font-bold tracking-wider text-white uppercase transition hover:border-teal-400 hover:bg-teal-400 hover:text-slate-950"
+                      className="btn-editorial-primary inline-flex min-h-11 items-center gap-2 rounded-full px-5 py-2 text-xs font-bold tracking-wider uppercase transition"
                     >
                       <span>Inspeksi Jejak Audit</span>
                       <span aria-hidden="true">&rarr;</span>
                     </Link>
                     <Link
                       href="/dashboard/approvals"
-                      className="inline-flex min-h-11 items-center gap-2 rounded-full border border-slate-700 bg-slate-900 px-5 py-2 text-xs font-bold tracking-wider text-slate-200 uppercase transition hover:border-slate-500 hover:text-white"
+                      className="inline-flex min-h-11 items-center gap-2 rounded-full border border-slate-700 bg-slate-900 px-5 py-2 text-xs font-bold tracking-wider text-slate-200 uppercase transition hover:border-sky-400/50 hover:text-white"
                     >
                       <span>Antrean HITL Approvals</span>
                     </Link>
@@ -603,8 +606,8 @@ export function LusionGuardiansLanding({
 
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <ScrollReveal3D delayMs={0}>
-                  <div className="h-full rounded-xl border border-slate-800 bg-[#050a14]/90 p-4 transition hover:-translate-y-1 hover:border-teal-500/50">
-                    <p className="font-mono-data text-3xl font-bold text-teal-400">4</p>
+                  <div className="h-full rounded-xl border border-slate-800 bg-[#050a14]/90 p-4 transition hover:-translate-y-1 hover:border-sky-500/40">
+                    <p className="font-mono-data text-3xl font-bold text-sky-300">4</p>
                     <p className="mt-1.5 text-sm font-semibold text-white">Antrean BullMQ</p>
                     <p className="mt-1 text-xs leading-relaxed text-slate-400">
                       Worker terisolasi untuk OSINT, Malware, Web, dan SIEM.
@@ -612,8 +615,8 @@ export function LusionGuardiansLanding({
                   </div>
                 </ScrollReveal3D>
                 <ScrollReveal3D delayMs={90}>
-                  <div className="h-full rounded-xl border border-slate-800 bg-[#050a14]/90 p-4 transition hover:-translate-y-1 hover:border-sky-500/50">
-                    <p className="font-mono-data text-3xl font-bold text-sky-400">6</p>
+                  <div className="h-full rounded-xl border border-slate-800 bg-[#050a14]/90 p-4 transition hover:-translate-y-1 hover:border-sky-500/40">
+                    <p className="font-mono-data text-3xl font-bold text-sky-300">6</p>
                     <p className="mt-1.5 text-sm font-semibold text-white">Tabel RLS Supabase</p>
                     <p className="mt-1 text-xs leading-relaxed text-slate-400">
                       Kontrol akses peran soc_analyst &amp; admin di level basis data.
@@ -621,8 +624,8 @@ export function LusionGuardiansLanding({
                   </div>
                 </ScrollReveal3D>
                 <ScrollReveal3D delayMs={180}>
-                  <div className="h-full rounded-xl border border-slate-800 bg-[#050a14]/90 p-4 transition hover:-translate-y-1 hover:border-amber-500/50">
-                    <p className="font-mono-data text-3xl font-bold text-amber-400">HITL</p>
+                  <div className="h-full rounded-xl border border-slate-800 bg-[#050a14]/90 p-4 transition hover:-translate-y-1 hover:border-amber-500/40">
+                    <p className="font-mono-data text-3xl font-bold text-amber-300">HITL</p>
                     <p className="mt-1.5 text-sm font-semibold text-white">Persetujuan Atomik</p>
                     <p className="mt-1 text-xs leading-relaxed text-slate-400">
                       Active scan &amp; blokir wajib alasan terverifikasi dan anti-duplikasi.
@@ -630,8 +633,8 @@ export function LusionGuardiansLanding({
                   </div>
                 </ScrollReveal3D>
                 <ScrollReveal3D delayMs={270}>
-                  <div className="h-full rounded-xl border border-slate-800 bg-[#050a14]/90 p-4 transition hover:-translate-y-1 hover:border-emerald-500/50">
-                    <p className="font-mono-data text-3xl font-bold text-emerald-400">0</p>
+                  <div className="h-full rounded-xl border border-slate-800 bg-[#050a14]/90 p-4 transition hover:-translate-y-1 hover:border-sky-500/40">
+                    <p className="font-mono-data text-3xl font-bold text-sky-300">0</p>
                     <p className="mt-1.5 text-sm font-semibold text-white">Shell Exec LLM</p>
                     <p className="mt-1 text-xs leading-relaxed text-slate-400">
                       Seluruh tool divalidasi Zod tanpa perintah shell mentah.
@@ -655,7 +658,7 @@ export function LusionGuardiansLanding({
                 className="font-mono-data inline-flex items-center gap-8 text-xs font-semibold tracking-[0.22em] text-slate-400 uppercase"
               >
                 <span>{item}</span>
-                <span className="text-teal-400">+</span>
+                <span className="text-sky-400/70">+</span>
               </span>
             ))}
           </div>
@@ -666,17 +669,13 @@ export function LusionGuardiansLanding({
           <ScrollReveal3D direction="up">
             <div className="flex flex-col gap-3 border-b border-slate-800 pb-6 md:flex-row md:items-end md:justify-between">
               <div>
-                <p className="font-mono-data text-xs font-semibold tracking-[0.2em] text-teal-400 uppercase">
+                <p className="font-mono-data text-xs font-semibold tracking-[0.2em] text-sky-300/90 uppercase">
                   Act 03 // Warp Tunnel &amp; 6 Sensor Modules
                 </p>
                 <h2 className="mt-2 text-3xl font-bold tracking-tight text-white sm:text-4xl">
                   6 Modul Keamanan Utama
                 </h2>
               </div>
-              <p className="max-w-md text-sm leading-relaxed text-slate-400">
-                Arahkan kursor pada kartu untuk efek kemiringan 3D interaktif sekaligus memicu
-                gelombang sonar warna pada reaktor Three.js.
-              </p>
             </div>
           </ScrollReveal3D>
 
@@ -692,45 +691,44 @@ export function LusionGuardiansLanding({
                 >
                   <Tilt3DCard
                     href={`/dashboard/modules/${mod.slug}`}
-                    accentHex={mod.accentHex}
                     comingSoon={mod.comingSoon}
                     onActivateAccent={() => triggerPulse(mod.accentHex)}
-                    onResetAccent={() => setActiveAccent("#14b8a6")}
+                    onResetAccent={() => setActiveAccent("#38bdf8")}
                   >
                     <div>
                       <div className="flex items-center justify-between gap-3">
                         <div className="flex items-center gap-2.5">
                           <span
-                            className="font-mono-data text-2xl font-bold tracking-tight"
-                            style={{ color: mod.accentHex }}
+                            className={`font-mono-data text-2xl font-bold tracking-tight ${
+                              mod.comingSoon ? "text-amber-300" : "text-sky-300"
+                            }`}
                           >
                             {mod.code}
                           </span>
                           {mod.comingSoon ? (
-                            <span className="font-mono-data rounded-full border border-amber-500/45 bg-amber-950/60 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-amber-300 uppercase">
+                            <span className="font-mono-data rounded-full border border-amber-500/40 bg-amber-950/50 px-2.5 py-0.5 text-[10px] font-semibold tracking-wider text-amber-200 uppercase">
                               Coming Soon
                             </span>
                           ) : null}
                         </div>
                         {queueBadgeText ? (
-                          <span className="font-mono-data rounded-md border border-slate-700 bg-slate-950 px-2.5 py-1 text-[11px] font-medium text-slate-300">
+                          <span className="font-mono-data rounded-md border border-slate-700/80 bg-slate-950/90 px-2.5 py-1 text-[11px] font-medium text-slate-300">
                             {queueBadgeText}
                           </span>
                         ) : null}
                       </div>
 
                       <span
-                        className="font-mono-data mt-4 inline-block rounded border px-2 py-0.5 text-[10px] font-semibold tracking-wider uppercase"
-                        style={{
-                          borderColor: `${mod.accentHex}55`,
-                          color: mod.accentHex,
-                          backgroundColor: `${mod.accentHex}14`,
-                        }}
+                        className={`font-mono-data mt-4 inline-block rounded border px-2 py-0.5 text-[10px] font-semibold tracking-wider uppercase ${
+                          mod.comingSoon
+                            ? "border-amber-500/35 bg-amber-950/40 text-amber-200"
+                            : "border-sky-500/25 bg-sky-950/40 text-sky-200"
+                        }`}
                       >
                         {mod.policyLabel}
                       </span>
 
-                      <h3 className="mt-3 text-xl font-bold text-white transition group-hover:text-teal-300">
+                      <h3 className="mt-3 text-xl font-bold text-white transition group-hover:text-sky-200">
                         {mod.title}
                       </h3>
 
@@ -744,14 +742,14 @@ export function LusionGuardiansLanding({
                         {mod.tags}
                       </p>
                       {mod.comingSoon ? (
-                        <span className="font-mono-data inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-950/50 px-3 text-[10px] font-bold tracking-wider text-amber-300 uppercase transition group-hover:border-amber-400 group-hover:text-amber-200">
+                        <span className="font-mono-data inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-950/45 px-3 text-[10px] font-semibold tracking-wider text-amber-200 uppercase transition group-hover:border-amber-400/70">
                           <span>Segera</span>
                           <span aria-hidden="true">&rarr;</span>
                         </span>
                       ) : (
                         <span
                           aria-hidden="true"
-                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-700 text-sm text-white transition group-hover:translate-x-1 group-hover:border-teal-400 group-hover:bg-teal-400 group-hover:text-slate-950"
+                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-700 text-sm text-slate-200 transition group-hover:translate-x-1 group-hover:border-sky-400/60 group-hover:bg-sky-500/20 group-hover:text-sky-200"
                         >
                           &rarr;
                         </span>
@@ -770,25 +768,25 @@ export function LusionGuardiansLanding({
             <div className="rounded-2xl border border-slate-800/90 bg-[#070e1c]/86 px-6 py-16 text-center shadow-2xl backdrop-blur-xl sm:px-12">
               <RegistrationCrosses count={5} />
 
-              <p className="font-mono-data mt-8 text-xs font-semibold tracking-[0.22em] text-teal-400 uppercase">
-                Act 04 // Siap Memulai Operasi SOC Instansi?
+              <p className="font-mono-data mt-8 text-xs font-semibold tracking-[0.22em] text-sky-300/85 uppercase">
+                Act 04 // Ready to Start SOC Operations?
               </p>
 
               <h2 className="mt-3 text-3xl font-bold tracking-tight text-white sm:text-5xl">
-                Masuk ke Ruang Komando Sekarang
+                Mulai Pantau Keamanan Sistem Anda
               </h2>
 
               <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
                 <Link
                   href="/dashboard"
-                  className="inline-flex min-h-12 items-center gap-2.5 rounded-full bg-white px-7 py-3 text-sm font-bold tracking-wider text-slate-950 uppercase transition hover:bg-teal-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-300"
+                  className="btn-editorial-primary inline-flex min-h-12 items-center gap-2.5 rounded-full px-7 py-3 text-sm font-bold tracking-wider uppercase transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300/80"
                 >
                   <span>Buka Dashboard SOC</span>
                   <span aria-hidden="true">&rarr;</span>
                 </Link>
                 <Link
                   href="/dashboard/incidents"
-                  className="inline-flex min-h-12 items-center rounded-full border border-slate-600 bg-slate-900 px-6 py-3 text-sm font-semibold tracking-wider text-slate-100 uppercase transition hover:border-white"
+                  className="inline-flex min-h-12 items-center rounded-full border border-slate-700 bg-slate-900 px-6 py-3 text-sm font-semibold tracking-wider text-slate-200 uppercase transition hover:border-slate-500 hover:text-white"
                 >
                   Lihat Daftar Insiden
                 </Link>
@@ -807,8 +805,7 @@ export function LusionGuardiansLanding({
                 GUARDIANS
               </p>
               <p className="mt-2 text-xs leading-relaxed text-slate-400">
-                Super App Operasi Keamanan Siber Hybrid untuk Instansi. Next.js, LangGraph.js,
-                Ollama Lokal, BullMQ, dan Supabase RLS.
+                Super App Operasi Keamanan Siber Hybrid
               </p>
             </div>
 
@@ -818,22 +815,22 @@ export function LusionGuardiansLanding({
               </p>
               <ul className="mt-3 space-y-2 text-sm text-slate-400">
                 <li>
-                  <Link href="/dashboard" className="hover:text-teal-300">
+                  <Link href="/dashboard" className="hover:text-white">
                     Ringkasan SOC
                   </Link>
                 </li>
                 <li>
-                  <Link href="/dashboard/incidents" className="hover:text-teal-300">
+                  <Link href="/dashboard/incidents" className="hover:text-white">
                     Insiden Keamanan
                   </Link>
                 </li>
                 <li>
-                  <Link href="/dashboard/approvals" className="hover:text-teal-300">
+                  <Link href="/dashboard/approvals" className="hover:text-white">
                     Persetujuan HITL
                   </Link>
                 </li>
                 <li>
-                  <Link href="/dashboard/audit-logs" className="hover:text-teal-300">
+                  <Link href="/dashboard/audit-logs" className="hover:text-white">
                     Log Audit Read-Only
                   </Link>
                 </li>
@@ -849,11 +846,11 @@ export function LusionGuardiansLanding({
                   <li key={mod.slug}>
                     <Link
                       href={`/dashboard/modules/${mod.slug}`}
-                      className="inline-flex items-center gap-2 hover:text-teal-300"
+                      className="inline-flex items-center gap-2 hover:text-white"
                     >
                       <span>{mod.title}</span>
                       {mod.comingSoon ? (
-                        <span className="font-mono-data rounded border border-amber-500/40 bg-amber-950/50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300 uppercase">
+                        <span className="font-mono-data rounded border border-amber-500/40 bg-amber-950/50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200 uppercase">
                           Soon
                         </span>
                       ) : null}
@@ -870,7 +867,7 @@ export function LusionGuardiansLanding({
                 </p>
                 <a
                   href="/api/health"
-                  className="font-mono-data mt-3 inline-block text-sm text-teal-400 hover:underline"
+                  className="font-mono-data mt-3 inline-block text-sm text-sky-300 hover:text-sky-200 hover:underline"
                 >
                   GET /api/health &rarr;
                 </a>
@@ -880,7 +877,7 @@ export function LusionGuardiansLanding({
                 type="button"
                 onClick={scrollToTop}
                 aria-label="Kembali ke atas halaman"
-                className="inline-flex min-h-11 w-fit items-center gap-2 rounded-full border border-slate-700 bg-slate-900 px-4 text-xs font-semibold tracking-wider text-slate-200 uppercase transition hover:border-teal-400 hover:text-white"
+                className="inline-flex min-h-11 w-fit items-center gap-2 rounded-full border border-slate-700 bg-slate-900 px-4 text-xs font-semibold tracking-wider text-slate-200 uppercase transition hover:border-slate-500 hover:text-white"
               >
                 <span>Ke Atas</span>
                 <span aria-hidden="true">&uarr;</span>
@@ -889,8 +886,8 @@ export function LusionGuardiansLanding({
           </div>
 
           <div className="mt-10 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-6 text-xs text-slate-500">
-            <p>&copy; 2026 GUARDIANS Super App &bull; Institutional SOC Engineering</p>
-            <p className="font-mono-data">Fail-Closed Local Ollama &bull; Zero Shell Exec</p>
+            <p>Hak Cipta &copy; 2026 Kejaksaan Republik Indonesia</p>
+            <p className="font-mono-data">&bull; Kelompok 1 IT Bootcamp 2026</p>
           </div>
         </div>
       </footer>

@@ -23,7 +23,7 @@ interface ModuleNavItem {
 
 const MODULE_NAV_ITEMS: readonly ModuleNavItem[] = [
   { href: "/dashboard/modules/osint", label: "Threat OSINT", tag: "OSINT" },
-  { href: "/dashboard/modules/phishing", label: "Phishing & Email", tag: "PHISH" },
+  { href: "/dashboard/modules/phishing", label: "Phising & Email", tag: "EMAIL" },
   { href: "/dashboard/modules/malware-scan", label: "Malware & File Scan", tag: "FILE" },
   { href: "/dashboard/modules/web-security", label: "Web Security Scan", tag: "WEB" },
   { href: "/dashboard/modules/os-hardening", label: "OS Hardening Audit", tag: "CIS" },
@@ -86,14 +86,14 @@ export function SocShell({ session, children }: SocShellProps) {
     <div className="flex h-full flex-col border-r border-slate-800/90 bg-[#060b16]/95 text-slate-100 backdrop-blur-xl">
       <div className="border-b border-slate-800/90 px-5 py-5">
         <Link href="/" className="inline-flex items-center gap-2.5">
-          <span className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-teal-400/50 bg-teal-500/15 font-mono text-xs font-bold text-teal-300">
+          <span className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-sky-400/40 bg-sky-500/15 font-mono text-xs font-bold text-sky-300">
             G
           </span>
           <div>
             <p className="text-xs font-extrabold tracking-[0.2em] text-white uppercase">
               GUARDIANS
             </p>
-            <p className="font-mono-data text-[10px] text-teal-400 uppercase">
+            <p className="font-mono-data text-[10px] text-sky-300/85 uppercase">
               Hybrid SOC Command
             </p>
           </div>
@@ -117,16 +117,16 @@ export function SocShell({ session, children }: SocShellProps) {
                     href={item.href}
                     onClick={() => setDrawerOpen(false)}
                     aria-current={active ? "page" : undefined}
-                    className={`flex min-h-11 items-center justify-between rounded-lg px-3 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-400 ${
+                    className={`flex min-h-11 items-center justify-between rounded-lg px-3 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300/80 ${
                       active
-                        ? "border border-teal-400/40 bg-teal-500/15 text-teal-200"
-                        : "border border-transparent text-slate-300 hover:bg-slate-800/70 hover:text-white"
+                        ? "border border-sky-400/35 bg-sky-500/12 text-sky-100"
+                        : "border border-transparent text-slate-300 hover:bg-slate-800/60 hover:text-white"
                     }`}
                   >
                     <span>{item.label}</span>
                     <span
                       className={`font-mono-data text-[10px] ${
-                        active ? "text-teal-300" : "text-slate-500"
+                        active ? "text-sky-300" : "text-slate-500"
                       }`}
                     >
                       {item.code}
@@ -151,21 +151,21 @@ export function SocShell({ session, children }: SocShellProps) {
                     href={item.href}
                     onClick={() => setDrawerOpen(false)}
                     aria-current={active ? "page" : undefined}
-                    className={`flex min-h-11 items-center justify-between gap-2 rounded-lg px-3 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-400 ${
+                    className={`flex min-h-11 items-center justify-between gap-2 rounded-lg px-3 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300/80 ${
                       active
-                        ? "border border-teal-400/40 bg-teal-500/15 text-teal-200"
+                        ? "border border-sky-400/35 bg-sky-500/12 text-sky-100"
                         : item.comingSoon
                           ? "border border-dashed border-slate-800/80 text-slate-400 hover:border-amber-500/40 hover:bg-slate-800/50 hover:text-slate-200"
-                          : "border border-transparent text-slate-300 hover:bg-slate-800/70 hover:text-white"
+                          : "border border-transparent text-slate-300 hover:bg-slate-800/60 hover:text-white"
                     }`}
                   >
                     <span className="truncate">{item.label}</span>
                     <span
                       className={`font-mono-data shrink-0 rounded px-1.5 py-0.5 text-[10px] ${
                         item.comingSoon
-                          ? "border border-amber-500/40 bg-amber-950/60 font-semibold text-amber-300"
+                          ? "border border-amber-500/40 bg-amber-950/60 font-semibold text-amber-200"
                           : active
-                            ? "bg-teal-500/25 text-teal-200"
+                            ? "bg-sky-500/20 text-sky-200"
                             : "bg-slate-900 text-slate-400"
                       }`}
                     >
@@ -183,7 +183,7 @@ export function SocShell({ session, children }: SocShellProps) {
         <div className="min-w-0 rounded-lg border border-slate-800 bg-[#0b1220] p-3">
           <p className="truncate text-sm font-semibold text-white">{session.fullName}</p>
           <p className="truncate text-xs text-slate-400">{session.email}</p>
-          <span className="mt-2 inline-flex rounded border border-teal-500/40 bg-teal-950/70 px-2 py-0.5 text-[11px] font-semibold text-teal-300">
+          <span className="mt-2 inline-flex rounded border border-sky-500/30 bg-sky-950/50 px-2 py-0.5 text-[11px] font-semibold text-sky-200">
             {session.role === "admin" ? "Peran: Admin SOC" : "Peran: SOC Analyst"}
           </span>
         </div>

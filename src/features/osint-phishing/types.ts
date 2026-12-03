@@ -22,11 +22,48 @@ export interface TyposquattingFinding {
   signals: string[];
 }
 
+export interface PhishingScoreFactor {
+  category: "sender" | "header" | "content" | "domain" | "url" | "threat_intel";
+  label: string;
+  points: number;
+}
+
+export interface PhishingMitreTechnique {
+  techniqueId: string;
+  name: string;
+  tactic: string;
+  reason: string;
+  url: string;
+}
+
+export interface PhishingDefenseRules {
+  emailGatewayRule: string;
+  siemKqlQuery: string;
+}
+
 export interface EmailPhishingAssessment {
+  fromAddress?: string | null;
+  displayName?: string | null;
+  replyToAddress?: string | null;
+  returnPathAddress?: string | null;
+  subject?: string | null;
+  isFreeWebmail?: boolean;
   replyToMismatch: boolean;
+  returnPathMismatch?: boolean;
+  displayNameSpoofing?: boolean;
+  freemailImpersonation?: boolean;
+  disposableEmailDetected?: boolean;
   authFailures: string[];
+  senderSignals?: string[];
+  contentSignals?: string[];
+  extractedUrls?: string[];
   extractedUrlCount: number;
   attachmentHashCount: number;
+  domainEmailAuth?: {
+    hasSpf: boolean;
+    hasDmarc: boolean;
+    hasMx: boolean;
+  };
   riskBoost: number;
 }
 
@@ -42,13 +79,20 @@ export interface OsintPhishingResult {
   rdap: RdapSummary | null;
   typosquatting: TyposquattingFinding;
   emailAssessment?: EmailPhishingAssessment;
+  scoreBreakdown?: PhishingScoreFactor[];
+  mitreTechniques?: PhishingMitreTechnique[];
+  defangedIocs?: string[];
+  defenseRules?: PhishingDefenseRules;
   riskScore: number;
   verdict: IocVerdict;
   warnings: string[];
 }
 
 export interface OsintPhishingInput {
-  target: string;
+  target?: string;
+  rawEmail?: string;
+  subject?: string;
+  bodyText?: string;
   protectedBrands?: string[];
   includeRdap?: boolean;
   emailHeaders?: EmailHeaderAuth;
