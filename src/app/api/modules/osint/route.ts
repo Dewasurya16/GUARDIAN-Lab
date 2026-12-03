@@ -13,18 +13,41 @@ import {
   DataClassificationSchema,
   EmailHeaderAuthSchema,
 } from "@/lib/schemas/security";
-import { analyzeOsintPhishing } from "@/lib/tools/osint-phishing";
+import {
+  analyzeOsintPhishing,
+  applyExternalThreatIntelToAnalysis,
+} from "@/lib/tools/osint-phishing";
 import { enrichOsintWithThreatApis } from "@/lib/tools/threat-intel-enrichment";
 
 export const runtime = "nodejs";
 
-const OsintRouteRequestSchema = z.object({
-  target: z.string().trim().min(1, "Target domain atau URL wajib diisi.").max(2048),
-  declaredClassification: DataClassificationSchema.default("public_ioc"),
-  protectedBrands: z.array(z.string().trim().min(1)).max(50).default([]),
-  includeRdap: z.boolean().default(true),
-  emailHeaders: EmailHeaderAuthSchema.optional(),
-});
+const OsintRouteRequestSchema = z
+  .object({
+    target: z.string().trim().max(2048).optional().default(""),
+    rawEmail: z.string().max(100_000).optional(),
+    subject: z.string().trim().max(500).optional(),
+    bodyText: z.string().max(50_000).optional(),
+    declaredClassification: DataClassificationSchema.default("public_ioc"),
+    protectedBrands: z.array(z.string().trim().min(1)).max(50).default([]),
+    includeRdap: z.boolean().default(true),
+    emailHeaders: EmailHeaderAuthSchema.optional(),
+  })
+  .superRefine((data, ctx) => {
+    const hasAnyInput = Boolean(
+      data.target.trim() ||
+        data.rawEmail?.trim() ||
+        data.emailHeaders?.fromAddress ||
+        data.subject?.trim() ||
+        data.bodyText?.trim(),
+    );
+    if (!hasAnyInput) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["target"],
+        message: "Masukkan URL, domain, alamat email, atau isi email mentah (.eml) terlebih dahulu.",
+      });
+    }
+  });
 
 function buildSafeRouterConfig(): HybridRouterConfig {
   const internalDomains = (process.env.INTERNAL_DOMAINS ?? "")
@@ -105,6 +128,9 @@ export async function POST(request: Request) {
     const routerConfig = buildSafeRouterConfig();
     const inspectionText = [
       parsed.data.target,
+      parsed.data.subject ?? "",
+      parsed.data.bodyText ?? "",
+      parsed.data.rawEmail ? parsed.data.rawEmail.slice(0, 8_000) : "",
       parsed.data.emailHeaders?.fromAddress ?? "",
       parsed.data.emailHeaders?.replyToAddress ?? "",
       ...(parsed.data.emailHeaders?.extractedUrls ?? []),
@@ -131,9 +157,12 @@ export async function POST(request: Request) {
       ? redactPrivateIps(parsed.data.target, sensitiveReport.privateIps)
       : parsed.data.target;
 
-    const analysis = await analyzeOsintPhishing(
+    const baseAnalysis = await analyzeOsintPhishing(
       {
         target: parsed.data.target,
+        rawEmail: parsed.data.rawEmail,
+        subject: parsed.data.subject,
+        bodyText: parsed.data.bodyText,
         protectedBrands: parsed.data.protectedBrands,
         // Never trigger external RDAP lookup if payload is classified internal_sensitive.
         includeRdap: isSensitiveLocked ? false : parsed.data.includeRdap,
@@ -145,14 +174,16 @@ export async function POST(request: Request) {
     );
 
     const externalIntel =
-      !analysis.blockedBySsrfGuard &&
+      !baseAnalysis.blockedBySsrfGuard &&
       !isSensitiveLocked &&
-      analysis.normalizedDomain
+      baseAnalysis.normalizedDomain
         ? await enrichOsintWithThreatApis(
-            analysis.normalizedDomain,
-            /^\d{1,3}(\.\d{1,3}){3}$/.test(analysis.normalizedDomain),
+            baseAnalysis.normalizedDomain,
+            /^\d{1,3}(\.\d{1,3}){3}$/.test(baseAnalysis.normalizedDomain),
           )
         : null;
+
+    const analysis = applyExternalThreatIntelToAnalysis(baseAnalysis, externalIntel);
 
     const aiSummary = await summarizeScanReportWithAi(
       {

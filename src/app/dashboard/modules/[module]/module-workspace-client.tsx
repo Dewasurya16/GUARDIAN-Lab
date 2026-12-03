@@ -177,7 +177,7 @@ function OsintPhishingWorkspace({ queueName }: { queueName: string }) {
         </p>
         <div className="mt-1 flex flex-wrap items-center gap-2.5">
           <h1 className="text-2xl font-bold tracking-tight text-white">
-            Threat OSINT &amp; Phishing Analyzer
+            Threat OSINT &amp; Phising Analyzer
           </h1>
           <span className="font-mono-data rounded-md border border-slate-700 bg-[#0b1220] px-2.5 py-0.5 text-xs font-semibold text-sky-300">
             {queueName}
@@ -252,7 +252,7 @@ function OsintPhishingWorkspace({ queueName }: { queueName: string }) {
               onChange={(event) => setIncludeEmailHeaders(event.target.checked)}
               className="h-4 w-4 accent-teal-500"
             />
-            Sertakan Evaluasi Header Email Phishing (SPF / DKIM / DMARC / Reply-To)
+            Sertakan Evaluasi Header Email Phising (SPF / DKIM / DMARC / Reply-To)
           </label>
 
           {includeEmailHeaders ? (

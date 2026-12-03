@@ -149,6 +149,24 @@ html[data-theme="light"] .hover\:text-white:hover {
   color: #0f172a !important;
 }
 
+/* Calm editorial primary button: crisp soft-white in Dark Mode, deep slate in Light Mode */
+.btn-editorial-primary {
+  background-color: #f1f5f9;
+  color: #0f172a;
+  border: 1px solid rgba(226, 232, 240, 0.85);
+}
+.btn-editorial-primary:hover {
+  background-color: #ffffff;
+}
+html[data-theme="light"] .btn-editorial-primary {
+  background-color: #0f172a !important;
+  color: #ffffff !important;
+  border-color: #0f172a !important;
+}
+html[data-theme="light"] .btn-editorial-primary:hover {
+  background-color: #1e293b !important;
+}
+
 /* Primary CTA buttons: calm institutional sky blue with crisp white text */
 html[data-theme="light"] .bg-teal-500,
 html[data-theme="light"] .bg-teal-400 {

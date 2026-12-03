@@ -26,42 +26,42 @@ const QUICK_MODULES: readonly QuickModuleCard[] = [
     href: "/dashboard/modules/osint",
     title: "Threat OSINT",
     desc: "DNS, RDAP, URLhaus & VirusTotal",
-    accent: "text-sky-400 border-sky-500/35 bg-sky-950/35",
+    accent: "text-sky-300 border-sky-500/30 bg-sky-950/35",
   },
   {
     code: "02",
     href: "/dashboard/modules/phishing",
-    title: "Phishing & Email",
+    title: "Phising & Email",
     desc: "Lookalike URL, SPF/DKIM/DMARC",
-    accent: "text-rose-400 border-rose-500/35 bg-rose-950/35",
+    accent: "text-sky-300 border-sky-500/30 bg-sky-950/35",
   },
   {
     code: "03",
     href: "/dashboard/modules/malware-scan",
     title: "Malware & File Scan",
     desc: "Upload berkas, Magic Bytes & 70+ AV",
-    accent: "text-amber-400 border-amber-500/35 bg-amber-950/35",
+    accent: "text-sky-300 border-sky-500/30 bg-sky-950/35",
   },
   {
     code: "04",
     href: "/dashboard/modules/web-security",
     title: "Web Security Scan",
     desc: "HTTP Headers Grade A–F & TLS",
-    accent: "text-orange-400 border-orange-500/35 bg-orange-950/35",
+    accent: "text-sky-300 border-sky-500/30 bg-sky-950/35",
   },
   {
     code: "05",
     href: "/dashboard/modules/os-hardening",
     title: "OS Hardening Audit",
     desc: "CIS Benchmark & CVE OSV.dev",
-    accent: "text-teal-400 border-teal-500/35 bg-teal-950/35",
+    accent: "text-sky-300 border-sky-500/30 bg-sky-950/35",
   },
   {
     code: "06",
     href: "/dashboard/modules/ss7",
     title: "SS7 Security Scan",
     desc: "SS7 Signaling, MAP/CAP & Telecom Defense",
-    accent: "text-cyan-300 border-cyan-500/35 bg-cyan-950/35",
+    accent: "text-amber-300 border-amber-500/30 bg-amber-950/35",
     comingSoon: true,
   },
 ];
@@ -87,7 +87,7 @@ export default async function DashboardOverviewPage() {
       {/* Header + Primary Actions */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="font-mono-data text-xs font-semibold tracking-[0.2em] text-teal-400 uppercase">
+          <p className="font-mono-data text-xs font-semibold tracking-[0.2em] text-sky-300/85 uppercase">
             Command Center Overview
           </p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-white sm:text-3xl">
@@ -102,13 +102,13 @@ export default async function DashboardOverviewPage() {
         <div className="flex flex-wrap gap-2">
           <Link
             href="/dashboard/incidents"
-            className="inline-flex min-h-11 items-center rounded-lg bg-teal-500 px-4 py-2 text-sm font-bold text-slate-950 transition hover:bg-teal-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-300"
+            className="btn-editorial-primary inline-flex min-h-11 items-center rounded-lg px-4 py-2 text-sm font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300/80"
           >
             Kelola Insiden
           </Link>
           <Link
             href="/dashboard/modules/malware-scan"
-            className="inline-flex min-h-11 items-center rounded-lg border border-slate-700 bg-slate-900/90 px-4 py-2 text-sm font-semibold text-slate-100 transition hover:border-teal-400 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-400"
+            className="inline-flex min-h-11 items-center rounded-lg border border-slate-700 bg-slate-900/90 px-4 py-2 text-sm font-semibold text-slate-200 transition hover:border-slate-500 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300/80"
           >
             Scan Berkas Malware
           </Link>
@@ -122,17 +122,17 @@ export default async function DashboardOverviewPage() {
       >
         <Link
           href="/dashboard/incidents"
-          className="group rounded-xl border border-slate-800 bg-[#0b1220]/90 p-4 backdrop-blur-md transition hover:border-teal-400/60"
+          className="group rounded-xl border border-slate-800 bg-[#0b1220]/90 p-4 backdrop-blur-md transition hover:border-slate-600"
         >
           <div className="flex items-center justify-between">
             <p className="font-mono-data text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
               Insiden Terbuka
             </p>
-            <span className="font-mono-data text-xs text-slate-500 transition group-hover:text-teal-400">
+            <span className="font-mono-data text-xs text-slate-500 transition group-hover:text-white">
               &rarr;
             </span>
           </div>
-          <p className="tabular-nums font-mono-data mt-2 text-3xl font-bold text-white">
+          <p className="tabular-nums font-mono-data mt-2 text-3xl font-bold text-slate-100">
             {metrics.openIncidents}
           </p>
           <p className="mt-1 text-xs text-slate-400">Open, triage, investigasi, HITL</p>
@@ -140,15 +140,15 @@ export default async function DashboardOverviewPage() {
 
         <Link
           href="/dashboard/incidents"
-          className="group rounded-xl border border-red-500/35 bg-[#160b12]/90 p-4 backdrop-blur-md transition hover:border-red-400/70"
+          className="group rounded-xl border border-red-500/35 bg-[#160b12]/90 p-4 backdrop-blur-md transition hover:border-red-400/60"
         >
           <div className="flex items-center justify-between">
-            <p className="font-mono-data text-[11px] font-semibold tracking-wider text-red-300 uppercase">
+            <p className="font-mono-data text-[11px] font-semibold tracking-wider text-rose-300 uppercase">
               Insiden Kritis Aktif
             </p>
-            <span className="font-mono-data text-xs text-red-400">&rarr;</span>
+            <span className="font-mono-data text-xs text-rose-300">&rarr;</span>
           </div>
-          <p className="tabular-nums font-mono-data mt-2 text-3xl font-bold text-red-400">
+          <p className="tabular-nums font-mono-data mt-2 text-3xl font-bold text-rose-300">
             {metrics.criticalIncidents}
           </p>
           <p className="mt-1 text-xs text-slate-400">Prioritas eskalasi segera</p>
@@ -156,15 +156,15 @@ export default async function DashboardOverviewPage() {
 
         <Link
           href="/dashboard/approvals"
-          className="group rounded-xl border border-amber-500/35 bg-[#17120a]/90 p-4 backdrop-blur-md transition hover:border-amber-400/70"
+          className="group rounded-xl border border-amber-500/35 bg-[#17120a]/90 p-4 backdrop-blur-md transition hover:border-amber-400/60"
         >
           <div className="flex items-center justify-between">
-            <p className="font-mono-data text-[11px] font-semibold tracking-wider text-amber-300 uppercase">
+            <p className="font-mono-data text-[11px] font-semibold tracking-wider text-amber-200 uppercase">
               Menunggu HITL
             </p>
-            <span className="font-mono-data text-xs text-amber-400">&rarr;</span>
+            <span className="font-mono-data text-xs text-amber-200">&rarr;</span>
           </div>
-          <p className="tabular-nums font-mono-data mt-2 text-3xl font-bold text-amber-400">
+          <p className="tabular-nums font-mono-data mt-2 text-3xl font-bold text-amber-200">
             {metrics.pendingApprovals}
           </p>
           <p className="mt-1 text-xs text-slate-400">Aksi berisiko menunggu keputusan</p>
@@ -172,15 +172,15 @@ export default async function DashboardOverviewPage() {
 
         <Link
           href="/dashboard/audit-logs"
-          className="group rounded-xl border border-teal-500/35 bg-[#08171a]/90 p-4 backdrop-blur-md transition hover:border-teal-400/70"
+          className="group rounded-xl border border-sky-500/25 bg-[#071521]/90 p-4 backdrop-blur-md transition hover:border-sky-400/55"
         >
           <div className="flex items-center justify-between">
-            <p className="font-mono-data text-[11px] font-semibold tracking-wider text-teal-300 uppercase">
+            <p className="font-mono-data text-[11px] font-semibold tracking-wider text-sky-300 uppercase">
               Total Jejak Audit
             </p>
-            <span className="font-mono-data text-xs text-teal-400">&rarr;</span>
+            <span className="font-mono-data text-xs text-sky-300">&rarr;</span>
           </div>
-          <p className="tabular-nums font-mono-data mt-2 text-3xl font-bold text-teal-400">
+          <p className="tabular-nums font-mono-data mt-2 text-3xl font-bold text-sky-300">
             {metrics.totalAuditLogs}
           </p>
           <p className="mt-1 text-xs text-slate-400">Append-only via service_role</p>
@@ -200,14 +200,14 @@ export default async function DashboardOverviewPage() {
         <div className="flex flex-col justify-between gap-4 rounded-xl border border-slate-800 bg-[#0b1220]/90 p-5 backdrop-blur-md lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="font-mono-data text-xs font-semibold tracking-wider text-teal-400 uppercase">
+              <p className="font-mono-data text-xs font-semibold tracking-wider text-sky-300/85 uppercase">
                 Akses Cepat Modul Keamanan
               </p>
               <h2 className="mt-0.5 text-lg font-bold text-white">
                 5 Engine Aktif &amp; 1 Modul Segera Hadir
               </h2>
             </div>
-            <span className="font-mono-data rounded-md border border-teal-500/35 bg-teal-950/50 px-2.5 py-1 text-[11px] font-semibold text-teal-300">
+            <span className="font-mono-data rounded-md border border-sky-500/30 bg-sky-950/45 px-2.5 py-1 text-[11px] font-semibold text-sky-200">
               {aiModeLabel}
             </span>
           </div>
@@ -220,7 +220,7 @@ export default async function DashboardOverviewPage() {
                 className={`group flex flex-col justify-between rounded-xl border bg-[#060b16]/90 p-3.5 transition hover:-translate-y-0.5 ${
                   mod.comingSoon
                     ? "border-dashed border-slate-700/90 hover:border-amber-400/60"
-                    : "border-slate-800 hover:border-teal-400/60"
+                    : "border-slate-800 hover:border-sky-400/50"
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -230,11 +230,11 @@ export default async function DashboardOverviewPage() {
                     MOD {mod.code}
                   </span>
                   {mod.comingSoon ? (
-                    <span className="font-mono-data rounded border border-amber-500/40 bg-amber-950/60 px-2 py-0.5 text-[10px] font-bold tracking-wider text-amber-300 uppercase">
+                    <span className="font-mono-data rounded border border-amber-500/40 bg-amber-950/60 px-2 py-0.5 text-[10px] font-bold tracking-wider text-amber-200 uppercase">
                       Coming Soon
                     </span>
                   ) : (
-                    <span className="font-mono-data text-xs text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-teal-400">
+                    <span className="font-mono-data text-xs text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-sky-300">
                       Buka &rarr;
                     </span>
                   )}
@@ -268,7 +268,7 @@ export default async function DashboardOverviewPage() {
             <h2 className="text-base font-bold text-white">Antrean Persetujuan HITL</h2>
             <Link
               href="/dashboard/approvals"
-              className="text-xs font-semibold text-teal-400 hover:text-teal-300 hover:underline"
+              className="text-xs font-semibold text-sky-300 hover:text-sky-200 hover:underline"
             >
               Tinjau Semua &rarr;
             </Link>
@@ -285,10 +285,10 @@ export default async function DashboardOverviewPage() {
                 <Link
                   key={item.id}
                   href="/dashboard/approvals"
-                  className="block rounded-lg border border-slate-800 bg-[#060b16]/90 p-3.5 transition hover:border-teal-400/50"
+                  className="block rounded-lg border border-slate-800 bg-[#060b16]/90 p-3.5 transition hover:border-sky-400/45"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-mono-data text-xs font-semibold text-teal-300">
+                    <span className="font-mono-data text-xs font-semibold text-sky-300">
                       {item.actionType}
                     </span>
                     <div className="flex items-center gap-1.5">
@@ -313,7 +313,7 @@ export default async function DashboardOverviewPage() {
             <h2 className="text-base font-bold text-white">Insiden Terbaru</h2>
             <Link
               href="/dashboard/incidents"
-              className="text-xs font-semibold text-teal-400 hover:text-teal-300 hover:underline"
+              className="text-xs font-semibold text-sky-300 hover:text-sky-200 hover:underline"
             >
               Lihat Daftar &rarr;
             </Link>
@@ -330,10 +330,10 @@ export default async function DashboardOverviewPage() {
                 <Link
                   key={inc.id}
                   href={`/dashboard/incidents/${inc.id}`}
-                  className="block rounded-lg border border-slate-800 bg-[#060b16]/90 p-3.5 transition hover:border-teal-400/50"
+                  className="block rounded-lg border border-slate-800 bg-[#060b16]/90 p-3.5 transition hover:border-sky-400/45"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-mono-data text-xs font-bold text-teal-300">
+                    <span className="font-mono-data text-xs font-bold text-sky-300">
                       {inc.code}
                     </span>
                     <div className="flex flex-wrap items-center gap-1.5">

@@ -30,17 +30,17 @@ export function Ss7ComingSoonWorkspace({ queueName }: { queueName: string }) {
   return (
     <div className="space-y-6">
       <div>
-        <p className="font-mono-data text-xs font-semibold tracking-[0.2em] text-cyan-300 uppercase">
+        <p className="font-mono-data text-xs font-semibold tracking-[0.2em] text-sky-300/85 uppercase">
           Module 06 // Coming Soon
         </p>
         <div className="mt-1 flex flex-wrap items-center gap-2.5">
           <h1 className="text-2xl font-bold tracking-tight text-white">
             SS7 Security Scan
           </h1>
-          <span className="font-mono-data rounded-md border border-slate-700 bg-[#0b1220] px-2.5 py-0.5 text-xs font-semibold text-cyan-300">
+          <span className="font-mono-data rounded-md border border-amber-500/35 bg-amber-950/40 px-2.5 py-0.5 text-xs font-semibold text-amber-200">
             {queueName}
           </span>
-          <span className="font-mono-data rounded-full border border-amber-500/45 bg-amber-950/60 px-2.5 py-0.5 text-[11px] font-bold tracking-wider text-amber-300 uppercase">
+          <span className="font-mono-data rounded-full border border-amber-500/45 bg-amber-950/60 px-2.5 py-0.5 text-[11px] font-bold tracking-wider text-amber-200 uppercase">
             Coming Soon
           </span>
         </div>
@@ -64,7 +64,7 @@ export function Ss7ComingSoonWorkspace({ queueName }: { queueName: string }) {
             </h2>
             <p className="text-sm leading-relaxed text-slate-300">
               Engine analisis SS7 sedang disiapkan pada antrean worker{" "}
-              <code className="font-mono-data rounded bg-slate-900 px-1.5 py-0.5 text-xs text-cyan-300">
+              <code className="font-mono-data rounded bg-slate-900 px-1.5 py-0.5 text-xs text-slate-200">
                 {queueName}
               </code>{" "}
               dengan kebijakan isolasi data lokal dan audit read-only yang sama seperti 5 modul
@@ -107,7 +107,7 @@ export function Ss7ComingSoonWorkspace({ queueName }: { queueName: string }) {
             >
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono-data text-lg font-bold text-cyan-300">
+                  <span className="font-mono-data text-lg font-bold text-sky-300">
                     {cap.code}
                   </span>
                   <span className="font-mono-data rounded border border-slate-700 bg-[#060b16] px-2 py-0.5 text-[10px] font-semibold tracking-wider text-slate-300 uppercase">

@@ -21,7 +21,7 @@ export function createOrbitalModuleNodes(radius = 2.35): OrbitalModuleNode[] {
   }> = [
     {
       moduleKey: "osint-phishing",
-      label: "OSINT & Phishing",
+      label: "OSINT & Phising",
       colorHex: 0x38bdf8,
       theta: 0.35,
       phi: 1.15,

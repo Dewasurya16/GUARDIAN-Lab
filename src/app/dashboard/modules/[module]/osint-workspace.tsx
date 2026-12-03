@@ -99,14 +99,14 @@ export function OsintWorkspace({ queueName }: { queueName: string }) {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="font-mono-data text-xs font-semibold tracking-[0.2em] text-sky-400 uppercase">
+          <p className="font-mono-data text-xs font-semibold tracking-[0.2em] text-sky-300/85 uppercase">
             Module 01 // Threat OSINT Intelligence
           </p>
           <div className="mt-1 flex flex-wrap items-center gap-2.5">
             <h1 className="text-2xl font-bold tracking-tight text-white">
               Threat OSINT &amp; Domain Intel
             </h1>
-            <span className="font-mono-data rounded-md border border-slate-700 bg-[#0b1220] px-2.5 py-0.5 text-xs font-semibold text-sky-300">
+            <span className="font-mono-data rounded-md border border-sky-500/30 bg-sky-950/40 px-2.5 py-0.5 text-xs font-semibold text-sky-200">
               {queueName}
             </span>
           </div>
@@ -180,7 +180,7 @@ export function OsintWorkspace({ queueName }: { queueName: string }) {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="font-mono-data text-xs text-slate-400 uppercase">
-                  Hasil OSINT — {result.analysis.normalizedDomain ?? result.analysis.target}
+                  Hasil OSINT: {result.analysis.normalizedDomain ?? result.analysis.target}
                 </p>
                 <div className="mt-1 flex flex-wrap items-center gap-2">
                   <span className="font-mono-data text-lg font-extrabold text-white">
@@ -206,7 +206,7 @@ export function OsintWorkspace({ queueName }: { queueName: string }) {
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="rounded-lg border border-slate-800 bg-[#060b16] p-3.5 text-xs">
-                <p className="font-mono-data font-bold text-teal-300 uppercase">DNS Records</p>
+                <p className="font-mono-data font-bold text-sky-300 uppercase">DNS Records</p>
                 <p className="font-mono-data mt-1.5 text-slate-300">
                   A: {result.analysis.dns.a.join(", ") || "-"}
                 </p>

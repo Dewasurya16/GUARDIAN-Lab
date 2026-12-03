@@ -117,8 +117,11 @@ export const IocInputSchema = z
 
 export const EmailHeaderAuthSchema = z.object({
   fromAddress: z.string().email(),
+  displayName: z.string().trim().max(256).optional(),
   replyToAddress: z.string().email().optional(),
   returnPath: z.string().trim().optional(),
+  subject: z.string().trim().max(500).optional(),
+  bodyText: z.string().max(50_000).optional(),
   spfResult: z.enum(["pass", "fail", "softfail", "neutral", "none", "unknown"]).default("unknown"),
   dkimResult: z.enum(["pass", "fail", "none", "unknown"]).default("unknown"),
   dmarcResult: z.enum(["pass", "fail", "none", "unknown"]).default("unknown"),

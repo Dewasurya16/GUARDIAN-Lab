@@ -125,7 +125,7 @@ export function IncidentsClient() {
     <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="font-mono-data text-xs font-semibold tracking-[0.2em] text-teal-400 uppercase">
+          <p className="font-mono-data text-xs font-semibold tracking-[0.2em] text-sky-300/85 uppercase">
             Incident Queue
           </p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-white">
@@ -162,7 +162,7 @@ export function IncidentsClient() {
             type="search"
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
-            placeholder="Contoh: INC-2026 atau phishing"
+            placeholder="Contoh: INC-2026 atau phising"
             className="mt-1 block min-h-11 w-full rounded-md border border-slate-700 bg-[#060b16] px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-teal-400 focus:outline-2 focus:outline-teal-400"
           />
         </div>
@@ -328,7 +328,7 @@ export function IncidentsClient() {
                   minLength={5}
                   value={title}
                   onChange={(event) => setTitle(event.target.value)}
-                  placeholder="Contoh: Dugaan email phishing targeting bidang keuangan"
+                  placeholder="Contoh: Dugaan email phising targeting bidang keuangan"
                   className="mt-1 block min-h-11 w-full rounded-md border border-slate-700 bg-[#060b16] px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-teal-400 focus:outline-2 focus:outline-teal-400"
                 />
               </div>
@@ -408,7 +408,7 @@ export function IncidentsClient() {
                     }
                     className="mt-1 block min-h-11 w-full rounded-md border border-slate-700 bg-[#060b16] px-2.5 py-2 text-sm text-white"
                   >
-                    <option value="osint_phishing">OSINT &amp; Phishing</option>
+                    <option value="osint_phishing">OSINT &amp; Phising</option>
                     <option value="malware_scan">Malware Scan</option>
                     <option value="web_security">Web Security</option>
                     <option value="os_hardening">OS Hardening Audit</option>
