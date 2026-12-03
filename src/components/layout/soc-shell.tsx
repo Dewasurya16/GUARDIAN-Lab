@@ -17,9 +17,9 @@ const CORE_NAV_ITEMS = [
 const MODULE_NAV_ITEMS = [
   { href: "/dashboard/modules/osint", label: "Threat OSINT", tag: "OSINT" },
   { href: "/dashboard/modules/phishing", label: "Phishing & Email", tag: "PHISH" },
-  { href: "/dashboard/modules/malware-scan", label: "Malware & File Scan", tag: "FILE" },
+  { href: "/dashboard/modules/malware-scan", label: "Malware & Forensics", tag: "DFIR" },
   { href: "/dashboard/modules/web-security", label: "Web Security Scan", tag: "WEB" },
-  { href: "/dashboard/modules/os-hardening", label: "OS Hardening Audit", tag: "CIS" },
+  { href: "/dashboard/modules/os-hardening", label: "OS Hardening & DFIR", tag: "CIS+" },
 ] as const;
 
 interface SocShellProps {

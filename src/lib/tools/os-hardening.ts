@@ -1,9 +1,14 @@
+import crypto from "node:crypto";
 import { z } from "zod";
 import type {
   AssetProfile,
   CisControlFinding,
   ExecutiveBrief,
   ExposedPortFinding,
+  ForensicEstablishedConnection,
+  ForensicSecurityEventSummary,
+  ForensicStartupEntry,
+  HostForensicsTriage,
   OsFamily,
   OsHardeningReport,
   PackageVulnHit,
@@ -1197,7 +1202,159 @@ export async function runOsHardeningAudit(
     controls,
   );
 
+const SUSPICIOUS_STARTUP_RULES: Array<{ regex: RegExp; reason: string }> = [
+  { regex: /powershell(?:\.exe)?\b.*(?:-enc|-encodedcommand|-w\s+hidden|-nop)/i, reason: "Menjalankan PowerShell tersembunyi/encoded saat startup (MITRE T1547.001)." },
+  { regex: /\b(?:mshta|wscript|cscript|regsvr32|rundll32|certutil|bitsadmin)\b/i, reason: "Menggunakan LOLBin (Living-off-the-Land Binary) di autostart." },
+  { regex: /\\(?:temp|tmp|appdata\\local\\temp|public|downloads)\\/i, reason: "Program autostart berjalan dari direktori sementara/publik yang rawan disusupi malware." },
+  { regex: /\bcmd(?:\.exe)?\s+\/c\b/i, reason: "Menjalankan shell cmd.exe otomatis saat login." },
+  { regex: /\.(?:vbs|js|jse|hta|bat|cmd|ps1)\b/i, reason: "Skrip mentah terdaftar langsung di autostart Windows." },
+];
+
+const SUSPICIOUS_OUTBOUND_PORTS = new Map<number, string>([
+  [4444, "Port umum reverse shell / Metasploit (4444)"],
+  [1337, "Port tidak standar yang sering dipakai C2/backdoor (1337)"],
+  [6667, "Port IRC (sering digunakan botnet klasik)"],
+  [9001, "Port Tor / relay tidak standar (9001)"],
+  [9050, "Port proxy Tor SOCKS (9050)"],
+  [31337, "Port historis backdoor/trojan (31337)"],
+]);
+
+const KNOWN_OUTBOUND_SERVICE_HINTS = new Map<number, string>([
+  [80, "HTTP"],
+  [443, "HTTPS / TLS"],
+  [22, "SSH"],
+  [53, "DNS"],
+  [123, "NTP"],
+  [445, "SMB"],
+  [3389, "RDP"],
+  [5222, "XMPP / Chat"],
+  [5432, "PostgreSQL"],
+  [3306, "MySQL"],
+  [8080, "HTTP Proxy / Alt"],
+  [8443, "HTTPS Alt"],
+]);
+
+function parseHostForensicsTriage(
+  snapshot: string,
+  hostname: string,
+): HostForensicsTriage {
+  const startupEntries: ForensicStartupEntry[] = [];
+  const startupRegex = /^ForensicStartup:\s*(.+)$/gim;
+  let match: RegExpExecArray | null;
+  while ((match = startupRegex.exec(snapshot)) !== null) {
+    const rawLine = match[1];
+    if (!rawLine) continue;
+    const parts = rawLine.split("|");
+    if (parts.length < 3) continue;
+    const location = (parts[0] ?? "").trim();
+    const name = (parts[1] ?? "").trim();
+    const command = parts.slice(2).join("|").trim();
+    const hit = SUSPICIOUS_STARTUP_RULES.find((r) => r.regex.test(command));
+    startupEntries.push({
+      location,
+      name,
+      command,
+      suspicious: Boolean(hit),
+      reason: hit?.reason ?? null,
+    });
+  }
+
+  const adminsRaw = snapshot.match(/^ForensicLocalAdmins\s*=\s*(.+)$/im)?.[1]?.trim() ?? "";
+  const localAdmins =
+    adminsRaw && !/^unknown$/i.test(adminsRaw) && !/^none$/i.test(adminsRaw)
+      ? adminsRaw
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : [];
+
+  const establishedRaw =
+    snapshot.match(/^ForensicEstablishedTcp\s*=\s*(.+)$/im)?.[1]?.trim() ?? "";
+  const establishedConnections: ForensicEstablishedConnection[] = [];
+  if (establishedRaw && !/^none$/i.test(establishedRaw)) {
+    for (const token of establishedRaw.split(",")) {
+      const cleaned = token.trim();
+      if (!cleaned) continue;
+      const lastColon = cleaned.lastIndexOf(":");
+      if (lastColon <= 0) continue;
+      const remoteAddress = cleaned.slice(0, lastColon).trim();
+      const remotePort = Number.parseInt(cleaned.slice(lastColon + 1).trim(), 10);
+      if (!Number.isFinite(remotePort) || remotePort <= 0) continue;
+      const suspiciousReason = SUSPICIOUS_OUTBOUND_PORTS.get(remotePort) ?? null;
+      establishedConnections.push({
+        remoteAddress,
+        remotePort,
+        serviceHint: KNOWN_OUTBOUND_SERVICE_HINTS.get(remotePort) ?? `TCP/${remotePort}`,
+        suspicious: Boolean(suspiciousReason),
+        reason: suspiciousReason,
+      });
+    }
+  }
+
+  const eventsRaw = snapshot.match(/^ForensicSecurityEvents\s*=\s*(.+)$/im)?.[1]?.trim() ?? "";
+  const securityEvents: ForensicSecurityEventSummary = {
+    status: "unavailable",
+    failedLogins24h: 0,
+    newAccounts24h: 0,
+    logCleared24h: 0,
+  };
+  if (eventsRaw) {
+    const failed = Number.parseInt(eventsRaw.match(/FailedLogins:(\d+)/i)?.[1] ?? "0", 10);
+    const created = Number.parseInt(eventsRaw.match(/NewAccounts:(\d+)/i)?.[1] ?? "0", 10);
+    const cleared = Number.parseInt(eventsRaw.match(/LogCleared:(\d+)/i)?.[1] ?? "0", 10);
+    const statusStr = eventsRaw.match(/Status:([A-Za-z_]+)/i)?.[1]?.toLowerCase() ?? "";
+    securityEvents.failedLogins24h = Number.isFinite(failed) ? failed : 0;
+    securityEvents.newAccounts24h = Number.isFinite(created) ? created : 0;
+    securityEvents.logCleared24h = Number.isFinite(cleared) ? cleared : 0;
+    securityEvents.status =
+      statusStr === "ok"
+        ? "ok"
+        : statusStr === "admin_required"
+          ? "admin_required"
+          : "unavailable";
+  }
+
+  const collectedAtUtc =
+    snapshot.match(/^#\s*CollectedAt:\s*(.+)$/im)?.[1]?.trim() ?? new Date().toISOString();
+  const explicitSha = snapshot.match(/^ForensicSnapshotSha256\s*=\s*([a-fA-F0-9]{64})$/im)?.[1];
+  const snapshotSha256 =
+    explicitSha?.toLowerCase() ??
+    crypto.createHash("sha256").update(snapshot, "utf8").digest("hex");
+
+  const collected =
+    startupEntries.length > 0 ||
+    localAdmins.length > 0 ||
+    establishedConnections.length > 0 ||
+    securityEvents.status !== "unavailable" ||
+    Boolean(explicitSha);
+
+  let suspiciousCount =
+    startupEntries.filter((e) => e.suspicious).length +
+    establishedConnections.filter((c) => c.suspicious).length;
+  if (securityEvents.logCleared24h > 0) suspiciousCount += 1;
+  if (securityEvents.failedLogins24h >= 10) suspiciousCount += 1;
+  if (securityEvents.newAccounts24h > 0) suspiciousCount += 1;
+
+  const safeHostTag = hostname.replace(/[^a-zA-Z0-9]/g, "").slice(0, 8).toUpperCase() || "HOST";
+
+  return {
+    collected,
+    evidenceId: `EVD-${safeHostTag}-${snapshotSha256.slice(0, 10).toUpperCase()}`,
+    snapshotSha256,
+    collectedAtUtc,
+    suspiciousCount,
+    startupEntries,
+    localAdmins,
+    establishedConnections,
+    securityEvents,
+  };
+}
+
   const exposedPorts = parseExposedTcpPorts(input.configSnapshot);
+  const hostForensics = parseHostForensicsTriage(input.configSnapshot, input.hostname);
+  if (hostForensics.collected) {
+    sourcesUsed.push("guardians_dfir_host_triage");
+  }
 
   return {
     osFamily: input.osFamily,
@@ -1212,6 +1369,7 @@ export async function runOsHardeningAudit(
     controls,
     cveFindings: osvResult.hits,
     exposedPorts,
+    hostForensics,
     executiveBrief,
     remediationScript,
     sourcesUsed,

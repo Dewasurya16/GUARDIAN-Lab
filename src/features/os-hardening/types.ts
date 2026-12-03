@@ -67,6 +67,41 @@ export interface ExposedPortFinding {
   recommendation: string;
 }
 
+export interface ForensicStartupEntry {
+  location: string;
+  name: string;
+  command: string;
+  suspicious: boolean;
+  reason: string | null;
+}
+
+export interface ForensicEstablishedConnection {
+  remoteAddress: string;
+  remotePort: number;
+  serviceHint: string;
+  suspicious: boolean;
+  reason: string | null;
+}
+
+export interface ForensicSecurityEventSummary {
+  status: "ok" | "admin_required" | "unavailable";
+  failedLogins24h: number;
+  newAccounts24h: number;
+  logCleared24h: number;
+}
+
+export interface HostForensicsTriage {
+  collected: boolean;
+  evidenceId: string;
+  snapshotSha256: string;
+  collectedAtUtc: string;
+  suspiciousCount: number;
+  startupEntries: ForensicStartupEntry[];
+  localAdmins: string[];
+  establishedConnections: ForensicEstablishedConnection[];
+  securityEvents: ForensicSecurityEventSummary;
+}
+
 export interface OsHardeningReport {
   osFamily: OsFamily;
   assetProfile: AssetProfile;
@@ -80,6 +115,7 @@ export interface OsHardeningReport {
   controls: CisControlFinding[];
   cveFindings: PackageVulnHit[];
   exposedPorts: ExposedPortFinding[];
+  hostForensics?: HostForensicsTriage;
   executiveBrief: ExecutiveBrief;
   remediationScript: RemediationScriptBundle;
   sourcesUsed: string[];

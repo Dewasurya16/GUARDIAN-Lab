@@ -440,16 +440,20 @@ export function OsHardeningWorkspace({
                 <span className="font-mono-data rounded border border-slate-700 bg-[#060b16] px-2.5 py-0.5 text-[10px] font-semibold text-slate-300 uppercase">
                   CIS Benchmark &bull; ISO 27001 &bull; SPBE
                 </span>
+                <span className="font-mono-data rounded-full border border-sky-400/40 bg-sky-950/60 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-sky-300 uppercase">
+                  + Host Forensics (DFIR)
+                </span>
               </div>
 
               <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
-                Perisai Keamanan Komputer Pegawai &amp; Server Instansi
+                Perisai Keamanan &amp; Forensik Host Instansi
               </h1>
               <p className="text-sm leading-relaxed text-slate-300">
                 Audit menyeluruh di luar browser menggunakan{" "}
-                <strong className="text-white">Guardians-OS-Scanner.exe</strong> (100%
-                read-only), pantau kesehatan 6 domain keamanan, susun paket kebijakan SOP, dan
-                kelola persetujuan perbaikan Pimpinan (HITL).
+                <strong className="text-white">Guardians-OS-Scanner.exe v1.2</strong> (100%
+                read-only), pantau kesehatan 6 domain keamanan + forensik cepat DFIR
+                (Persistence, Admin Lokal, Koneksi Aktif, Event Log), susun skrip AI per PC, dan
+                kelola persetujuan Pimpinan (HITL).
               </p>
             </div>
 

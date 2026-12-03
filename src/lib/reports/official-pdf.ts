@@ -1,0 +1,947 @@
+import type { jsPDF } from "jspdf";
+import type { OsHardeningReport } from "@/features/os-hardening/types";
+import type { AiScanSummary } from "@/lib/ai/scan-summarizer";
+import type { MalwareScanReport } from "@/lib/tools/malware-scan";
+
+const PAGE_W = 210;
+const PAGE_H = 297;
+const MARGIN_X = 16;
+const CONTENT_W = PAGE_W - MARGIN_X * 2;
+const FOOTER_SAFE_Y = PAGE_H - 18;
+
+// Clean editorial monochrome + single slate-blue accent palette
+const INK_PRIMARY: [number, number, number] = [15, 23, 42];
+const INK_BODY: [number, number, number] = [30, 41, 59];
+const INK_MUTED: [number, number, number] = [100, 116, 139];
+const RULE_LINE: [number, number, number] = [203, 213, 225];
+const ROW_ALT: [number, number, number] = [248, 250, 252];
+const HEADER_BG: [number, number, number] = [241, 245, 249];
+const ACCENT_BLUE: [number, number, number] = [3, 105, 161];
+const STATUS_PASS: [number, number, number] = [21, 128, 61];
+const STATUS_WARN: [number, number, number] = [180, 83, 9];
+const STATUS_FAIL: [number, number, number] = [190, 18, 60];
+
+type AutoTableFn = (doc: jsPDF, options: Record<string, unknown>) => void;
+
+interface JsPdfWithAutoTable extends jsPDF {
+  lastAutoTable?: { finalY?: number };
+}
+
+function pdfText(value: string | null | undefined, fallback = "-"): string {
+  if (!value) return fallback;
+  return (
+    value
+      .replace(/[\u2013\u2014]/g, "-")
+      .replace(/[\u2018\u2019]/g, "'")
+      .replace(/[\u201C\u201D]/g, '"')
+      .replace(/\u2022/g, "-")
+      .replace(/\u2192/g, "->")
+      .replace(/\u2265/g, ">=")
+      .replace(/\u2264/g, "<=")
+      .replace(/[^\x20-\x7E\xA0-\xFF\n]/g, " ")
+      .replace(/\s+\n/g, "\n")
+      .trim() || fallback
+  );
+}
+
+function formatDateId(isoOrDate?: string | Date | null): string {
+  const dt = isoOrDate ? new Date(isoOrDate) : new Date();
+  if (Number.isNaN(dt.getTime())) {
+    return `${new Date().toISOString().slice(0, 19).replace("T", " ")} UTC`;
+  }
+  return dt.toLocaleString("id-ID", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+}
+
+async function loadPdfModules(): Promise<{
+  JsPDF: typeof jsPDF;
+  autoTable: AutoTableFn;
+}> {
+  const [{ jsPDF: JsPDFCtor }, autoTableMod] = await Promise.all([
+    import("jspdf"),
+    import("jspdf-autotable"),
+  ]);
+  const autoTable = (autoTableMod.default ?? autoTableMod.autoTable) as AutoTableFn;
+  return { JsPDF: JsPDFCtor, autoTable };
+}
+
+function ensureSpace(doc: jsPDF, currentY: number, neededMm: number): number {
+  if (currentY + neededMm > FOOTER_SAFE_Y) {
+    doc.addPage();
+    return 18;
+  }
+  return currentY;
+}
+
+/**
+ * Formal Indonesian institutional letterhead (Kop Laporan) with crisp vector shield emblem
+ * and classic double-line separator (thick + thin), keeping the body clean white.
+ */
+function drawDocumentHeader(
+  doc: jsPDF,
+  params: {
+    kicker: string;
+    title: string;
+    subtitle: string;
+    documentId: string;
+    generatedAt: string;
+  },
+): number {
+  // Vector Shield Emblem on the left (16mm..32mm, y=11.5mm..29.5mm)
+  const cx = MARGIN_X + 8.5;
+  const topY = 12;
+  doc.setFillColor(...INK_PRIMARY);
+  doc.setDrawColor(...INK_PRIMARY);
+  doc.setLineWidth(0.35);
+  doc.lines(
+    [
+      [7.5, 2.2],
+      [0, 6.8],
+      [-7.5, 7.8],
+      [-7.5, -7.8],
+      [0, -6.8],
+      [7.5, -2.2],
+    ],
+    cx,
+    topY,
+    [1, 1],
+    "FD",
+    true,
+  );
+
+  // Inner subtle sky-blue border accent on shield
+  doc.setDrawColor(...ACCENT_BLUE);
+  doc.setLineWidth(0.45);
+  doc.lines(
+    [
+      [5.8, 1.7],
+      [0, 5.4],
+      [-5.8, 6.0],
+      [-5.8, -6.0],
+      [0, -5.4],
+      [5.8, -1.7],
+    ],
+    cx,
+    topY + 1.8,
+    [1, 1],
+    "S",
+    true,
+  );
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(11);
+  doc.setTextColor(255, 255, 255);
+  doc.text("G", cx, topY + 10.6, { align: "center" });
+
+  // Institutional Kop Text Block (centered across remaining header width)
+  const kopCenterX = MARGIN_X + 20 + (CONTENT_W - 20) / 2;
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9.5);
+  doc.setTextColor(...ACCENT_BLUE);
+  doc.text("GUARDIANS HYBRID SECURITY OPERATIONS CENTER (CSOC)", kopCenterX, 15.2, {
+    align: "center",
+  });
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(12);
+  doc.setTextColor(...INK_PRIMARY);
+  doc.text("UNIT AUDIT KEAMANAN SISTEM & FORENSIK DIGITAL (DFIR)", kopCenterX, 20.6, {
+    align: "center",
+  });
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(7.8);
+  doc.setTextColor(...INK_MUTED);
+  doc.text(
+    "Standar Pemeriksaan: CIS Benchmark, ISO/IEC 27001:2022 A.8, SPBE & MITRE ATT&CK Framework",
+    kopCenterX,
+    25.2,
+    { align: "center" },
+  );
+  doc.text(pdfText(params.kicker), kopCenterX, 29.0, { align: "center" });
+
+  // Classic Official Double-Line Kop Separator (thick top + thin bottom)
+  doc.setDrawColor(...INK_PRIMARY);
+  doc.setLineWidth(0.85);
+  doc.line(MARGIN_X, 32.8, PAGE_W - MARGIN_X, 32.8);
+  doc.setLineWidth(0.25);
+  doc.line(MARGIN_X, 34.1, PAGE_W - MARGIN_X, 34.1);
+
+  // Report Title & Reference Metadata Strip
+  let y = 41.2;
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(12.2);
+  doc.setTextColor(...INK_PRIMARY);
+  doc.text(pdfText(params.title).toUpperCase(), PAGE_W / 2, y, { align: "center" });
+
+  y += 4.8;
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8.4);
+  doc.setTextColor(...INK_BODY);
+  doc.text(pdfText(params.subtitle), PAGE_W / 2, y, { align: "center" });
+
+  y += 5.4;
+  doc.setFont("courier", "normal");
+  doc.setFontSize(7.8);
+  doc.setTextColor(...INK_MUTED);
+  doc.text(`No. Referensi: ${pdfText(params.documentId)}`, MARGIN_X, y);
+  doc.text(`Tanggal Laporan: ${pdfText(params.generatedAt)}`, PAGE_W - MARGIN_X, y, {
+    align: "right",
+  });
+
+  y += 2.8;
+  doc.setDrawColor(...RULE_LINE);
+  doc.setLineWidth(0.25);
+  doc.line(MARGIN_X, y, PAGE_W - MARGIN_X, y);
+
+  return y + 6.5;
+}
+
+function drawSectionTitle(doc: jsPDF, y: number, num: string, title: string): number {
+  const nextY = ensureSpace(doc, y, 14);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(10);
+  doc.setTextColor(...INK_PRIMARY);
+  doc.text(`${num}. ${pdfText(title)}`, MARGIN_X, nextY);
+
+  doc.setDrawColor(...RULE_LINE);
+  doc.setLineWidth(0.25);
+  doc.line(MARGIN_X, nextY + 2, PAGE_W - MARGIN_X, nextY + 2);
+  return nextY + 6;
+}
+
+function drawParagraph(
+  doc: jsPDF,
+  y: number,
+  text: string,
+  options?: { bold?: boolean; fontSize?: number; indentMm?: number },
+): number {
+  const fontSize = options?.fontSize ?? 8.5;
+  const indent = options?.indentMm ?? 0;
+  doc.setFont("helvetica", options?.bold ? "bold" : "normal");
+  doc.setFontSize(fontSize);
+  doc.setTextColor(...INK_BODY);
+
+  const lines = doc.splitTextToSize(pdfText(text), CONTENT_W - indent) as string[];
+  const lineH = fontSize * 0.48;
+  let cursor = y;
+
+  for (const line of lines) {
+    cursor = ensureSpace(doc, cursor, lineH + 2);
+    doc.text(line, MARGIN_X + indent, cursor);
+    cursor += lineH;
+  }
+
+  return cursor + 2.5;
+}
+
+function drawCodeBlock(doc: jsPDF, y: number, title: string, code: string): number {
+  let cursor = ensureSpace(doc, y, 16);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(8.2);
+  doc.setTextColor(...INK_PRIMARY);
+  doc.text(pdfText(title), MARGIN_X, cursor);
+  cursor += 4;
+
+  doc.setFont("courier", "normal");
+  doc.setFontSize(7);
+  doc.setTextColor(...INK_BODY);
+
+  const rawLines = pdfText(code).split("\n").slice(0, 80);
+  const wrappedLines: string[] = [];
+  for (const raw of rawLines) {
+    const parts = doc.splitTextToSize(raw || " ", CONTENT_W - 6) as string[];
+    wrappedLines.push(...parts);
+  }
+
+  const lineH = 3.4;
+  for (const line of wrappedLines) {
+    if (cursor + lineH > FOOTER_SAFE_Y) {
+      doc.addPage();
+      cursor = 18;
+      doc.setFont("courier", "normal");
+      doc.setFontSize(7);
+      doc.setTextColor(...INK_BODY);
+    }
+    doc.text(line, MARGIN_X + 3, cursor);
+    cursor += lineH;
+  }
+
+  return cursor + 4;
+}
+
+function getStatusColor(text: string): [number, number, number] | null {
+  const upper = text.trim().toUpperCase();
+  if (
+    upper === "PATUH" ||
+    upper === "PASS" ||
+    upper === "NORMAL" ||
+    upper === "AMAN" ||
+    upper === "BENIGN" ||
+    upper === "BERSIH"
+  ) {
+    return STATUS_PASS;
+  }
+  if (
+    upper === "PERLU CEK" ||
+    upper === "WARN" ||
+    upper === "SUSPICIOUS" ||
+    upper === "MEDIUM"
+  ) {
+    return STATUS_WARN;
+  }
+  if (
+    upper === "GAGAL" ||
+    upper === "FAIL" ||
+    upper === "CURIGA" ||
+    upper === "CURIGA PACKED" ||
+    upper === "MALICIOUS" ||
+    upper === "CRITICAL" ||
+    upper === "HIGH" ||
+    upper === "TERDETEKSI"
+  ) {
+    return STATUS_FAIL;
+  }
+  return null;
+}
+
+function baseTableOptions(startY: number) {
+  return {
+    startY,
+    margin: { left: MARGIN_X, right: MARGIN_X, bottom: 18 },
+    theme: "grid" as const,
+    styles: {
+      font: "helvetica",
+      fontSize: 7.8,
+      cellPadding: 2.3,
+      textColor: INK_BODY,
+      lineColor: RULE_LINE,
+      lineWidth: 0.2,
+      overflow: "linebreak",
+    },
+    headStyles: {
+      fillColor: HEADER_BG,
+      textColor: INK_PRIMARY,
+      fontStyle: "bold",
+      lineColor: RULE_LINE,
+      lineWidth: 0.25,
+    },
+    alternateRowStyles: {
+      fillColor: ROW_ALT,
+    },
+  };
+}
+
+function stampCleanFooters(doc: jsPDF, documentId: string): void {
+  const totalPages = doc.getNumberOfPages();
+  for (let page = 1; page <= totalPages; page += 1) {
+    doc.setPage(page);
+    doc.setDrawColor(...RULE_LINE);
+    doc.setLineWidth(0.25);
+    doc.line(MARGIN_X, PAGE_H - 13, PAGE_W - MARGIN_X, PAGE_H - 13);
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7.2);
+    doc.setTextColor(...INK_MUTED);
+    doc.text(
+      `GUARDIANS Technical Audit & Forensics Report | Ref: ${pdfText(documentId)}`,
+      MARGIN_X,
+      PAGE_H - 8.5,
+    );
+    doc.text(`Halaman ${page} dari ${totalPages}`, PAGE_W - MARGIN_X, PAGE_H - 8.5, {
+      align: "right",
+    });
+  }
+}
+
+export async function buildOsHardeningOfficialPdf(params: {
+  report: OsHardeningReport;
+  aiSummary: AiScanSummary | null;
+  scanSourceLabel: string;
+}): Promise<{ doc: jsPDF; fileName: string }> {
+  const { report, aiSummary, scanSourceLabel } = params;
+  const { JsPDF, autoTable } = await loadPdfModules();
+  const doc = new JsPDF({ orientation: "portrait", unit: "mm", format: "a4" }) as JsPdfWithAutoTable;
+
+  const evidenceId =
+    report.hostForensics?.evidenceId ??
+    `EVD-HOST-${report.hostname.replace(/[^a-zA-Z0-9]/g, "").slice(0, 8).toUpperCase() || "UNIT"}`;
+  const digest = report.hostForensics?.snapshotSha256 ?? "-";
+  const generatedAt = formatDateId(report.hostForensics?.collectedAtUtc);
+
+  let y = drawDocumentHeader(doc, {
+    kicker: "GUARDIANS SOC - Laporan Teknis Audit & Forensik Host",
+    title: `Laporan Audit OS Hardening & DFIR: ${report.hostname}`,
+    subtitle: `${report.osVersion} (${report.osFamily.toUpperCase()}) | ${
+      report.assetProfile === "workstation" ? "Komputer / Laptop Pegawai" : "Server Instansi"
+    }`,
+    documentId: evidenceId,
+    generatedAt,
+  });
+
+  // 1. Ringkasan Hasil & Identitas Perangkat
+  y = drawSectionTitle(doc, y, "1", "Ringkasan Hasil & Identitas Perangkat");
+  autoTable(doc, {
+    ...baseTableOptions(y),
+    head: [["Parameter Audit", "Hasil Rincian"]],
+    body: [
+      ["Nama Perangkat (Hostname)", pdfText(report.hostname)],
+      ["Sistem Operasi & Profil", `${pdfText(report.osVersion)} (${report.osFamily.toUpperCase()} / ${report.assetProfile})`],
+      ["Sumber Pemeriksaan", pdfText(scanSourceLabel)],
+      [
+        "Skor Kepatuhan CIS",
+        `${report.complianceScore} / 100 (${pdfText(report.executiveBrief.readinessLabel)}) | Proyeksi setelah perbaikan: ${report.executiveBrief.projectedScoreAfterHardening}/100 (+${report.executiveBrief.scoreGain})`,
+      ],
+      [
+        "Rekap Status Kontrol",
+        `Patuh: ${report.passedCount} | Perlu Cek: ${report.warnCount} | Gagal: ${report.failedCount} (Total ${report.controls.length} kontrol)`,
+      ],
+      [
+        "Ringkasan Forensik Host (DFIR)",
+        report.hostForensics
+          ? `${report.hostForensics.startupEntries.length} entri autostart, ${report.hostForensics.localAdmins.length} akun Admin lokal, ${report.hostForensics.establishedConnections.length} koneksi TCP aktif, ${report.hostForensics.suspiciousCount} indikasi mencurigakan`
+          : "Belum tersedia pada snapshot ini",
+      ],
+      ["Stempel Integritas (SHA-256)", pdfText(digest)],
+    ],
+    columnStyles: {
+      0: { cellWidth: 52, fontStyle: "bold" },
+      1: { cellWidth: "auto" },
+    },
+  });
+  y = (doc.lastAutoTable?.finalY ?? y) + 6;
+
+  // 2. Ringkasan Analisis & Risiko Utama
+  y = drawSectionTitle(doc, y, "2", "Rincian Analisis & Rekomendasi Prioritas");
+  y = drawParagraph(doc, y, aiSummary?.summary ?? report.executiveBrief.headline);
+
+  if (report.executiveBrief.topBusinessRisks.length > 0) {
+    y = drawParagraph(doc, y, "Risiko Utama yang Ditemukan:", { bold: true, fontSize: 8.3 });
+    for (const risk of report.executiveBrief.topBusinessRisks) {
+      y = drawParagraph(doc, y, `- ${risk}`, { fontSize: 8.1, indentMm: 3 });
+    }
+  }
+
+  if (aiSummary && aiSummary.recommendedActions.length > 0) {
+    y = drawParagraph(doc, y, "Langkah Perbaikan yang Disarankan:", { bold: true, fontSize: 8.3 });
+    aiSummary.recommendedActions.forEach((act, idx) => {
+      y = drawParagraph(doc, y, `${idx + 1}. ${act}`, { fontSize: 8.1, indentMm: 3 });
+    });
+  }
+
+  if (report.executiveBrief.standardsCoverage.length > 0) {
+    autoTable(doc, {
+      ...baseTableOptions(y + 1),
+      head: [["Standar Kepatuhan", "Patuh", "Total Kontrol", "Cakupan (%)"]],
+      body: report.executiveBrief.standardsCoverage.map((s) => [
+        pdfText(s.standard),
+        String(s.passed),
+        String(s.total),
+        `${s.percent}%`,
+      ]),
+    });
+    y = (doc.lastAutoTable?.finalY ?? y) + 6;
+  }
+
+  // 3. Rincian Lengkap Seluruh Kontrol Audit
+  y = drawSectionTitle(
+    doc,
+    y,
+    "3",
+    `Rincian Lengkap Audit Kontrol Keamanan (${report.controls.length} Kontrol)`,
+  );
+  autoTable(doc, {
+    ...baseTableOptions(y),
+    head: [["Kode CIS", "Kontrol Keamanan", "Status", "Risiko", "Bukti Nyata, Dampak & Saran Perbaikan"]],
+    body: report.controls.map((c) => {
+      const detailParts = [`Bukti: ${c.evidence}`];
+      if (c.status !== "pass") {
+        detailParts.push(`Dampak: ${c.businessImpact}`);
+        detailParts.push(`Perbaikan: ${c.remediation}`);
+        if (c.remediationCommand) {
+          detailParts.push(`Perintah: ${c.remediationCommand}`);
+        }
+      }
+      return [
+        pdfText(c.controlId),
+        pdfText(c.title),
+        c.status === "pass" ? "PATUH" : c.status === "warn" ? "PERLU CEK" : "GAGAL",
+        c.severity.toUpperCase(),
+        pdfText(detailParts.join("\n")),
+      ];
+    }),
+    columnStyles: {
+      0: { cellWidth: 25, font: "courier", fontSize: 7 },
+      1: { cellWidth: 36, fontStyle: "bold" },
+      2: { cellWidth: 19, fontStyle: "bold", halign: "center" },
+      3: { cellWidth: 17, halign: "center" },
+      4: { cellWidth: "auto", fontSize: 7.4 },
+    },
+    didParseCell: (data: {
+      section: string;
+      column: { index: number };
+      cell: { text: string[]; styles: { textColor?: [number, number, number] } };
+    }) => {
+      if (data.section === "body" && (data.column.index === 2 || data.column.index === 3)) {
+        const col = getStatusColor(data.cell.text.join(" "));
+        if (col) data.cell.styles.textColor = col;
+      }
+    },
+  });
+  y = (doc.lastAutoTable?.finalY ?? y) + 6;
+
+  let secNum = 4;
+
+  // Port TCP Terbuka
+  if (report.exposedPorts.length > 0) {
+    y = drawSectionTitle(
+      doc,
+      y,
+      String(secNum),
+      `Rincian Port TCP Terbuka ke Jaringan (${report.exposedPorts.length} Port)`,
+    );
+    secNum += 1;
+    autoTable(doc, {
+      ...baseTableOptions(y),
+      head: [["Port", "Layanan", "Risiko", "Rekomendasi Pengamanan"]],
+      body: report.exposedPorts.map((p) => [
+        String(p.port),
+        pdfText(p.service),
+        p.risk.toUpperCase(),
+        pdfText(p.recommendation),
+      ]),
+      columnStyles: {
+        0: { cellWidth: 18, font: "courier", fontStyle: "bold" },
+        1: { cellWidth: 30 },
+        2: { cellWidth: 20, fontStyle: "bold", halign: "center" },
+        3: { cellWidth: "auto" },
+      },
+    });
+    y = (doc.lastAutoTable?.finalY ?? y) + 6;
+  }
+
+  // Kerentanan CVE Paket (jika ada)
+  if (report.cveFindings.length > 0) {
+    y = drawSectionTitle(
+      doc,
+      y,
+      String(secNum),
+      `Rincian Kerentanan Paket CVE (${report.cveFindings.length} Temuan)`,
+    );
+    secNum += 1;
+    autoTable(doc, {
+      ...baseTableOptions(y),
+      head: [["ID Kerentanan", "Paket & Versi", "Ringkasan"]],
+      body: report.cveFindings.map((v) => [
+        pdfText(v.vulnId),
+        `${pdfText(v.packageName)}@${pdfText(v.version)}`,
+        pdfText(v.summary),
+      ]),
+    });
+    y = (doc.lastAutoTable?.finalY ?? y) + 6;
+  }
+
+  // Rincian Forensik Host (DFIR)
+  y = drawSectionTitle(doc, y, String(secNum), "Rincian Forensik Host (Live DFIR Triage)");
+  secNum += 1;
+  if (report.hostForensics) {
+    const hf = report.hostForensics;
+    autoTable(doc, {
+      ...baseTableOptions(y),
+      head: [["Artefak Forensik Host", "Hasil Rincian"]],
+      body: [
+        ["Evidence ID", pdfText(hf.evidenceId)],
+        ["Waktu Akuisisi UTC", pdfText(hf.collectedAtUtc)],
+        [
+          "Anggota Grup Administrators Lokal",
+          hf.localAdmins.length > 0
+            ? hf.localAdmins.join(", ")
+            : "Tidak terbaca (memerlukan Run as Administrator pada scanner)",
+        ],
+        [
+          "Windows Security Event Log (24 Jam)",
+          hf.securityEvents.status === "ok"
+            ? `Gagal Login (Event 4625): ${hf.securityEvents.failedLogins24h} | Akun Baru (Event 4720): ${hf.securityEvents.newAccounts24h} | Log Dihapus (Event 1102): ${hf.securityEvents.logCleared24h}`
+            : "Tidak terbaca (memerlukan Run as Administrator pada scanner)",
+        ],
+        ["Total Indikasi Mencurigakan", `${hf.suspiciousCount} temuan`],
+      ],
+      columnStyles: { 0: { cellWidth: 56, fontStyle: "bold" }, 1: { cellWidth: "auto" } },
+    });
+    y = (doc.lastAutoTable?.finalY ?? y) + 5;
+
+    if (hf.startupEntries.length > 0) {
+      autoTable(doc, {
+        ...baseTableOptions(y),
+        head: [["Lokasi Autostart", "Nama Entri", "Status", "Perintah / Jalur Eksekusi"]],
+        body: hf.startupEntries.map((e) => [
+          pdfText(e.location),
+          pdfText(e.name),
+          e.suspicious ? "CURIGA" : "NORMAL",
+          pdfText(e.reason ? `${e.command}\nAlasan: ${e.reason}` : e.command),
+        ]),
+        columnStyles: {
+          0: { cellWidth: 26, font: "courier", fontSize: 7 },
+          1: { cellWidth: 32, fontStyle: "bold" },
+          2: { cellWidth: 18, fontStyle: "bold", halign: "center" },
+          3: { cellWidth: "auto", font: "courier", fontSize: 7 },
+        },
+        didParseCell: (data: {
+          section: string;
+          column: { index: number };
+          cell: { text: string[]; styles: { textColor?: [number, number, number] } };
+        }) => {
+          if (data.section === "body" && data.column.index === 2) {
+            const col = getStatusColor(data.cell.text.join(" "));
+            if (col) data.cell.styles.textColor = col;
+          }
+        },
+      });
+      y = (doc.lastAutoTable?.finalY ?? y) + 5;
+    }
+
+    if (hf.establishedConnections.length > 0) {
+      autoTable(doc, {
+        ...baseTableOptions(y),
+        head: [["Alamat Remote TCP", "Layanan", "Status", "Catatan Forensik"]],
+        body: hf.establishedConnections.map((c) => [
+          `${c.remoteAddress}:${c.remotePort}`,
+          pdfText(c.serviceHint),
+          c.suspicious ? "CURIGA" : "NORMAL",
+          pdfText(c.reason ?? "Koneksi TCP keluar aktif."),
+        ]),
+        columnStyles: {
+          0: { cellWidth: 42, font: "courier", fontSize: 7.4 },
+          1: { cellWidth: 26 },
+          2: { cellWidth: 18, fontStyle: "bold", halign: "center" },
+          3: { cellWidth: "auto" },
+        },
+      });
+      y = (doc.lastAutoTable?.finalY ?? y) + 5;
+    }
+  } else {
+    y = drawParagraph(
+      doc,
+      y,
+      "Data forensik host tidak tersedia pada snapshot ini. Jalankan Guardians-OS-Scanner.exe v1.2 untuk akuisisi DFIR.",
+    );
+  }
+
+  // Lampiran Skrip Perbaikan
+  if (report.remediationScript.controlCount > 0 && report.remediationScript.content) {
+    y = drawSectionTitle(
+      doc,
+      y,
+      String(secNum),
+      `Lampiran Rincian Skrip Perbaikan (${report.remediationScript.fileName})`,
+    );
+    drawCodeBlock(
+      doc,
+      y,
+      `Skrip perbaikan untuk ${report.remediationScript.controlCount} kontrol (terapkan setelah tinjauan HITL):`,
+      report.remediationScript.content,
+    );
+  }
+
+  stampCleanFooters(doc, evidenceId);
+  const safeHost = report.hostname.replace(/[^a-zA-Z0-9._-]/g, "_") || "host";
+  return { doc, fileName: `GUARDIANS-Laporan-Hardening-${safeHost}.pdf` };
+}
+
+export async function downloadOsHardeningOfficialPdf(params: {
+  report: OsHardeningReport;
+  aiSummary: AiScanSummary | null;
+  scanSourceLabel: string;
+}): Promise<void> {
+  const { doc, fileName } = await buildOsHardeningOfficialPdf(params);
+  doc.save(fileName);
+}
+
+export async function buildMalwareOfficialPdf(params: {
+  report: MalwareScanReport;
+  aiSummary: AiScanSummary | null;
+}): Promise<{ doc: jsPDF; fileName: string }> {
+  const { report, aiSummary } = params;
+  const { JsPDF, autoTable } = await loadPdfModules();
+  const doc = new JsPDF({ orientation: "portrait", unit: "mm", format: "a4" }) as JsPdfWithAutoTable;
+
+  const evidenceId =
+    report.chainOfCustody?.evidenceId ?? `EVD-MAL-${report.sha256.slice(0, 12).toUpperCase()}`;
+  const bi = report.binaryInspection;
+  const generatedAt = formatDateId(report.chainOfCustody?.acquiredAtUtc);
+
+  let y = drawDocumentHeader(doc, {
+    kicker: "GUARDIANS SOC - Laporan Teknis Analisis Malware & Forensik Berkas",
+    title: `Laporan Analisis Berkas: ${report.fileName}`,
+    subtitle: `Verdict: ${report.verdict.toUpperCase()} | Skor Risiko: ${report.riskScore}/100 | Analisis Statis Read-Only`,
+    documentId: evidenceId,
+    generatedAt,
+  });
+
+  // 1. Rincian Identitas Sampel & Integritas Kriptografi
+  y = drawSectionTitle(doc, y, "1", "Rincian Identitas Sampel & Integritas Kriptografi");
+  autoTable(doc, {
+    ...baseTableOptions(y),
+    head: [["Atribut Sampel", "Nilai Rincian"]],
+    body: [
+      ["Nama Berkas", pdfText(report.fileName)],
+      ["Verdict & Skor Risiko", `${report.verdict.toUpperCase()} (${report.riskScore} / 100)`],
+      ["SHA-256", report.sha256],
+      ["SHA-1", bi?.sha1 ?? "Tidak tersedia (mode hash lookup)"],
+      ["MD5", bi?.md5 ?? "Tidak tersedia (mode hash lookup)"],
+      ["Tipe File (Magic Bytes)", bi ? `${bi.detectedMagicType} (Hex: ${bi.magicHex})` : "-"],
+      [
+        "Ukuran & Entropi Shannon",
+        bi
+          ? `${bi.fileSizeBytes.toLocaleString("id-ID")} byte | Entropi: ${bi.shannonEntropy.toFixed(2)} / 8.0 (${bi.highEntropyPacked ? "Terindikasi Packed/Terenkripsi" : "Normal"})`
+          : "-",
+      ],
+      [
+        "Deteksi Manipulasi Nama/Ekstensi",
+        bi
+          ? `Extension Spoofing: ${bi.extensionSpoofingDetected ? "YA" : "Tidak"} | RTLO Spoofing: ${bi.rtloSpoofingDetected ? "YA" : "Tidak"} | EICAR: ${bi.eicarDetected ? "YA" : "Tidak"}`
+          : "-",
+      ],
+    ],
+    columnStyles: {
+      0: { cellWidth: 52, fontStyle: "bold" },
+      1: { cellWidth: "auto" },
+    },
+  });
+  y = (doc.lastAutoTable?.finalY ?? y) + 6;
+
+  // 2. Ringkasan Analisis AI SOC & Rekomendasi
+  y = drawSectionTitle(doc, y, "2", "Rincian Analisis AI SOC & Rekomendasi Aksi");
+  y = drawParagraph(
+    doc,
+    y,
+    aiSummary?.summary ??
+      `Sampel ${report.fileName} menghasilkan verdict ${report.verdict.toUpperCase()} dengan skor risiko ${report.riskScore}/100.`,
+  );
+  if (aiSummary && aiSummary.recommendedActions.length > 0) {
+    y = drawParagraph(doc, y, "Tindakan yang Direkomendasikan:", { bold: true, fontSize: 8.3 });
+    aiSummary.recommendedActions.forEach((act, idx) => {
+      y = drawParagraph(doc, y, `${idx + 1}. ${act}`, { fontSize: 8.1, indentMm: 3 });
+    });
+  }
+
+  // 3. Rincian Intelijen Ancaman Multi-Engine
+  y = drawSectionTitle(doc, y, "3", "Rincian Intelijen Ancaman Global (Multi-Engine)");
+  autoTable(doc, {
+    ...baseTableOptions(y),
+    head: [["Sumber Intelijen", "Status", "Rincian Temuan"]],
+    body: [
+      [
+        "VirusTotal (70+ AV)",
+        report.virusTotal.found
+          ? report.virusTotal.malicious > 0
+            ? "TERDETEKSI"
+            : "AMAN"
+          : "TIDAK TERINDEKS",
+        report.virusTotal.found
+          ? `Malicious: ${report.virusTotal.malicious} | Suspicious: ${report.virusTotal.suspicious} | Harmless: ${report.virusTotal.harmless} | Undetected: ${report.virusTotal.undetected}${report.virusTotal.popularThreatLabel ? ` | Label: ${report.virusTotal.popularThreatLabel}` : ""}`
+          : pdfText(report.virusTotal.error ?? "Hash belum tercatat pada database VirusTotal."),
+      ],
+      [
+        "MalwareBazaar (abuse.ch)",
+        report.malwareBazaar.found ? "TERDETEKSI" : "BERSIH",
+        report.malwareBazaar.found
+          ? `Signature: ${report.malwareBazaar.signature ?? "-"} | Tipe: ${report.malwareBazaar.fileType ?? "-"} | First Seen: ${report.malwareBazaar.firstSeen ?? "-"} | Tags: ${report.malwareBazaar.tags.join(", ") || "-"}`
+          : pdfText(report.malwareBazaar.error ?? "Tidak tercatat pada MalwareBazaar."),
+      ],
+      [
+        "ThreatFox IOC (abuse.ch)",
+        report.threatFox?.found ? "TERDETEKSI" : "BERSIH",
+        report.threatFox?.found
+          ? `Malware: ${report.threatFox.malware ?? "-"} | Tipe: ${report.threatFox.threatType ?? "-"} | Confidence: ${report.threatFox.confidenceLevel ?? "-"}%`
+          : pdfText(report.threatFox?.error ?? "Tidak tercatat pada ThreatFox."),
+      ],
+    ],
+    columnStyles: {
+      0: { cellWidth: 42, fontStyle: "bold" },
+      1: { cellWidth: 28, fontStyle: "bold", halign: "center" },
+      2: { cellWidth: "auto" },
+    },
+    didParseCell: (data: {
+      section: string;
+      column: { index: number };
+      cell: { text: string[]; styles: { textColor?: [number, number, number] } };
+    }) => {
+      if (data.section === "body" && data.column.index === 1) {
+        const col = getStatusColor(data.cell.text.join(" "));
+        if (col) data.cell.styles.textColor = col;
+      }
+    },
+  });
+  y = (doc.lastAutoTable?.finalY ?? y) + 6;
+
+  let secNum = 4;
+
+  // Sinyal Statis, Pola Berbahaya, URLs/IPs & ZIP
+  const staticRows: Array<[string, string]> = [
+    ...report.staticSignals.map((s): [string, string] => ["Sinyal Statis", pdfText(s)]),
+    ...(bi?.suspiciousPatterns ?? []).map((p): [string, string] => ["Pola Biner Curiga", pdfText(p)]),
+    ...(bi?.extractedUrls ?? []).map((u): [string, string] => ["URL Tersemat (IOC)", pdfText(u)]),
+    ...(bi?.extractedIps ?? []).map((ip): [string, string] => ["IP Tersemat (IOC)", pdfText(ip)]),
+  ];
+  if (bi?.zipArchive) {
+    staticRows.push([
+      "Inspeksi Arsip ZIP",
+      `Total isi: ${bi.zipArchive.entryCount} berkas | Terproteksi Sandi: ${bi.zipArchive.isPasswordProtected ? "YA" : "Tidak"} | Entri Curiga: ${bi.zipArchive.suspiciousEntries.join(", ") || "Tidak ada"}`,
+    ]);
+  }
+
+  if (staticRows.length > 0) {
+    y = drawSectionTitle(doc, y, String(secNum), "Rincian Sinyal Statis, Pola Biner & IOC Tersemat");
+    secNum += 1;
+    autoTable(doc, {
+      ...baseTableOptions(y),
+      head: [["Kategori", "Detail Temuan"]],
+      body: staticRows,
+      columnStyles: { 0: { cellWidth: 38, fontStyle: "bold" }, 1: { cellWidth: "auto" } },
+    });
+    y = (doc.lastAutoTable?.finalY ?? y) + 6;
+  }
+
+  // Forensik Biner PE
+  if (bi?.peForensics) {
+    const pe = bi.peForensics;
+    y = drawSectionTitle(doc, y, String(secNum), "Rincian Forensik Biner Windows PE (.exe / .dll)");
+    secNum += 1;
+    autoTable(doc, {
+      ...baseTableOptions(y),
+      head: [["Atribut Header PE", "Nilai"]],
+      body: [
+        ["Arsitektur", pdfText(pe.architecture)],
+        ["Subsystem", pdfText(pe.subsystem)],
+        [
+          "Compile Timestamp (UTC)",
+          `${pdfText(pe.compileTimestampUtc, "Tidak valid (0)")}${pe.timestompSuspicious ? " [INDIKASI TIMESTOMPING]" : ""}`,
+        ],
+        [
+          "API Win32 Berisiko Terdeteksi",
+          pe.suspiciousImports.length > 0
+            ? pe.suspiciousImports.map((i) => `${i.api} (${i.category})`).join(", ")
+            : "Tidak ditemukan API injeksi/keylogger berisiko tinggi",
+        ],
+      ],
+      columnStyles: { 0: { cellWidth: 50, fontStyle: "bold" }, 1: { cellWidth: "auto" } },
+    });
+    y = (doc.lastAutoTable?.finalY ?? y) + 4;
+
+    if (pe.sections.length > 0) {
+      autoTable(doc, {
+        ...baseTableOptions(y),
+        head: [["Section", "Virtual Size", "Raw Size", "Entropi", "Status"]],
+        body: pe.sections.map((s) => [
+          pdfText(s.name),
+          `${s.virtualSize.toLocaleString("id-ID")} B`,
+          `${s.rawSize.toLocaleString("id-ID")} B`,
+          `${s.entropy.toFixed(2)} / 8.0`,
+          s.suspicious ? "CURIGA PACKED" : "NORMAL",
+        ]),
+      });
+      y = (doc.lastAutoTable?.finalY ?? y) + 6;
+    }
+  }
+
+  // Forensik Metadata & EXIF
+  if (bi?.documentMetadata) {
+    const dm = bi.documentMetadata;
+    y = drawSectionTitle(doc, y, String(secNum), `Rincian Forensik Metadata & EXIF (${dm.format})`);
+    secNum += 1;
+    autoTable(doc, {
+      ...baseTableOptions(y),
+      head: [["Atribut Metadata", "Nilai"]],
+      body: [
+        ...dm.fields.map((f): [string, string] => [pdfText(f.label), pdfText(f.value)]),
+        ...dm.activeContentFlags.map((flag): [string, string] => ["Peringatan Konten Aktif", pdfText(flag)]),
+      ],
+      columnStyles: { 0: { cellWidth: 52, fontStyle: "bold" }, 1: { cellWidth: "auto" } },
+    });
+    y = (doc.lastAutoTable?.finalY ?? y) + 6;
+  }
+
+  // MITRE ATT&CK
+  if (report.mitreTechniques && report.mitreTechniques.length > 0) {
+    y = drawSectionTitle(
+      doc,
+      y,
+      String(secNum),
+      `Rincian Pemetaan MITRE ATT&CK (${report.mitreTechniques.length} Teknik)`,
+    );
+    secNum += 1;
+    autoTable(doc, {
+      ...baseTableOptions(y),
+      head: [["ID Teknik", "Taktik", "Nama Teknik", "Alasan Deteksi"]],
+      body: report.mitreTechniques.map((m) => [
+        pdfText(m.techniqueId),
+        pdfText(m.tactic),
+        pdfText(m.name),
+        pdfText(m.reason),
+      ]),
+      columnStyles: {
+        0: { cellWidth: 22, font: "courier", fontStyle: "bold" },
+        1: { cellWidth: 28 },
+        2: { cellWidth: 40, fontStyle: "bold" },
+        3: { cellWidth: "auto" },
+      },
+    });
+    y = (doc.lastAutoTable?.finalY ?? y) + 6;
+  }
+
+  // Artefak Strings Forensik
+  if (bi?.forensicStrings && bi.forensicStrings.totalArtifacts > 0) {
+    const fs = bi.forensicStrings;
+    const stringRows: Array<[string, string]> = [
+      ...fs.commands.map((v): [string, string] => ["Perintah", pdfText(v)]),
+      ...fs.registryKeys.map((v): [string, string] => ["Registry", pdfText(v)]),
+      ...fs.filePaths.map((v): [string, string] => ["Path Sistem", pdfText(v)]),
+      ...fs.emails.map((v): [string, string] => ["Email", pdfText(v)]),
+      ...fs.base64Blobs.map((v): [string, string] => ["Base64", pdfText(v)]),
+    ];
+    if (stringRows.length > 0) {
+      y = drawSectionTitle(
+        doc,
+        y,
+        String(secNum),
+        `Rincian Artefak Strings Forensik (${fs.totalArtifacts} Total)`,
+      );
+      secNum += 1;
+      autoTable(doc, {
+        ...baseTableOptions(y),
+        head: [["Kategori", "Nilai Artefak"]],
+        body: stringRows,
+        columnStyles: {
+          0: { cellWidth: 26, fontStyle: "bold" },
+          1: { cellWidth: "auto", font: "courier", fontSize: 7 },
+        },
+      });
+      y = (doc.lastAutoTable?.finalY ?? y) + 6;
+    }
+  }
+
+  // Lampiran Aturan YARA
+  if (report.yaraRule) {
+    y = drawSectionTitle(doc, y, String(secNum), "Lampiran Aturan Deteksi YARA (.yar)");
+    drawCodeBlock(doc, y, "Aturan YARA otomatis untuk deteksi ulang di EDR / SIEM:", report.yaraRule);
+  }
+
+  stampCleanFooters(doc, evidenceId);
+  return { doc, fileName: `GUARDIANS-Laporan-Malware-${report.sha256.slice(0, 12)}.pdf` };
+}
+
+export async function downloadMalwareOfficialPdf(params: {
+  report: MalwareScanReport;
+  aiSummary: AiScanSummary | null;
+}): Promise<void> {
+  const { doc, fileName } = await buildMalwareOfficialPdf(params);
+  doc.save(fileName);
+}

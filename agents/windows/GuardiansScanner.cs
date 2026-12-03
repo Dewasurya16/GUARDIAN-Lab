@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Net.NetworkInformation;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
@@ -95,6 +96,169 @@ namespace GuardiansScanner
                 // Ignore if network stack query is restricted.
             }
             return new List<int>(ports);
+        }
+
+        private static string SanitizeField(string input, int maxLen)
+        {
+            if (string.IsNullOrEmpty(input)) return "";
+            string cleaned = input.Replace("\r", " ").Replace("\n", " ").Replace("|", "/").Trim();
+            return cleaned.Length > maxLen ? cleaned.Substring(0, maxLen) : cleaned;
+        }
+
+        private static List<string> CollectStartupPersistenceEntries()
+        {
+            var entries = new List<string>();
+            var regTargets = new[]
+            {
+                Tuple.Create(RegistryHive.LocalMachine, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Run", "HKLM\\Run"),
+                Tuple.Create(RegistryHive.LocalMachine, @"SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce", "HKLM\\RunOnce"),
+                Tuple.Create(RegistryHive.CurrentUser, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Run", "HKCU\\Run"),
+                Tuple.Create(RegistryHive.CurrentUser, @"SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce", "HKCU\\RunOnce")
+            };
+
+            foreach (var target in regTargets)
+            {
+                if (entries.Count >= 25) break;
+                try
+                {
+                    using (var baseKey = RegistryKey.OpenBaseKey(target.Item1, RegistryView.Registry64))
+                    using (var key = baseKey.OpenSubKey(target.Item2, false))
+                    {
+                        if (key == null) continue;
+                        foreach (string valueName in key.GetValueNames())
+                        {
+                            if (entries.Count >= 25) break;
+                            string cmd = Convert.ToString(key.GetValue(valueName)) ?? "";
+                            if (string.IsNullOrWhiteSpace(cmd)) continue;
+                            entries.Add(target.Item3 + "|" + SanitizeField(valueName, 60) + "|" + SanitizeField(cmd, 180));
+                        }
+                    }
+                }
+                catch
+                {
+                    // Ignore restricted hives.
+                }
+            }
+
+            try
+            {
+                string startupDir = Environment.GetFolderPath(Environment.SpecialFolder.Startup);
+                if (!string.IsNullOrEmpty(startupDir) && Directory.Exists(startupDir))
+                {
+                    foreach (string file in Directory.GetFiles(startupDir))
+                    {
+                        if (entries.Count >= 25) break;
+                        string name = Path.GetFileName(file);
+                        if (string.Equals(name, "desktop.ini", StringComparison.OrdinalIgnoreCase)) continue;
+                        entries.Add("StartupFolder|" + SanitizeField(name, 60) + "|" + SanitizeField(file, 180));
+                    }
+                }
+            }
+            catch
+            {
+                // Ignore folder access errors.
+            }
+
+            return entries;
+        }
+
+        private static List<string> CollectLocalAdminAccounts()
+        {
+            var admins = new List<string>();
+            string outText = RunReadOnlyTool("net.exe", "localgroup Administrators", 3000);
+            if (string.IsNullOrWhiteSpace(outText)) return admins;
+
+            bool inMembers = false;
+            foreach (string rawLine in outText.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                string trimmed = rawLine.Trim();
+                if (trimmed.StartsWith("---"))
+                {
+                    inMembers = true;
+                    continue;
+                }
+                if (!inMembers) continue;
+                if (trimmed.IndexOf("command completed", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    trimmed.IndexOf("perintah selesai", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    break;
+                }
+                if (!string.IsNullOrWhiteSpace(trimmed))
+                {
+                    admins.Add(SanitizeField(trimmed, 80));
+                }
+            }
+            return admins;
+        }
+
+        private static List<string> CollectEstablishedTcpRemotes()
+        {
+            var remotes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var ordered = new List<string>();
+            try
+            {
+                var props = IPGlobalProperties.GetIPGlobalProperties();
+                TcpConnectionInformation[] conns = props.GetActiveTcpConnections();
+                foreach (TcpConnectionInformation c in conns)
+                {
+                    if (c.State != TcpState.Established) continue;
+                    if (IPAddress.IsLoopback(c.RemoteEndPoint.Address)) continue;
+                    string ep = c.RemoteEndPoint.Address.ToString() + ":" + c.RemoteEndPoint.Port;
+                    if (remotes.Add(ep))
+                    {
+                        ordered.Add(ep);
+                        if (ordered.Count >= 20) break;
+                    }
+                }
+            }
+            catch
+            {
+                // Ignore network stack query restriction.
+            }
+            return ordered;
+        }
+
+        private static string CollectSecurityEventTriage()
+        {
+            try
+            {
+                int failedLogins = 0;
+                int newAccounts = 0;
+                int logCleared = 0;
+                DateTime cutoff = DateTime.Now.AddHours(-24);
+
+                using (var log = new EventLog("Security"))
+                {
+                    int total = log.Entries.Count;
+                    int scanned = 0;
+                    for (int i = total - 1; i >= 0 && scanned < 400; i--, scanned++)
+                    {
+                        EventLogEntry entry = log.Entries[i];
+                        if (entry.TimeGenerated < cutoff) break;
+                        long id = entry.InstanceId & 0xFFFF;
+                        if (id == 4625) failedLogins++;
+                        else if (id == 4720) newAccounts++;
+                        else if (id == 1102) logCleared++;
+                    }
+                }
+                return "FailedLogins:" + failedLogins + ";NewAccounts:" + newAccounts + ";LogCleared:" + logCleared + ";Status:OK";
+            }
+            catch
+            {
+                return "FailedLogins:0;NewAccounts:0;LogCleared:0;Status:Admin_Required";
+            }
+        }
+
+        private static string ComputeSha256Hex(string content)
+        {
+            using (var sha = SHA256.Create())
+            {
+                byte[] bytes = Encoding.UTF8.GetBytes(content);
+                byte[] hash = sha.ComputeHash(bytes);
+                var sb = new StringBuilder(hash.Length * 2);
+                foreach (byte b in hash) sb.Append(b.ToString("x2"));
+                return sb.ToString();
+            }
         }
 
         private static bool TryCopyClipboard(string text)
@@ -285,6 +449,36 @@ namespace GuardiansScanner
             lines.Add("ExposedTcpPorts = " + portsCsv);
             summaryRows.Add(Tuple.Create("Port TCP Terbuka ke Jaringan", "INFO", portsCsv));
 
+            // 14. DFIR Live Triage: Startup Persistence Entries
+            List<string> startupEntries = CollectStartupPersistenceEntries();
+            lines.Add("ForensicStartupCount = " + startupEntries.Count);
+            foreach (string entry in startupEntries)
+            {
+                lines.Add("ForensicStartup: " + entry);
+            }
+            summaryRows.Add(Tuple.Create("Forensik Autostart / Persistence", "INFO", startupEntries.Count + " entri terdeteksi"));
+
+            // 15. DFIR Live Triage: Local Administrators Group
+            List<string> localAdmins = CollectLocalAdminAccounts();
+            string adminsCsv = localAdmins.Count > 0 ? string.Join(", ", localAdmins) : "Unknown";
+            lines.Add("ForensicLocalAdmins = " + adminsCsv);
+            summaryRows.Add(Tuple.Create("Forensik Grup Administrators", "INFO", adminsCsv));
+
+            // 16. DFIR Live Triage: Active Established Outbound TCP Connections
+            List<string> establishedTcp = CollectEstablishedTcpRemotes();
+            string establishedCsv = establishedTcp.Count > 0 ? string.Join(", ", establishedTcp) : "none";
+            lines.Add("ForensicEstablishedTcp = " + establishedCsv);
+            summaryRows.Add(Tuple.Create("Forensik Koneksi TCP Aktif", "INFO", establishedTcp.Count + " koneksi luar"));
+
+            // 17. DFIR Live Triage: Security Event Log (24h)
+            string secEvents = CollectSecurityEventTriage();
+            lines.Add("ForensicSecurityEvents = " + secEvents);
+
+            // 18. Forensic Chain-of-Custody Integrity Seal (SHA-256)
+            string bodyBeforeSeal = string.Join("\n", lines);
+            string sealHash = ComputeSha256Hex(bodyBeforeSeal);
+            lines.Add("ForensicSnapshotSha256 = " + sealHash);
+
             return lines;
         }
 
@@ -312,11 +506,11 @@ namespace GuardiansScanner
             }
 
             Console.OutputEncoding = Encoding.UTF8;
-            Console.Title = "GUARDIANS OS Hardening Scanner v1.1 (100% Read-Only)";
+            Console.Title = "GUARDIANS OS Hardening & DFIR Scanner v1.2 (100% Read-Only)";
             Console.ForegroundColor = ConsoleColor.Cyan;
             Console.WriteLine("=====================================================================");
-            Console.WriteLine("  GUARDIANS OS HARDENING SCANNER v1.1 (100% READ-ONLY)");
-            Console.WriteLine("  Pemeriksaan Keamanan Perangkat Pegawai & Server Instansi");
+            Console.WriteLine("  GUARDIANS OS HARDENING & DFIR SCANNER v1.2 (100% READ-ONLY)");
+            Console.WriteLine("  Audit Keamanan + Forensik Cepat Perangkat Pegawai & Server Instansi");
             Console.WriteLine("=====================================================================");
             Console.ResetColor();
             Console.WriteLine("Perangkat : " + Environment.MachineName);

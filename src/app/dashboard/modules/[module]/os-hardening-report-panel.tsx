@@ -9,6 +9,7 @@ import type {
   OsHardeningReport,
 } from "@/features/os-hardening/types";
 import type { AiScanSummary } from "@/lib/ai/scan-summarizer";
+import { downloadOsHardeningOfficialPdf } from "@/lib/reports/official-pdf";
 
 export interface HostTelemetryPreview {
   hostname: string;
@@ -34,7 +35,7 @@ interface OsHardeningReportPanelProps {
   jobId?: string;
 }
 
-type ResultTab = "glance" | "controls" | "remediation";
+type ResultTab = "glance" | "controls" | "remediation" | "forensics";
 
 interface HitlSubmittedState {
   approvalId: string;
@@ -393,6 +394,7 @@ export function OsHardeningReportPanel({
   const [statusFilter, setStatusFilter] = useState<"all" | ControlStatus>("all");
   const [domainFilterIds, setDomainFilterIds] = useState<string[] | null>(null);
   const [copiedScript, setCopiedScript] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
   const [submittingHitl, setSubmittingHitl] = useState(false);
   const [hitlError, setHitlError] = useState<string | null>(null);
   const [hitlResult, setHitlResult] = useState<HitlSubmittedState | null>(null);
@@ -567,16 +569,29 @@ export function OsHardeningReportPanel({
             </button>
             <button
               type="button"
-              onClick={() => window.print()}
-              className="inline-flex min-h-11 items-center rounded-md border border-slate-700 bg-[#060b16] px-3.5 text-xs font-semibold text-slate-200 transition hover:border-teal-400"
+              disabled={exportingPdf}
+              onClick={async () => {
+                setExportingPdf(true);
+                try {
+                  await downloadOsHardeningOfficialPdf({
+                    report,
+                    aiSummary,
+                    scanSourceLabel,
+                  });
+                } finally {
+                  setExportingPdf(false);
+                }
+              }}
+              className="inline-flex min-h-11 items-center gap-2 rounded-md border border-sky-400/50 bg-sky-950/60 px-3.5 text-xs font-bold text-sky-200 transition hover:bg-sky-950/90 disabled:opacity-60"
             >
-              Cetak / PDF
+              {exportingPdf ? <ButtonSpinner /> : null}
+              <span>{exportingPdf ? "Menyusun PDF..." : "Unduh PDF Resmi"}</span>
             </button>
           </div>
         </div>
       </div>
 
-      {/* 3 Clean Result Tabs */}
+      {/* 4 Clean Result Tabs */}
       <div
         role="tablist"
         aria-label="Bagian laporan audit OS Hardening"
@@ -589,6 +604,16 @@ export function OsHardeningReportPanel({
             {
               id: "remediation",
               label: `3. Perbaikan & Persetujuan HITL (${report.remediationScript.controlCount})`,
+            },
+            {
+              id: "forensics",
+              label: `4. Forensik Host (DFIR)${
+                report.hostForensics
+                  ? report.hostForensics.suspiciousCount > 0
+                    ? ` (${report.hostForensics.suspiciousCount} Curiga)`
+                    : " (Aman)"
+                  : ""
+              }`,
             },
           ] as const
         ).map((tab) => (
@@ -616,6 +641,38 @@ export function OsHardeningReportPanel({
         {/* TAB 1: SECURITY AT A GLANCE (6 VISUAL HEALTH CARDS + EXECUTIVE BRIEF) */}
         {activeTab === "glance" ? (
           <div className="space-y-6">
+            {report.hostForensics ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-500/35 bg-sky-950/30 px-4 py-3">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono-data rounded bg-sky-950 px-2 py-0.5 text-[10px] font-bold text-sky-300 uppercase">
+                      Forensik Host (DFIR) Aktif
+                    </span>
+                    <span className="font-mono-data text-[11px] text-slate-300">
+                      ID Bukti: {report.hostForensics.evidenceId}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-slate-300">
+                    {report.hostForensics.startupEntries.length} entri autostart,{" "}
+                    {report.hostForensics.localAdmins.length > 0
+                      ? `${report.hostForensics.localAdmins.length} akun Admin lokal, `
+                      : ""}
+                    {report.hostForensics.establishedConnections.length} koneksi luar aktif
+                    {report.hostForensics.suspiciousCount > 0
+                      ? ` • Ditemukan ${report.hostForensics.suspiciousCount} indikasi mencurigakan.`
+                      : " • Tidak ada indikasi persistence atau koneksi C2 mencurigakan."}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("forensics")}
+                  className="font-mono-data inline-flex min-h-10 items-center rounded-lg border border-sky-400/50 bg-sky-950/60 px-3 text-xs font-bold text-sky-200 transition hover:bg-sky-950/90"
+                >
+                  Buka Tab Forensik Host &rarr;
+                </button>
+              </div>
+            ) : null}
+
             <div>
               <p className="text-xs font-semibold text-slate-400">
                 Klik kartu mana saja untuk melihat detail teknis dan cara perbaikannya:
@@ -1070,6 +1127,270 @@ export function OsHardeningReportPanel({
                 {report.remediationScript.content}
               </pre>
             </div>
+          </div>
+        ) : null}
+
+        {/* TAB 4: HOST FORENSICS (DFIR LIVE TRIAGE) */}
+        {activeTab === "forensics" ? (
+          <div className="space-y-5">
+            {report.hostForensics ? (
+              <>
+                {/* Chain of Custody Seal */}
+                <div className="rounded-xl border border-sky-500/35 bg-[#060b16] p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono-data rounded-full border border-sky-400/40 bg-sky-950/60 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-sky-300 uppercase">
+                          Host DFIR Evidence Seal
+                        </span>
+                        <span className="font-mono-data text-xs font-bold text-white">
+                          {report.hostForensics.evidenceId}
+                        </span>
+                      </div>
+                      <p className="mt-1.5 text-sm font-bold text-white">
+                        Stempel Integritas Bukti Forensik Host ({report.hostname})
+                      </p>
+                      <p className="mt-0.5 text-xs text-slate-400">
+                        Akuisisi UTC:{" "}
+                        {new Date(report.hostForensics.collectedAtUtc).toLocaleString("id-ID")} •
+                        SHA-256 Snapshot:{" "}
+                        <code className="font-mono-data text-sky-300">
+                          {report.hostForensics.snapshotSha256}
+                        </code>
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        downloadTextFile(
+                          `guardians-host-forensics-${report.hostname}.json`,
+                          JSON.stringify(
+                            {
+                              schema: "guardians.digital-forensics.host-triage.v1",
+                              hostname: report.hostname,
+                              osVersion: report.osVersion,
+                              complianceScore: report.complianceScore,
+                              hostForensics: report.hostForensics,
+                              exposedPorts: report.exposedPorts,
+                            },
+                            null,
+                            2,
+                          ),
+                          "application/json;charset=utf-8",
+                        )
+                      }
+                      className="font-mono-data inline-flex min-h-11 items-center rounded-lg border border-sky-400/45 bg-sky-950/55 px-3.5 text-xs font-bold text-sky-200 transition hover:bg-sky-950/85"
+                    >
+                      Unduh Bukti Forensik (.json)
+                    </button>
+                  </div>
+                </div>
+
+                {/* 3 DFIR Quick Metric Cards */}
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div className="rounded-xl border border-slate-800 bg-[#060b16] p-4">
+                    <p className="font-mono-data text-[10px] font-bold text-slate-400 uppercase">
+                      Autostart / Persistence
+                    </p>
+                    <p className="font-mono-data mt-1 text-2xl font-black text-white">
+                      {report.hostForensics.startupEntries.length}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-400">
+                      {report.hostForensics.startupEntries.filter((e) => e.suspicious).length > 0
+                        ? `${report.hostForensics.startupEntries.filter((e) => e.suspicious).length} entri berisiko perlu ditinjau`
+                        : "Tidak ada skrip autostart mencurigakan"}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-slate-800 bg-[#060b16] p-4">
+                    <p className="font-mono-data text-[10px] font-bold text-slate-400 uppercase">
+                      Grup Administrators Lokal
+                    </p>
+                    <p className="font-mono-data mt-1 text-2xl font-black text-white">
+                      {report.hostForensics.localAdmins.length > 0
+                        ? report.hostForensics.localAdmins.length
+                        : "Cek Admin"}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-400">
+                      {report.hostForensics.localAdmins.length > 0
+                        ? report.hostForensics.localAdmins.join(", ")
+                        : "Jalankan scanner Run as Administrator untuk daftar penuh."}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-slate-800 bg-[#060b16] p-4">
+                    <p className="font-mono-data text-[10px] font-bold text-slate-400 uppercase">
+                      Triage Log Keamanan (24 Jam)
+                    </p>
+                    {report.hostForensics.securityEvents.status === "ok" ? (
+                      <div className="font-mono-data mt-1.5 space-y-1 text-xs text-slate-200">
+                        <p>
+                          Gagal Login (4625):{" "}
+                          <strong
+                            className={
+                              report.hostForensics.securityEvents.failedLogins24h >= 10
+                                ? "text-rose-300"
+                                : "text-emerald-300"
+                            }
+                          >
+                            {report.hostForensics.securityEvents.failedLogins24h}
+                          </strong>
+                        </p>
+                        <p>
+                          Akun Baru (4720):{" "}
+                          <strong
+                            className={
+                              report.hostForensics.securityEvents.newAccounts24h > 0
+                                ? "text-amber-300"
+                                : "text-emerald-300"
+                            }
+                          >
+                            {report.hostForensics.securityEvents.newAccounts24h}
+                          </strong>
+                        </p>
+                        <p>
+                          Log Dihapus (1102):{" "}
+                          <strong
+                            className={
+                              report.hostForensics.securityEvents.logCleared24h > 0
+                                ? "text-rose-300"
+                                : "text-emerald-300"
+                            }
+                          >
+                            {report.hostForensics.securityEvents.logCleared24h}
+                          </strong>
+                        </p>
+                      </div>
+                    ) : (
+                      <p className="mt-1.5 text-xs text-amber-300">
+                        Memerlukan Run as Administrator pada Guardians-OS-Scanner.exe untuk
+                        membaca Windows Security Event Log.
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Persistence / Startup Table */}
+                <div className="rounded-xl border border-slate-800 bg-[#060b16] p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="font-mono-data text-xs font-bold tracking-[0.14em] text-teal-300 uppercase">
+                        Autostart &amp; Persistence Hunter (MITRE T1547)
+                      </p>
+                      <p className="mt-0.5 text-xs text-slate-400">
+                        Daftar program yang berjalan otomatis dari Registry Run/RunOnce &amp;
+                        folder Startup.
+                      </p>
+                    </div>
+                  </div>
+
+                  {report.hostForensics.startupEntries.length > 0 ? (
+                    <div className="mt-3 overflow-x-auto rounded-lg border border-slate-800">
+                      <table className="w-full text-left text-xs">
+                        <thead className="border-b border-slate-800 bg-[#0b1220] text-[10px] font-bold text-slate-400 uppercase">
+                          <tr>
+                            <th className="px-3 py-2">Lokasi</th>
+                            <th className="px-3 py-2">Nama Entri</th>
+                            <th className="px-3 py-2">Perintah / Jalur Eksekusi</th>
+                            <th className="px-3 py-2">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-800/80 text-slate-200">
+                          {report.hostForensics.startupEntries.map((entry, idx) => (
+                            <tr key={`${entry.location}-${entry.name}-${idx}`}>
+                              <td className="font-mono-data px-3 py-2 text-[11px] text-sky-300">
+                                {entry.location}
+                              </td>
+                              <td className="px-3 py-2 font-semibold text-white">{entry.name}</td>
+                              <td className="font-mono-data max-w-md break-all px-3 py-2 text-[11px] text-slate-300">
+                                {entry.command}
+                                {entry.reason ? (
+                                  <p className="mt-1 font-sans text-[11px] font-semibold text-rose-300">
+                                    Alasan: {entry.reason}
+                                  </p>
+                                ) : null}
+                              </td>
+                              <td className="px-3 py-2">
+                                {entry.suspicious ? (
+                                  <span className="font-mono-data rounded bg-rose-950/70 px-2 py-0.5 text-[10px] font-bold text-rose-200">
+                                    CURIGA
+                                  </span>
+                                ) : (
+                                  <span className="font-mono-data rounded bg-emerald-950/70 px-2 py-0.5 text-[10px] font-bold text-emerald-200">
+                                    NORMAL
+                                  </span>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : (
+                    <p className="mt-3 text-xs text-slate-400">
+                      Belum ada data autostart pada snapshot ini. Jalankan{" "}
+                      <code className="font-mono-data text-slate-200">
+                        Guardians-OS-Scanner.exe v1.2
+                      </code>{" "}
+                      untuk mengumpulkan artefak forensik autostart.
+                    </p>
+                  )}
+                </div>
+
+                {/* Established Outbound TCP Connections */}
+                <div className="rounded-xl border border-slate-800 bg-[#060b16] p-5">
+                  <p className="font-mono-data text-xs font-bold tracking-[0.14em] text-sky-300 uppercase">
+                    Koneksi Jaringan Keluar Aktif (Established TCP)
+                  </p>
+                  <p className="mt-0.5 text-xs text-slate-400">
+                    Koneksi TCP non-loopback yang sedang aktif saat snapshot diambil, lengkap
+                    dengan deteksi port C2/tidak standar.
+                  </p>
+                  {report.hostForensics.establishedConnections.length > 0 ? (
+                    <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                      {report.hostForensics.establishedConnections.map((conn, idx) => (
+                        <div
+                          key={`${conn.remoteAddress}:${conn.remotePort}-${idx}`}
+                          className={`rounded-lg border p-3 text-xs ${
+                            conn.suspicious
+                              ? "border-rose-500/45 bg-rose-950/35"
+                              : "border-slate-800 bg-[#0b1220]"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <code className="font-mono-data font-bold text-white">
+                              {conn.remoteAddress}:{conn.remotePort}
+                            </code>
+                            <span className="font-mono-data rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-sky-300">
+                              {conn.serviceHint}
+                            </span>
+                          </div>
+                          {conn.reason ? (
+                            <p className="mt-1 text-[11px] font-semibold text-rose-300">
+                              {conn.reason}
+                            </p>
+                          ) : null}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="mt-3 text-xs text-slate-400">
+                      Tidak ada koneksi TCP keluar aktif yang tercatat saat snapshot diambil.
+                    </p>
+                  )}
+                </div>
+              </>
+            ) : (
+              <div className="rounded-xl border border-slate-800 bg-[#060b16] p-6 text-center">
+                <p className="text-sm font-bold text-white">
+                  Data Forensik Host Belum Tersedia di Riwayat Lama Ini
+                </p>
+                <p className="mt-1 text-xs text-slate-400">
+                  Jalankan pemeriksaan ulang dengan Guardians-OS-Scanner.exe v1.2 atau Scan Host
+                  Ini (Live) untuk mengisi artefak DFIR lengkap.
+                </p>
+              </div>
+            )}
           </div>
         ) : null}
       </div>
