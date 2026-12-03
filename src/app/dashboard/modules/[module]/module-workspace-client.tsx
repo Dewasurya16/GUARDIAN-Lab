@@ -8,6 +8,7 @@ import {
 import { OsHardeningWorkspace } from "@/app/dashboard/modules/[module]/os-hardening-workspace";
 import { OsintWorkspace } from "@/app/dashboard/modules/[module]/osint-workspace";
 import { PhishingWorkspace } from "@/app/dashboard/modules/[module]/phishing-workspace";
+import { Ss7ComingSoonWorkspace } from "@/app/dashboard/modules/[module]/ss7-workspace";
 import {
   AiSummaryCard,
   ModuleScanResultCards,
@@ -31,7 +32,8 @@ export type ModuleSlug =
   | "malware-scan"
   | "web-security"
   | "os-hardening"
-  | "network-anomaly";
+  | "network-anomaly"
+  | "ss7";
 
 interface OsintApiResponse {
   analysis: OsintPhishingResult;
@@ -85,6 +87,10 @@ export function ModuleWorkspaceClient({
 
   if (moduleSlug === "os-hardening") {
     return <OsHardeningWorkspace incidents={incidents} />;
+  }
+
+  if (moduleSlug === "ss7") {
+    return <Ss7ComingSoonWorkspace queueName={queueName} />;
   }
 
   return (
@@ -489,7 +495,7 @@ function QueueDispatchWorkspace({
   const [dispatched, setDispatched] = useState<DispatchApiResponse | null>(null);
 
   const META: Record<
-    Exclude<ModuleSlug, "osint" | "phishing" | "osint-phishing">,
+    Exclude<ModuleSlug, "osint" | "phishing" | "osint-phishing" | "ss7">,
     { code: string; title: string; subtitle: string; policy: string }
   > = {
     "malware-scan": {
@@ -523,7 +529,7 @@ function QueueDispatchWorkspace({
   };
 
   const info =
-    META[moduleSlug as Exclude<ModuleSlug, "osint" | "phishing" | "osint-phishing">];
+    META[moduleSlug as Exclude<ModuleSlug, "osint" | "phishing" | "osint-phishing" | "ss7">];
 
   const moduleDbName =
     moduleSlug === "malware-scan"
