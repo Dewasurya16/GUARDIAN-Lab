@@ -1,0 +1,4631 @@
+{
+  "schemaVersion": 1,
+  "sourceName": "APT Mapping.xlsx",
+  "sourceSha256": "0ba1e55a2d57ec27157e8ff20f0610ac06a6a6ca0165c7662c0ca9f8393771d1",
+  "importedAt": "2026-12-03T13:18:00.411222+00:00",
+  "observedAt": null,
+  "records": [
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "103.159.133[.]209",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B2",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "45.192.178[.]208",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B3",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "38.54.71[.]140",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B4",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "103.159.133[.]205",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B5",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "103.103.131[.]40",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B6",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "103.15.28[.]228",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B7",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "154.220.3[.]17",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B8",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "156.255.2[.]202",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B9",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "103.103.128[.]121",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B10",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "162.19.135[.]182",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B11",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "cdglobalclouds[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B12",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "broadmediacloud[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B13",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "zmail.broadmediacloud[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B14",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "www.nodtecloud[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B15",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "mail2-0da8aa1c.oxcdntech[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B16",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "helpdesk.athenatechlabs[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B17",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "supports.flarecastdns[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B18",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "ns.starkaero[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B19",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "pay.johannesburghotel[.]net",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B20",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "kidshomeworkabc.global.ssl.fastly[.]net",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B21",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "ap.missmichiko[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B22",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "portal[.]sppokemon[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B23",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "svn.truecdnnetwork[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B24",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "lync.realtxholdem[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B25",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "globalnetzone.b-cdn[.]net",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B26",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "amazoncdns[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B27",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "www[.]euphemismscase[.]site",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B28",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "www[.]dbacloudsupport[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B29",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "www[.]cloudshappen[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B30",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "www[.]amazoncdns[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B31",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "supports[.]dbacloudsupport[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B32",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "ssl3[.]awsdns-531[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B33",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "soffice[.]offices-analytics[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B34",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "services[.]offices-analytics[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B35",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "resource[.]offices-analytics[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B36",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "redsquare[.]redcrossco[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B37",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "portal[.]techmersion[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B38",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "portal[.]cdglobalclouds[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B39",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "opengl[.]cloudshappen[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B40",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "ns108[.]cloudshappen[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B41",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "ns101[.]awsdns-531[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B42",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "ms119[.]newsfreecloud[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B43",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "ms101[.]cloudshappen[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B44",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "mail[.]euphemismscase[.]site",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B45",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "llnw-dd[.]awsdns-531[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B46",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "images[.]dbacloudsupport[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B47",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "helpdesk[.]cloudshappen[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B48",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "helpdesk[.]athenatechlabs[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B49",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "global[.]techmersion[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B50",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "ge[.]huseinhbz[.]click",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B51",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "ftp[.]techmersion[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B52",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "euphemismscase[.]site",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B53",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "emv1[.]techmersion[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B54",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "emv1[.]cdglobalclouds[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B55",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "de[.]huseinhbz[.]click",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B56",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "credits[.]offices-analytics[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B57",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "cloudsrv[.]cloudfrontsrv[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B58",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "cdn181[.]awsdns-531[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B59",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "cdn101[.]cloudflaresrv[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B60",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "cdglobalclouds[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B61",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "cas04[.]awsdns-531[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B62",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "cachecloud[.]cloudflaresrv[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B63",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "cache10[.]newsfreecloud[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B64",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "c11r[.]awsdns-531[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B65",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "blog[.]techmersion[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B66",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "auth[.]boxlibraries[.]com",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B67",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "42d4eb7f04111631891379c5cce55480d2d9d2ef8feaf1075e1aed0c52df4bb9",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B68",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "95062728536f23b1335756ae1a1d68f1df22d58594ece9998cae6b73772fd49f",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B69",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "6a4de5c7787e212dea5f033f8f7cd39aefc93e7c83c8564dc2204813e8e76ff2",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B70",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "27042218e8d1a0491525b35a6dc2fc0737841bcaed65b751e78769eadeda9751",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B71",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "c32156a7de42a61f5d584e82dfbced690d23fd72080024c14a9143e5f20f0ad8",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B72",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "a298031b1c28f11f00d3b9f6311fbfae881d6c789e70c4bc5e6ccdf8165b94c6",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B73",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "cdde7878ed0529f9ef3ad58aa3084f1df6e2fb371807b15539187539b060fed2",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B74",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "6f274955b1fb58cc9a60476bc5a9cd9d54c962cc29e73db41b7786148cb74505",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B75",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "09abc579097b0bd8d115702bb1eeb546d2401373c83385a52386ad4243f945e8",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B76",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "292f70bff5717608c289f4146febcc06a2c5d8192529a8c51e18ec0f7b44d1cf",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B77",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "cd8630f8e07e16203195f563457a84beb08112fcbb4d9ee1056a788174cf8f6b",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B78",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "98ddf03ca6ade4770cc06ac8034b3468bd94094f5813d28b74885e5ca6958895",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B79",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "03365cce37db511fdfaf8d77a14f806a2d822a111aa8cc032b5b341c0b0064a5",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B80",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "1378bde3aee0057ca2a5854fee4d184479491ec624a3bbf215098afaa6b82299",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B81",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "b17660d1a4c0258739024187497be0b11530791d1307d9e5556f04f0ac58d42f",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B82",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "b450311b5fc4333b26955f7c709ca61fcfdba168f1a8839a93979a892a8c22cc",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B83",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "39f1c7095e1db05944eeda08a2e1c1b8c513ea581bfc0cb36ad106e3a8f38b5f",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B84",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "0c8c0b2837fbb9c15da1bfb904ed3f3903e2d4d49c999394068f274b014a09dd",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B85",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "a113c637bb81f9bbd39731672b242a8da5915ef4b5e93d72cc9a7454b5e120bd",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B86",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "4aeaa0d954268d4fc7179ec7578258c3459ee95b82698363e0cafb700c05181a",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B87",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "d0575b3ced944dc627d047c60f23d25bd3aa0c4deab69f784b9a80aae50fbd7b",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B88",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "25b9fdef3061c7dfea744830774ca0e289dba7c14be85f0d4695d382763b409b",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B89",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-estries",
+      "actorName": "Earth Estries",
+      "actorLabel": "Earth Estries (aka Salt Typhoon",
+      "raw": "6d64643c044fe534dbb2c1158409138fcded757e550c6f79eada15e69a7865bc",
+      "sheet": "Earth Estries (aka Salt Typhoon",
+      "cell": "B90",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "259819d1ae6421c2871f2ba0d128089036a0b29b",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B2",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "92b8fa4d3e7f42036fc297a3b765e365e27cdce5",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B3",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "e34d7e8ba4bb949aa5c491b950ab30688d5dbadc",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B4",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "19abb00922f4fb3d4b28713bc866a033a11c1567",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B5",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "3a647d54f0866496d6d71c7b8e9f928759d535fd",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B6",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "44ac2785b0352113ed12b856ec4507fa0b897adf",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B7",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "53641ae0acb0fd986b30bdb1766086140abdc625",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B8",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "7ed0e7b80d4b5cddf10b0a6907755c607f37d7fe",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B9",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "a80c9e1b3116f882d4f25e1934a2e890706ba44c",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B10",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "b0b95528f5df65140540e473a5ac477d7f4dff87",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B11",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "d70bad36a4060f93a3c5c9092bbf299c463a1451",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B12",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "d80edb2d04670d304713b148d6a721498f842376",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B13",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "ec61fd29b0ebc597847325a61aceac5eeab4ae2c",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B14",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "1c1d53cb0f2a2d9b6d7ddb4ed55ed18880ae45e6",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B15",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "3823415ce9d1408a6595035e1cb634b2e261e005",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B16",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "40550c3696581a00b976adddbbef145f2531770e",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B17",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "5670d4688b2ec8b414a96aa795d81b78580ae20b",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B18",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "582d275c4f10c8632294cadcf56df13729612de2",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B19",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "78066f82804410625f6cd02a913464e163c5613e",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B20",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "85a31476dd35ff67439a2cbb4dea40e3223f8eaf",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B21",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "8aacc30dac2ca9f41d7dd6d2913d94b0820f802bc04461ae65eb7cf70b53a8ab",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B22",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "b93db4606ab2233a6d48b9658ab7ca432ba93985",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B23",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "c582718d37e9563f019e3ef78e736a0282203371",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B24",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "ccd6e41f343ed719ac61c05d0435a3c3bfd67d2a",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B25",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "e739b3cffbb94357390a0f451d8f4171fdb9200b",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B26",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "ed0232814fe9adb9fe62e04c8982cebf5c5e79ab",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B27",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "ff4e717f9fa54cbaadadf145433df4f8292c56c1",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B28",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "00351add8e0bca838e8dac40875b8ad5195805bd",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B29",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "481d50d5ab7c0a41a7c4fabb01b5c50c8f4fabf2",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B30",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "718c5846d3b903e3e9e2df9281f5e25b371465f2",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B31",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "9afadca9b2dad54004bd376dbee7e98c38dbdf50",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B32",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "b4dc300031edf5dd4968028146b0d608bdd975c5",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B33",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "c54a68d6bcc6d04ff08ad9619706e54923a20248",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B34",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "cd949663598c49141a98b438cf408113602e5c19",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B35",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "ddea99cb2db5e95552dccc8804125f19b30af536",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B36",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "733714767a49c00c5c825c8e689da0c3bb23fbfa",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B37",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "9905c672b9c32f7a09fbebb7b54e9371f08af354",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B38",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "d751647a2c831b4e20aba2aab9de7feb9c6a9e7d",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B39",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "e2520eb81665015778d915f0f0f749889a7fb1f5",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B40",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "e866edf14b208076d83417d9757056e7a12dca73",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B41",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "92.223.120[.]10",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B42",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "92.223.124[.]45",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B43",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "92.223.76[.]20",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B44",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "92.38.170[.]6",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B45",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "93.123.17[.]151",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B46",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "dns.annasoft.gcdn[.]co",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B47",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "phnompenhpost[.]net",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B48",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "todaynewsfetch[.]com",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B49",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "daily[.]getfreshdata[.]com/dailynews/key.txt",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B50",
+      "declaredType": "URL",
+      "kind": "url"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "pastebin[.]com/raw/2AGrG4i1",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B51",
+      "declaredType": "URL",
+      "kind": "url"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "pastebin[.]com/raw/ASXindCH",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B52",
+      "declaredType": "URL",
+      "kind": "url"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "pastebin[.]com/raw/Z7xayGZ8",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B53",
+      "declaredType": "URL",
+      "kind": "url"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "analytics[.]freshdatainsights[.]org/display/2025/uid_8oQRkgpvMSgmBFt9/WondershareApplicationManual.pdf",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B54",
+      "declaredType": "URL",
+      "kind": "url"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "drive.easyboxsync[.]com/resources/channels/v7/cambodia64",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B55",
+      "declaredType": "URL",
+      "kind": "url"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "get.storagesync[.]biz/resources/newspaper/2018/forecast2018",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B56",
+      "declaredType": "URL",
+      "kind": "url"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "live[.]easyboxsync[.]com/resources/gup/notepad",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B57",
+      "declaredType": "URL",
+      "kind": "url"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "news[.]dostpagasa[.]com/llehs/jdkasdnkaf.enc",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B58",
+      "declaredType": "URL",
+      "kind": "url"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "softwares[.]dailydownloads[.]net/products/microsoft/office/product-key/DB2F.activation.key",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B59",
+      "declaredType": "URL",
+      "kind": "url"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "updates[.]dailydownloads[.]net/docs/microsoft/office/Office_Activation_Manual_DB2F.pdf",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B60",
+      "declaredType": "URL",
+      "kind": "url"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "dropbox[.]com/scl/fi/csggj44n9255y3vsjhh0p/wsNativePush.zip?rlkey=oaffvs9si6wkc6j4ccushn133&st=osdl9su7&dl=1",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B61",
+      "declaredType": "URL",
+      "kind": "url"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "dropbox[.]com/scl/fi/ln6q8ip8k3dvx6xxyi71s/gs.rar?rlkey=w9vg1ehva23iitfdt5oh2x6cj&st=pwq86nfo&dl=1",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B62",
+      "declaredType": "URL",
+      "kind": "url"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "dropbox[.]com/scl/fi/rl6nbtvfzllgovofmbdsm/FSTR_HADR.zip?rlkey=bql8d9zl3gz1ctfftbby6lob7&st=sc98u44d&dl=1",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B63",
+      "declaredType": "URL",
+      "kind": "url"
+    },
+    {
+      "actorId": "amaranth-dragon",
+      "actorName": "Amaranth-Dragon",
+      "actorLabel": "Amaranth-Dragon (aka APT41 ecos",
+      "raw": "catalogs[.]dailydownloads[.]net/archives/microsoft/office/@MrPresident_001_bot.rar",
+      "sheet": "Amaranth-Dragon (aka APT41 ecos",
+      "cell": "B64",
+      "declaredType": "URL",
+      "kind": "url"
+    },
+    {
+      "actorId": "tgr-sta-1030",
+      "actorName": "TGR-STA-1030",
+      "actorLabel": "TGR-STA-1030 (aka UNC6619)",
+      "raw": "138.197.44[.]208",
+      "sheet": "TGR-STA-1030 (aka UNC6619)",
+      "cell": "B2",
+      "declaredType": "IP Addresses",
+      "kind": "ip"
+    },
+    {
+      "actorId": "tgr-sta-1030",
+      "actorName": "TGR-STA-1030",
+      "actorLabel": "TGR-STA-1030 (aka UNC6619)",
+      "raw": "142.91.105[.]172",
+      "sheet": "TGR-STA-1030 (aka UNC6619)",
+      "cell": "B3",
+      "declaredType": "IP Addresses",
+      "kind": "ip"
+    },
+    {
+      "actorId": "tgr-sta-1030",
+      "actorName": "TGR-STA-1030",
+      "actorLabel": "TGR-STA-1030 (aka UNC6619)",
+      "raw": "146.190.152[.]219",
+      "sheet": "TGR-STA-1030 (aka UNC6619)",
+      "cell": "B4",
+      "declaredType": "IP Addresses",
+      "kind": "ip"
+    },
+    {
+      "actorId": "tgr-sta-1030",
+      "actorName": "TGR-STA-1030",
+      "actorLabel": "TGR-STA-1030 (aka UNC6619)",
+      "raw": "157.230.34[.]45",
+      "sheet": "TGR-STA-1030 (aka UNC6619)",
+      "cell": "B5",
+      "declaredType": "IP Addresses",
+      "kind": "ip"
+    },
+    {
+      "actorId": "tgr-sta-1030",
+      "actorName": "TGR-STA-1030",
+      "actorLabel": "TGR-STA-1030 (aka UNC6619)",
+      "raw": "157.245.194[.]54",
+      "sheet": "TGR-STA-1030 (aka UNC6619)",
+      "cell": "B6",
+      "declaredType": "IP Addresses",
+      "kind": "ip"
+    },
+    {
+      "actorId": "tgr-sta-1030",
+      "actorName": "TGR-STA-1030",
+      "actorLabel": "TGR-STA-1030 (aka UNC6619)",
+      "raw": "159.65.156[.]200",
+      "sheet": "TGR-STA-1030 (aka UNC6619)",
+      "cell": "B7",
+      "declaredType": "IP Addresses",
+      "kind": "ip"
+    },
+    {
+      "actorId": "tgr-sta-1030",
+      "actorName": "TGR-STA-1030",
+      "actorLabel": "TGR-STA-1030 (aka UNC6619)",
+      "raw": "159.203.164[.]101",
+      "sheet": "TGR-STA-1030 (aka UNC6619)",
+      "cell": "B8",
+      "declaredType": "IP Addresses",
+      "kind": "ip"
+    },
+    {
+      "actorId": "tgr-sta-1030",
+      "actorName": "TGR-STA-1030",
+      "actorLabel": "TGR-STA-1030 (aka UNC6619)",
+      "raw": "178.128.60[.]22",
+      "sheet": "TGR-STA-1030 (aka UNC6619)",
+      "cell": "B9",
+      "declaredType": "IP Addresses",
+      "kind": "ip"
+    },
+    {
+      "actorId": "tgr-sta-1030",
+      "actorName": "TGR-STA-1030",
+      "actorLabel": "TGR-STA-1030 (aka UNC6619)",
+      "raw": "178.128.109[.]37",
+      "sheet": "TGR-STA-1030 (aka UNC6619)",
+      "cell": "B10",
+      "declaredType": "IP Addresses",
+      "kind": "ip"
+    },
+    {
+      "actorId": "tgr-sta-1030",
+      "actorName": "TGR-STA-1030",
+      "actorLabel": "TGR-STA-1030 (aka UNC6619)",
+      "raw": "188.127.251[.]171",
+      "sheet": "TGR-STA-1030 (aka UNC6619)",
+      "cell": "B11",
+      "declaredType": "IP Addresses",
+      "kind": "ip"
+    },
+    {
+      "actorId": "tgr-sta-1030",
+      "actorName": "TGR-STA-1030",
+      "actorLabel": "TGR-STA-1030 (aka UNC6619)",
+      "raw": "188.166.210[.]146",
+      "sheet": "TGR-STA-1030 (aka UNC6619)",
+      "cell": "B12",
+      "declaredType": "IP Addresses",
+      "kind": "ip"
+    },
+    {
+      "actorId": "tgr-sta-1030",
+      "actorName": "TGR-STA-1030",
+      "actorLabel": "TGR-STA-1030 (aka UNC6619)",
+      "raw": "208.85.21[.]30",
+      "sheet": "TGR-STA-1030 (aka UNC6619)",
+      "cell": "B13",
+      "declaredType": "IP Addresses",
+      "kind": "ip"
+    },
+    {
+      "actorId": "tgr-sta-1030",
+      "actorName": "TGR-STA-1030",
+      "actorLabel": "TGR-STA-1030 (aka UNC6619)",
+      "raw": "abwxjp5[.]me",
+      "sheet": "TGR-STA-1030 (aka UNC6619)",
+      "cell": "B14",
+      "declaredType": "Domains",
+      "kind": "domain"
+    },
+    {
+      "actorId": "tgr-sta-1030",
+      "actorName": "TGR-STA-1030",
+      "actorLabel": "TGR-STA-1030 (aka UNC6619)",
+      "raw": "brackusi0n[.]live",
+      "sheet": "TGR-STA-1030 (aka UNC6619)",
+      "cell": "B15",
+      "declaredType": "Domains",
+      "kind": "domain"
+    },
+    {
+      "actorId": "tgr-sta-1030",
+      "actorName": "TGR-STA-1030",
+      "actorLabel": "TGR-STA-1030 (aka UNC6619)",
+      "raw": "dog3rj[.]tech",
+      "sheet": "TGR-STA-1030 (aka UNC6619)",
+      "cell": "B16",
+      "declaredType": "Domains",
+      "kind": "domain"
+    },
+    {
+      "actorId": "tgr-sta-1030",
+      "actorName": "TGR-STA-1030",
+      "actorLabel": "TGR-STA-1030 (aka UNC6619)",
+      "raw": "emezonhe[.]me",
+      "sheet": "TGR-STA-1030 (aka UNC6619)",
+      "cell": "B17",
+      "declaredType": "Domains",
+      "kind": "domain"
+    },
+    {
+      "actorId": "tgr-sta-1030",
+      "actorName": "TGR-STA-1030",
+      "actorLabel": "TGR-STA-1030 (aka UNC6619)",
+      "raw": "gouvn[.]me",
+      "sheet": "TGR-STA-1030 (aka UNC6619)",
+      "cell": "B18",
+      "declaredType": "Domains",
+      "kind": "domain"
+    },
+    {
+      "actorId": "tgr-sta-1030",
+      "actorName": "TGR-STA-1030",
+      "actorLabel": "TGR-STA-1030 (aka UNC6619)",
+      "raw": "msonline[.]help",
+      "sheet": "TGR-STA-1030 (aka UNC6619)",
+      "cell": "B19",
+      "declaredType": "Domains",
+      "kind": "domain"
+    },
+    {
+      "actorId": "tgr-sta-1030",
+      "actorName": "TGR-STA-1030",
+      "actorLabel": "TGR-STA-1030 (aka UNC6619)",
+      "raw": "pickupweb[.]me",
+      "sheet": "TGR-STA-1030 (aka UNC6619)",
+      "cell": "B20",
+      "declaredType": "Domains",
+      "kind": "domain"
+    },
+    {
+      "actorId": "tgr-sta-1030",
+      "actorName": "TGR-STA-1030",
+      "actorLabel": "TGR-STA-1030 (aka UNC6619)",
+      "raw": "pr0fu5a[.]me",
+      "sheet": "TGR-STA-1030 (aka UNC6619)",
+      "cell": "B21",
+      "declaredType": "Domains",
+      "kind": "domain"
+    },
+    {
+      "actorId": "tgr-sta-1030",
+      "actorName": "TGR-STA-1030",
+      "actorLabel": "TGR-STA-1030 (aka UNC6619)",
+      "raw": "q74vn[.]live",
+      "sheet": "TGR-STA-1030 (aka UNC6619)",
+      "cell": "B22",
+      "declaredType": "Domains",
+      "kind": "domain"
+    },
+    {
+      "actorId": "tgr-sta-1030",
+      "actorName": "TGR-STA-1030",
+      "actorLabel": "TGR-STA-1030 (aka UNC6619)",
+      "raw": "servgate[.]me",
+      "sheet": "TGR-STA-1030 (aka UNC6619)",
+      "cell": "B23",
+      "declaredType": "Domains",
+      "kind": "domain"
+    },
+    {
+      "actorId": "tgr-sta-1030",
+      "actorName": "TGR-STA-1030",
+      "actorLabel": "TGR-STA-1030 (aka UNC6619)",
+      "raw": "zamstats[.]me",
+      "sheet": "TGR-STA-1030 (aka UNC6619)",
+      "cell": "B24",
+      "declaredType": "Domains",
+      "kind": "domain"
+    },
+    {
+      "actorId": "tgr-sta-1030",
+      "actorName": "TGR-STA-1030",
+      "actorLabel": "TGR-STA-1030 (aka UNC6619)",
+      "raw": "zrheblirsy[.]me",
+      "sheet": "TGR-STA-1030 (aka UNC6619)",
+      "cell": "B25",
+      "declaredType": "Domains",
+      "kind": "domain"
+    },
+    {
+      "actorId": "tgr-sta-1030",
+      "actorName": "TGR-STA-1030",
+      "actorLabel": "TGR-STA-1030 (aka UNC6619)",
+      "raw": "66ec547b97072828534d43022d766e06c17fc1cafe47fbd9d1ffc22e2d52a9c0",
+      "sheet": "TGR-STA-1030 (aka UNC6619)",
+      "cell": "B26",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "tgr-sta-1030",
+      "actorName": "TGR-STA-1030",
+      "actorLabel": "TGR-STA-1030 (aka UNC6619)",
+      "raw": "23ee251df3f9c46661b33061035e9f6291894ebe070497ff9365d6ef2966f7fe",
+      "sheet": "TGR-STA-1030 (aka UNC6619)",
+      "cell": "B27",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "tgr-sta-1030",
+      "actorName": "TGR-STA-1030",
+      "actorLabel": "TGR-STA-1030 (aka UNC6619)",
+      "raw": "5175b1720fe3bc568f7857b72b960260ad3982f41366ce3372c04424396df6fe",
+      "sheet": "TGR-STA-1030 (aka UNC6619)",
+      "cell": "B28",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "tgr-sta-1030",
+      "actorName": "TGR-STA-1030",
+      "actorLabel": "TGR-STA-1030 (aka UNC6619)",
+      "raw": "358ca77ccc4a979ed3337aad3a8ff7228da8246eebc69e64189f930b325daf6a",
+      "sheet": "TGR-STA-1030 (aka UNC6619)",
+      "cell": "B29",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "tgr-sta-1030",
+      "actorName": "TGR-STA-1030",
+      "actorLabel": "TGR-STA-1030 (aka UNC6619)",
+      "raw": "293821e049387d48397454d39233a5a67d0ae06d59b7e5474e8ae557b0fc5b06",
+      "sheet": "TGR-STA-1030 (aka UNC6619)",
+      "cell": "B30",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "tgr-sta-1030",
+      "actorName": "TGR-STA-1030",
+      "actorLabel": "TGR-STA-1030 (aka UNC6619)",
+      "raw": "c876e6c074333d700adf6b4397d9303860de17b01baa27c0fa5135e2692d3d6f",
+      "sheet": "TGR-STA-1030 (aka UNC6619)",
+      "cell": "B31",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "tgr-sta-1030",
+      "actorName": "TGR-STA-1030",
+      "actorLabel": "TGR-STA-1030 (aka UNC6619)",
+      "raw": "b2a6c8382ec37ef15637578c6695cb35138ceab42ce4629b025fa4f04015eaf2",
+      "sheet": "TGR-STA-1030 (aka UNC6619)",
+      "cell": "B32",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "tgr-sta-1030",
+      "actorName": "TGR-STA-1030",
+      "actorLabel": "TGR-STA-1030 (aka UNC6619)",
+      "raw": "5ddeff4028ec407ffdaa6c503dd4f82fa294799d284b986e1f4181f49d18c9f3",
+      "sheet": "TGR-STA-1030 (aka UNC6619)",
+      "cell": "B33",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "tgr-sta-1030",
+      "actorName": "TGR-STA-1030",
+      "actorLabel": "TGR-STA-1030 (aka UNC6619)",
+      "raw": "182a427cc9ec22ed22438126a48f1a6cd84bf90fddb6517973bcb0bac58c4231",
+      "sheet": "TGR-STA-1030 (aka UNC6619)",
+      "cell": "B34",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "tgr-sta-1030",
+      "actorName": "TGR-STA-1030",
+      "actorLabel": "TGR-STA-1030 (aka UNC6619)",
+      "raw": "7808b1e01ea790548b472026ac783c73a033bb90bbe548bf3006abfbcb48c52d",
+      "sheet": "TGR-STA-1030 (aka UNC6619)",
+      "cell": "B35",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "tgr-sta-1030",
+      "actorName": "TGR-STA-1030",
+      "actorLabel": "TGR-STA-1030 (aka UNC6619)",
+      "raw": "9ed487498235f289a960a5cc794fa0ad0f9ef5c074860fea650e88c525da0ab4",
+      "sheet": "TGR-STA-1030 (aka UNC6619)",
+      "cell": "B36",
+      "declaredType": "Hash Value",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "185[.]238[.]251[.]244",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B2",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "206[.]237[.]1[.]201",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B3",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "206[.]238[.]179[.]242",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B4",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "103[.]30[.]76[.]206",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B5",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "149[.]104[.]23[.]171",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B6",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "154[.]211[.]89[.]5",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B7",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "164[.]155[.]231[.]64",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B8",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "185[.]238[.]251[.]38",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B9",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "185[.]238[.]251[.]46",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B10",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "206[.]237[.]0[.]251",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B11",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "206[.]238[.]179[.]172",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B12",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "206[.]238[.]76[.]121",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B13",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "206[.]238[.]196[.]155",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B14",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "206[.]238[.]199[.]21",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B15",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "104[.]233[.]140[.]135",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B16",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "134[.]122[.]176[.]156",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B17",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "141[.]11[.]149[.]124",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B18",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "chrome-online[.]site",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B19",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "times[.]windowstimes[.]online",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B20",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "dxzdq7un7c7hs[.]cloudfront[.]net",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B21",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "d3hg0xriyu9bjh[.]cloudfront[.]net",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B22",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "api[.]xwphd[.]com",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B23",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "bkp[.]windowstimes[.]me",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B24",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "times[.]windowstimes[.]me",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B25",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "image[.]windowstimes[.]online",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B26",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "images[.]windowstimes[.]online",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B27",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "0ac0568239f8978[.]ccega6r0yph8[.]com",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B28",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "784564141[.]ccega6r0yph8[.]com",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B29",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "c43f5d6e73a7eb[.]ccega6r0yph8[.]com",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B30",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "admin[.]668608[.]xyz",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B31",
+      "declaredType": "Domain",
+      "kind": "domain"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "4598d35d789db350008c2307febe18859221923fe9f1fd2fa61bccc8eca8828e",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B32",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "2fd5b4d1cb318b8cbd9c3a5df0ee0c248e8261a20f33110b221ae9cb8b1071ae",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B33",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "5c74a6e283b679c9a2e1e8dc74b0ac301f5fa4bd2b37a6c3af2ba4015b34a780",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B34",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "62ba281147ceeefca5bd15f58ac52125bc42b0e134a6fcb4bd90efdae0fce318",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B35",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "78eed41cec221edd4ffed223f2fd2271a96224fd1173ed685c8c0b274fe93029",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B36",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "b26458a0b60f4af597433fb7eff7b949ca96e59330f4e4bb85005e8bbcfa4f59",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B37",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "e82ecbe3823046a27d8c39cc0a4acb498f415549946c9ff0e241838b34ed5a21",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B38",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "3027a212272957298bf4d32505370fa63fb162d6a6a6ec091af9d7626317a858",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B39",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "d04904e32b5cb0f9b559855fac81d62c6ad0472dc443be02f08b6fe4a7d56f71",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B40",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "0f56c703e9b7ddeb90646927bac05a5c6d95308c8e13b88e5d4f4b572423e036",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B41",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "1d0b246f8d43442ea0eaecde5cfa7fcd8139a9ba93496cd82a8ac056f7393bcf",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B42",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "5060bcd360683d43dcde43676d908d5d10b5310e71f16c42529b103b91818d57",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B43",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "95fb0944a2348f1e326b4ce65b04a5b62e1587d90c40d3bb505dc93f5f61295a",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B44",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "b8c0d54f40d0c9deafa44860799a54a09c32cc795498bf0e9f2bef49fa056288",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B45",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "c04860e0ecce7d3a91c5358aecbafc495b2a9f0936dabf99db5f46457776687a",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B46",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "a134f4f4a8d5efd1529dfe83ba1084083da36fd3e78963e1d5d127f7649acb24",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B47",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "ad7848c78cfb589190a1363ee25c6db47dd04a577300a4fbe829ce5b71f0ff39",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B48",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "d8e272f50e1d699870a74f8cbed06a9371212c208bcfa8b3c992a4744e84ed87",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B49",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "c87f7e0ae64e11ef755083bde6b756c695d07c6b89633f6fb66cd96214bcd502",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B50",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "0916166f5cf72e5869aeb75331a46f9bf978fa328b08e13ee356dd7b0b13afba",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B51",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "15a61d74ba86155e9d4636b9f081452a530b6766cc59e950d557a21eab96d60a",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B52",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "3c50d4953e0f695d8e2849546dd0a4a9b8d06b3ab3d70d32e4181ca7f8c58b1e",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B53",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "d8364dc34ccece608beea861067fa31cae3f4ef0c3fcdf1804cc88d162c0ff15",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B54",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "edc9222aece9098ad636af351dd896ffee3360e487fda658062a9722edf02185",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B55",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "ffdb183742a3404c3756ba654ea8eb7983650cbf8fdc4e8a6514870e251f2915",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B56",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "8e53784a8600a6e6fcb61cf9a363a49c44fd97bf22cfec2948728ec622d817fc",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B57",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "03bc25ae7222a8142e06629d22c62900e9cd2554ff7d2b9d8836125c6c4fea8c",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B58",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "7787eca1528144693930458282ee26c39508a9014152d36efa3b8645c188964c",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B59",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "a4f8ffff81c13d2bc6ba5f0ded5ea31b73450ad1a0f42c592f1040d46263846a",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B60",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "acbd2ed341e3dab5d7f258afc098ca86be9916bca6b9d2624557100164a4df2e",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B61",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "bb6ab67ddbb74e7afb82bb063744a91f3fecf5fd0f453a179c0776727f6870c7",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B62",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "eb1df006c34463faf8325c52c2f132b62adaaff37afc0bd7ddf0274fa30e59d0",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B63",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "037bda8a7e324e378720ff143ca1810b95c78e74062913e9bc588aac9aa55483",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B64",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "038712505c782f6de7fd435805db35cd806da5132bd7b2f2b16b0c430b800f65",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B65",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "1572c35417c425433d03477d8e02784739337db9c26df25c0e6b2aa0444c0668",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B66",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "1b4660133c2f2125b1013a3fa22de51d60176052d7c1487c09630fee5582298a",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B67",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "2629de99f35a283ad44e8fea20a3b536187c8babb24f18763429390f77144128",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B68",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "2a5e8e3d02de6f13195ac962862e37918fa7ab9aa14d8fbe3eb9f2fb217b9517",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B69",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "2ea8980002af5ace6c34408626ac56b424ea0a2504ccd0281e09d560e8e05276",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B71",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "367aa34601606f4f09a496dfeed1d301b8b76643f976ed02960d9e85cce38595",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B72",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "3e2f9c3b76c3b4d932783faeb7ab25cfed3edd939f58659e0aa92fd46a6b1111",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B73",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "411005c29ff637fa65d20a1ffcb6877663e8c73c0ec67b09a9648df9647930a8",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B74",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "538e5a536714c0db69b4bb1ea6df421299e75e8c0b2c4644992ebd022c98cd65",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B75",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "54b0949e3771e1b1dd7eabdbaf2acffe5e527edafc4a5ffa6aaeb0a6047479f1",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B76",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "56a00f3f589909783b72ca6fe40d898f45d9787e94f4291a008259ff0a18b12c",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B77",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "613985e6cb0783fa378100d464065c0cfab636230ed76994d9daed6b19af3be1",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B78",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "687ca3726ef5168cc4e27ebb560ba649ec4967e44d24806c620f5d1337afa46c",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B79",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "6d9b34bec276a1351ef46e63829237c7352a2e64118fe072a650979557b421b9",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B80",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "6ecd637ec715709a21ae05c3917e7b33cc35ce2b77700c938d16897fcd0cd8ea",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B81",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "7ab4710efc9cee29c4c17c2d7b367ee528ca3070835bc961eb8481f4ef010ee8",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B82",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "84f3b5432a437a8319d81556cceb857609d2c5c9a1e4eb8dab61f528db59e83c",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B83",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "8550677e8ca53235c5eda21401e75ab495e418877e71149d1ae0c3ce247c3124",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B84",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "92e82fe79025aa9e68cae7b734de8c840ec7c6dd439f17abefe69354d4a8bd6e",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B85",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "b24316e81b6ebf954fab7a87a211554cde6986b239792610f8d234d05d2a2a1f",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B86",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "b2850795bd5be0e6556e20fa10160585def005c2a5cd8df2c345a662714bd815",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B87",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "ba114a9b775ccf8215f80094d353b06b3a9fd32e22167e4e06ba986a738ec518",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B88",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "bce9616ed0d829a05ce7df6c1fb90895a93772eb438ed7b2cc35407c34031666",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B89",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "dc27e0fabdbad970519d354a83f8c4791d2311dedb9e7ed3cee2d0f52078f000",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B90",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "ff724631dba8abe354c8742f09d88821237632e36c305ba4f1132a95880dde67",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B91",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "029c5914cedf8e79a647ab69ac08b7ea662c7608ea80cd8c42d07f1d9fe84c9b",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B92",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "0323aca727e12cbb4c492e3339f64969e46b3d300465af8dcdaf0e881aae1d0d",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B93",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "0bc2ac5aa152fe7ebb4225f09f691f456631845eab2d71d548bdffed681af3b8",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B94",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "0f7148bd9e74527c9da1a5913a04ee1b4c1c4ea75cab57539e6781e617b9dab0",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B95",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "0fda765ed7aba6aa92dca681ab7e93160fcc5caaa0afae815d34e33fa647673a",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B96",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "160dd63c6c58bd2a958c6b9e01c873c4192b6a4533197d7b506e49a04c5aef1c",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B97",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "21a832ac4c538652416124106b307026d9a8abb943501ff2ce3a14d5fdf2c08b",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B98",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "263ee8e9f8fbdb95ca8afb642e990f66c41e194110a70765f2abf7257e0790e3",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B99",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "268c2b3286bb079ec6b047fe17321c7a98b24bf36c16598998de4fc48b6bedf9",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B100",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "3b7b0b7dabe9fe77797ef944121f611d6eb69716a15942c6b58998fbfd6b13d9",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B101",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "475e1a46141efb13bae2e935e61a8731d466a53c1268ca54cd7ba3815b002256",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B102",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "4b49ec2d58a5a2726bd3f8aea4cb876fd24be3f0f44b2c2a5fed61424a7b5f05",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B103",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "4e1c1f94358a6402c69cca010fc2829514aeb77d11b33561469f0d0fdf64f989",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B104",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "6aa6250bf821907b7a2927086e0f5b8d759a81c620a3cc7cc45023f734dbac70",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B105",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "900a9e65bab0c31cefb8e144e4d43052d1b0699d8df05b695bfe4b3275747d0f",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B106",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "9144c7df6fbae476a8f288bbe002a5f83bbd58826dcea2e851f66c25ca568034",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B107",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "94ba2a1b5360a6799546999d8c528a064ddf76126b4478df8973ffdada2fdd62",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B108",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "b905802b0e600f2988fb4d16eaa6eec65ed3c5b9735b79dd9a00dfa4d7abe65e",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B109",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "ba65d71d06a8201d32edb98ca54149fb7662baac43d8ecd853c90d03f4320db0",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B110",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "c44d1a50eab5299fe20d742093df44a617eeee1e2e0a176bafd8ed95dd60c6c5",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B111",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "d3f0e0563269d23cfd1e54a16badd2e03d7826c364e2fb84ffe3d48b2a3738e9",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B112",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "e1e03d90eb8a65ed6d3b4ff16aed51443ecacba465ff1c96a6604c84b215fec8",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B113",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "026bda0dd43bb9b1fa988803837582abd3265b33a6932a82724312ecc550e7ba",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B114",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "057782a338549fdb031b21b6cf4bccdfead95f0b97f439f18cef1485b2d17677",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B115",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "0cad360457a42c0408d4e7ed9f4f0faf3d96ec2320c2cdd11b53d82de85b5428",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B116",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "114465c38e51d9cd15b84f5c57afd2ca5427ef71ece73d592c0f92f5bb69b237",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B117",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "11bab07f4dd49504f15a0d7bd4d3c57bf93c67939a200fb34d70f18219984c38",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B118",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "160911c246a25cae17454901fb2d7fb31e20dd0f5c12cbf686ffe24510f22ede",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B119",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "183fd2afead8af67f7b7e52c052a906aa089b76f3a734137a9fe3e71ebb56f06",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B120",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "18cb28c5c7beae394111cf867b4e3cd8e154ab7c7f3d91016e0ead5d90009ee3",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B121",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "2301d1efbe6f2cccabad1583fc2d9846b34117159c8576e550a799e91d80d176",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B122",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "24a7ce118461c264bf797a4632e8b83b11c7f16c4c6836057284751bc33d20f8",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B123",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "266d2307216788fcf174735535193c77488435b3da5f9b3867e714d94ae1f4e3",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B124",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "2c067b470ab3802719ad65ef1e721a3850933c1a9ebf3e97303a3164effb6f63",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B125",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "2efd13442f109790bdd5e1b33f706e60501546eb06d15a2aa8226458bbbd315e",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B126",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "3264a6fae4613963e5b559c956d7d0d48041b6e873a5162f6f0a5f942b1b6215",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B127",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "34903b66d9035ab84878b4a058f99b86852d55c4b69f8e3254f6097f3d0b674f",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B128",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "36aa5dc6c23669821204c7d18a714e360cf0ea2b6e48175ba89c7bbb01a3a1bb",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B129",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "3b50605e11ff66a370a0a2f99ebc6df09d589d107735004862178f661e051ed8",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B130",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "3be0b7d41d9fedfcbf5dd8147640f1d12c5693936910fcc76d7af99243056b94",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B131",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "3bd969b1b078a20c5a43bb50e7fc035e9c4af41f0c735d07524f770c0fb0ed22",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B132",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "3c248c1fbc3a03da1acb32a7aa932b130db31251aaa5880b6b94dc7cc2423f8e",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B133",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "49c71b594ba808832900316af90ab7cac3e9af825d5b7a081244913c8fed849f",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B134",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "4e10dfd43a25bcf34c545371bbb579c1d7c14a5df6b0a0bf513e306f4a19f7e9",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B135",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "512ad96221ddc5bb90228b719ac2badb999e43c129aa759b3619ae6ffea49c73",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B136",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "52af32ab127d9956c598e926e20abfddeff28cf8f6271bc60ea21cc074def08f",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B137",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "53a26d5e2b1ee5d2a8261843c1fe0c68632d6686222f11177bee9c572c485005",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B138",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "57fe3bc7b7d4e2f8b10869d735c95f53d6a85bd59dacd26292c2d6a089fc36b4",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B139",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "608a5144ae8ddec032854092da555eb9e29626465657c1c5cc3de0ada0bfea7e",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B140",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "62f734b99e5b690c12f339562c08e6a9168ad91c00bf4efc6c3f2d6c7a9677bd",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B141",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "67e5fe71333949e664d9fb1d9ac0081c106fabb9b8e141af9874b58c132ab9e7",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B142",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "6ddf5c9c790a3a4a536b75d46e6ff10edee2012c625d10fbb69a119b68643cef",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B143",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "70da3b1b49c0d6c660501a803026e5a5390bbea749b25b8b2ddffef8bb211ff6",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B144",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "7c56b87fbc92c9ff8bbd0f0979acb839eea8695c1fd18b731fdb0feca077fd4f",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B145",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "7df588daaa053890cebfc0ac09b3c6b64bac4523719bc88323af6cc7e64377ed",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B146",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "8019ea81df3933f933d94e2d7989b70f9aa8f4876d8103e79dc2fa9ae3cc87c2",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B147",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "853e735b64cac5c64d18b78b35dc4129551909b8ee3bdb1ad2b6ef75349f0108",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B148",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "8656a40ad826829fc90537ca0bbdbc2bb9d2e7d96e080f3fc4b5796e44c13881",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B149",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "8ce7e340773af5310bc851b5a9b848a72759fc33059a0d8cc5732a5f97766aa7",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B150",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "8e036e4c156fe5c51fbca42121b70dd77741b1ccdc1999867d5ca28fc4d57ae8",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B151",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "93d6f9f0172206779c753a4c486dda1de4aa17a5147e84c31203c694655cd8ab",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B152",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "961afc40bd120d3715d2fa333de19a83ab4c712092e9289c28e271ec778f4ea0",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B153",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "9c50cdfed01bb15b584c8871d5cf4dc506705839020fd0626305bf675bd912fc",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B154",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "a7a7004ed404980e56f3e9dd4b349a42b39d08b310d32c8ec7db8d55ee693a93",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B155",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "a8163c286a140dd67a8c97631d4ef5799f93de94a914c3ab1c3026e1688743fa",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B156",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "af2c6c59f98c5a172e071a38706255ee56e9e8f7b4a1c575593b862e60f8a2c4",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B157",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "b0269634a1d295d170e58d6c3c2cb86cd91dea2acd5f3dea9449df8ed0c889c2",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B158",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "b4caf6949964f75e8dd281ae2ab9947248120c680415b5f5b307532c1dc99b58",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B159",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "b61c22c6b74a546ee337b3a6cc2ee1fa9f3e92e93eced40fe7df27ffddc4c0fe",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B160",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "b905802b0e600f2988fb4d16eaa6eec65ed3c5b9735b79dd9a00dfa4d7abe65e",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B161",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "b93632280602502b9480abc7c4acd5c7398004197c4a6013ccd2a4ee4c599591",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B162",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "bc246e2508013cb3d8df5c21bac16ab3584e40b16b31647db31006877bc13db3",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B163",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "c2fdb76ec20047129d5f993917cae4a73b61204c531121a57a9121910910fbaf",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B164",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "c7137d350aaf2acc965763e380255e9fb63d6feefae4ed91c80b70ff022db855",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B165",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "c8f855c7b1456739d1c03c4225093475baba75cb49d3f1051ba4e40831e5ce84",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B166",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "cbb512c427297c2b67b83e459887b59e3171ad47a22a62d89f03a1eacab1ac42",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B167",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "ce98feac673b63a3c030c976c0dd4a0fba0cd5e124373b390b0f3c7fa761f95e",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B168",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "d1d957406e9177a1ab10bb5a4d2d4dfb3ac971c390f8383eeaa263bdf8038058",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B169",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "d6c3c83d8549c691972e8fe91277c579efe83b731d5a1669d42692b0b3a17980",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B170",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "d8d1635a515fd3afb2ccfbd2a82feb2c2150161872f3a4babd90146626fe8355",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B171",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "de9117872e6b32d01fe2e2ec54899641486a1ebb3439123aadea8d5388617eee",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B172",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "e5d34a8a39ae067efe12336732f43775fa8eaf86e0d7668816780d1db9821e5d",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B173",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "e9808c0e5ebba9aa2b2b5f856d1cb6965f6b5fa49e22dc423251786bb46ac2b7",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B174",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "ed8684894015e74ff5cf217cbda2f2036e7c9f573f9b0aa46e29e7ff8c13f11b",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B175",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "f29e98d60486472e80d2fac7afa7433bad74d69e25ba8b9533c3b23d6b6be9bd",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B176",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "f3bd3637ad90eae0bfa31c0735fa3bb2e0d7061f63456f7479948ce7e8cd7310",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B177",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "f3f1ac9e1739a840242c9c215080085af61500dbe7bfd01886fe972e0ca22a26",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B178",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "f55bb674f524ea72d91dba894ea5448ecf92aab7bceb0cf0025383483e72cc1f",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B179",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "f80313b4e2d743c94571a98d1672ffc3bc003209c6315ce2a22a9989aae051c2",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B180",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "f90e8f85f79cbff664ad3c4758f1bed8a6ebc2a712180d675ff560bea2b88c65",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B181",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "fc56184a160c0fbb3d2a98e5955dfad4e09e3a8db99f162199d9c1f419460984",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B182",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "09375c5edc56752d5b8d84cb433e6a2151a57b02938bb84e1e07deefbcede3aa",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B183",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "0c4015083a3eefa815d0f5310b112e7aff27199d38d5605f88a79dcab85db2b5",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B184",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "526610d0cf97982044b892731a7d47832893028c67e85c1ae04092c7e05dd827",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B185",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "bc647e05eea89ea9b5ec3ce728e3c039dd2abd17441e7c39cf130f292edd6efc",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B186",
+      "declaredType": "SHA-256",
+      "kind": "hash"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "198[.]252[.]108[.]29",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B2",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "5[.]2[.]75[.]227",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B3",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "158[.]255[.]211[.]42",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B4",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "103[.]25[.]60[.]137",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B5",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "5[.]230[.]67[.]166",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B6",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "92[.]118[.]190[.]163",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B7",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "5[.]230[.]67[.]22",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B8",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "45[.]138[.]172[.]23",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B9",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "5[.]2[.]72[.]165",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B10",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "5[.]2[.]70[.]111",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B11",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "92[.]118[.]190[.]165",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B12",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "83[.]171[.]239[.]231",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B13",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "46[.]30[.]189[.]247",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B14",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "79[.]141[.]165[.]219",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B15",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "172[.]96[.]189[.]194",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B16",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "203[.]9[.]150[.]233",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B17",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "190[.]211[.]254[.]170",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B18",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "5[.]230[.]67[.]191",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B19",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "92[.]118[.]190[.]118",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B20",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "5[.]252[.]179[.]18",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B21",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "5[.]182[.]206[.]168",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B22",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "103[.]199[.]16[.]131",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B23",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "194[.]180[.]191[.]8",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B24",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "185[.]225[.]17[.]85",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B25",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "185[.]225[.]17[.]46",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B26",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "134[.]255[.]235[.]156",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B27",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "194[.]180[.]174[.]223",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B28",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "91[.]208[.]52[.]78",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B29",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "62[.]113[.]255[.]106",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B30",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "45[.]131[.]66[.]28",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B31",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "94[.]158[.]245[.]204",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B32",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "92[.]118[.]190[.]122",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B33",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "5[.]252[.]179[.]197",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B34",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "2[.]56[.]245[.]21",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B35",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "45[.]89[.]127[.]244",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B36",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "91[.]208[.]52[.]217",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B37",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "103[.]199[.]16[.]30",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B38",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "185[.]225[.]17[.]227",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B39",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "94[.]158[.]245[.]67",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B40",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "185[.]225[.]19[.]92",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B41",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "185[.]243[.]115[.]154",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B42",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "91[.]208[.]52[.]58",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B43",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "213[.]170[.]133[.]190",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B44",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "213[.]170[.]133[.]173",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B45",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "45[.]159[.]48[.]19",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B46",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "5[.]255[.]103[.]63",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B47",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "103[.]199[.]17[.]124",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B48",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "94[.]158[.]245[.]32",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B49",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "45[.]159[.]48[.]193",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B50",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "45[.]147[.]228[.]127",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B51",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "185[.]158[.]114[.]118",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B52",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "5[.]252[.]178[.]129",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B53",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "62[.]113[.]245[.]81",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B54",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "212[.]83[.]46[.]186",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B55",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "185[.]163[.]45[.]140",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B56",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "104[.]128[.]189[.]34",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B57",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "155[.]94[.]160[.]234",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B58",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "185[.]163[.]45[.]42",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B59",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "185[.]163[.]45[.]92",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B60",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "45[.]89[.]127[.]246",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B61",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "91[.]200[.]103[.]211",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B62",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "185[.]243[.]112[.]90",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B63",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "94[.]158[.]245[.]66",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B64",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "185[.]163[.]47[.]254",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B65",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "46[.]30[.]188[.]169",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B66",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "193[.]19[.]119[.]141",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B67",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "185[.]163[.]45[.]6",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B68",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "193[.]142[.]58[.]139",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B69",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "92[.]118[.]190[.]160",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B70",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "96[.]9[.]211[.]165",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B71",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "96[.]9[.]211[.]156",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B72",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "45[.]159[.]48[.]22",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B73",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "185[.]225[.]19[.]142",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B74",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "185[.]248[.]100[.]149",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B75",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "5[.]181[.]156[.]244",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B76",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "45[.]89[.]127[.]240",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B77",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "5[.]181[.]156[.]107",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B78",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "185[.]163[.]45[.]63",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B79",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "212[.]83[.]46[.]184",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B80",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "5[.]252[.]195[.]161",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B81",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "45[.]86[.]163[.]49",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B82",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "185[.]163[.]45[.]46",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B83",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "94[.]158[.]245[.]188",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B84",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "91[.]208[.]52[.]215",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B85",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "45[.]86[.]163[.]115",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B86",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "45[.]86[.]162[.]75",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B87",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "45[.]155[.]173[.]197",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B88",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "5[.]252[.]195[.]55",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B89",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "5[.]252[.]195[.]27",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B90",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    },
+    {
+      "actorId": "sidewinder",
+      "actorName": "SideWinder",
+      "actorLabel": "SideWinder (aka APT-C-17)",
+      "raw": "5[.]2[.]79[.]135",
+      "sheet": "SideWinder (aka APT-C-17)",
+      "cell": "B91",
+      "declaredType": "IP Address",
+      "kind": "ip"
+    }
+  ],
+  "quarantine": [
+    {
+      "actorId": "earth-lamia",
+      "actorName": "Earth Lamia",
+      "actorLabel": "Earth Lamia (China-nexus)",
+      "raw": "2a62393c3b2e97cdbd03181d4e4cf699d4511c9c4ed8ff122f05eb919cc",
+      "sheet": "Earth Lamia (China-nexus)",
+      "cell": "B70",
+      "declaredType": "SHA-256",
+      "reason": "Panjang atau format hash tidak sesuai jenis yang dinyatakan."
+    }
+  ]
+}

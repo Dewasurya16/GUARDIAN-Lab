@@ -240,7 +240,7 @@ export function ApprovalsClient() {
                   </div>
                 ) : null}
 
-                <div className="mt-4 flex flex-wrap items-center gap-2">
+                <div data-assistant="off" className="mt-4 flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     disabled={!isPending}
@@ -277,6 +277,7 @@ export function ApprovalsClient() {
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm"
           role="dialog"
+          data-assistant="off"
           aria-modal="true"
           aria-labelledby="hitl-dialog-heading"
         >

@@ -86,6 +86,10 @@ export interface OsintPhishingResult {
   riskScore: number;
   verdict: IocVerdict;
   warnings: string[];
+  lookupStatus?: {
+    dns: "ok" | "empty" | "partial" | "error" | "skipped";
+    rdap: "ok" | "error" | "skipped";
+  };
 }
 
 export interface OsintPhishingInput {

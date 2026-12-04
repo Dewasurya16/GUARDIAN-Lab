@@ -88,6 +88,7 @@ export const ServerEnvSchema = PublicEnvSchema.extend({
   VIRUSTOTAL_API_KEY: OptionalSecretSchema,
   GOOGLE_SAFE_BROWSING_API_KEY: OptionalSecretSchema,
   ABUSECH_AUTH_KEY: OptionalSecretSchema,
+  ABUSEIPDB_API_KEY: OptionalSecretSchema,
   URLSCAN_API_KEY: OptionalSecretSchema,
   SCANNER_TIMEOUT_MS: z.coerce.number().int().positive().default(12_000),
 

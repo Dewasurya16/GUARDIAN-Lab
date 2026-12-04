@@ -1,5 +1,6 @@
 "use client";
 
+import { PrefillNotice, useAssistantPrefill } from "@/features/assistant/use-prefill";
 import { useCallback, useEffect, useState, type ChangeEvent, type DragEvent, type FormEvent } from "react";
 import {
   MalwareWorkspace,
@@ -125,6 +126,10 @@ function QueueDispatchWorkspace({
     "PermitRootLogin yes\nPasswordAuthentication yes\nPermitEmptyPasswords no\nMaxAuthTries 6\nnet.ipv4.ip_forward = 1\nnet.ipv4.tcp_syncookies = 1\nkernel.randomize_va_space = 2\nufw status: inactive",
   );
   const [packagesCsv, setPackagesCsv] = useState("openssh-server@1:8.9p1-3ubuntu0.1");
+  const prefilled = useAssistantPrefill(params => {
+    if (moduleSlug === "web-security" && params.get("url")) setTargetUrl(params.get("url")!);
+    if (moduleSlug === "os-hardening" && params.get("hostname")) setHostname(params.get("hostname")!);
+  });
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -340,6 +345,7 @@ function QueueDispatchWorkspace({
 
   return (
     <div className="space-y-6">
+      <PrefillNotice show={prefilled} />
       <div>
         <p className="font-mono-data text-xs font-semibold tracking-[0.2em] text-teal-400 uppercase">
           {info.code}
@@ -615,7 +621,7 @@ function QueueDispatchWorkspace({
         ) : null}
 
         <button
-          type="submit"
+          type="submit" data-assistant-action="run" data-assistant-label="Kirim pemindaian ke antrean"
           disabled={submitting}
           className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-teal-500 px-5 py-2 text-sm font-bold text-slate-950 transition hover:bg-teal-400 disabled:opacity-60"
         >

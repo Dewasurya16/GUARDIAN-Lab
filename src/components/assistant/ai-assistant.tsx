@@ -1,0 +1,444 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ASSISTANT_PERSONA } from "@/features/assistant/persona";
+import { COMMAND_PREFIX, dictationCommand, formatDictation } from "@/features/assistant/spoken";
+import { adjacentField, dictateInto, editField, fieldInfo, fillField, findField, focusField, isEligibleField, pressControl, pressRun, snapshotPage, type FieldInfo } from "./page-awareness";
+
+interface Result { id: string; title: string; href: string; description: string }
+interface Action { type: "open" | "fill"; href: string; title: string; fields: { label: string; value: string }[] }
+interface Reply {
+  reply?: string; results?: Result[]; action?: Action | null; pageFill?: { fields: { id: string; label: string; value: string }[] } | null;
+  run?: { id: string; label: string } | null; press?: { id: string; label: string; confirm: boolean } | null; focus?: { id: string; label: string } | null;
+  memory?: { saved: string[]; forgotten: number }; end?: boolean; error?: string;
+  /** Server tool (GUARDIAN MCP): result, background job, or paid call awaiting "ya". */
+  tool?: { name: string; status: "ok" | "job" | "confirm" | "denied" | "limited" | "error" | "approval"; spoken: string; jobId?: string; confirmationId?: string; href?: string } | null;
+}
+interface Turn { role: "user" | "assistant"; text: string }
+interface Pending { kind: "run" | "control" | "tool"; id: string; label: string }
+interface ResultLink { href: string; label: string }
+type Status = "off" | "starting" | "listening" | "thinking" | "speaking";
+
+// Minimal Web Speech API typings (Chrome/Edge expose webkitSpeechRecognition).
+interface RecognitionEvent { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }
+interface Recognition { lang: string; interimResults: boolean; continuous: boolean; maxAlternatives: number;
+  start(): void; abort(): void;
+  onstart: (() => void) | null;
+  onresult: ((e: RecognitionEvent) => void) | null; onend: (() => void) | null; onerror: ((e: { error: string }) => void) | null }
+type RecognitionCtor = new () => Recognition;
+const recognitionCtor = (): RecognitionCtor | null => typeof window === "undefined" ? null
+  : ((window as unknown as { SpeechRecognition?: RecognitionCtor }).SpeechRecognition
+    ?? (window as unknown as { webkitSpeechRecognition?: RecognitionCtor }).webkitSpeechRecognition ?? null);
+
+const VOICE_KEY = "guardian-voice-on", HISTORY_KEY = "guardian-voice-history", ARRIVE_KEY = "guardian-voice-arrive";
+const read = (key: string) => { try { return sessionStorage.getItem(key); } catch { return null; } };
+const write = (key: string, value: string | null) => { try { if (value === null) sessionStorage.removeItem(key); else sessionStorage.setItem(key, value); } catch { /* storage unavailable */ } };
+const YES = /^(ya|iya|yes|oke|ok|lanjut|lanjutkan|jalankan|tekan|benar|betul|silakan|boleh)\b/i;
+const NO = /^(tidak|jangan|batal|batalkan|stop|cancel|bukan|nanti)\b/i;
+const STOP = /\b(matikan|nonaktifkan|tutup|hentikan)\s+(asisten|mikrofon|suara)\b|^(berhenti|selesai)$/i;
+const REPEAT = /^(ulangi|apa tadi|coba ulangi)\b/i;
+const PICK_FIELD = /^(?:pilih|fokus(?: ke)?|pindah ke|dikte(?: ke)?|ketik(?: di)?)\s+(?:kolom|isian)\s+(.+)$/i;
+const SCROLL = /^(?:gulir|scroll|geser)\s+(?:ke\s+)?(bawah|atas)$/i;
+const BACK = /^(kembali|halaman sebelumnya|mundur)$/i;
+const RUN_ALONE = /^(jalankan|mulai|mulai analisis|kirim|proses)$/i;
+const OPEN_RESULT = /^(?:buka|tampilkan|lihat)\s+(?:hasil(?:nya)?|detail(?:nya)?|grafnya|graph(?:nya)?)(?:\s+lengkap)?$/i;
+
+/**
+ * Voice-only assistant and voice input for the app.
+ * - Commands go to the AI with a snapshot of the page (fill, run, press tabs/buttons, navigate, memory).
+ * - Dictation: when a field is active (clicked, or "pilih kolom email", or chosen by the AI), what you
+ *   say is typed straight into it; "hapus", "kolom berikutnya", "selesai", or "Nara, …" for commands.
+ * - Analysis runs and non-UI buttons always need a spoken "ya"; HITL/delete/logout are never pressed.
+ */
+export function AiAssistant({ signedIn }: { signedIn: boolean }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [status, setStatus] = useState<Status>("off");
+  const [heard, setHeard] = useState("");
+  const [said, setSaid] = useState("");
+  const [pending, setPending] = useState<Pending | null>(null);
+  const [dictation, setDictationState] = useState<FieldInfo | null>(null);
+  const [results, setResults] = useState<Result[]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [supported, setSupported] = useState(true);
+  const [showLogin, setShowLogin] = useState(false);
+  const [memoryOpen, setMemoryOpen] = useState(false);
+  const [facts, setFacts] = useState<{ text: string; savedAt: string }[] | null>(null);
+  const [link, setLink] = useState<ResultLink | null>(null);
+  const [jobs, setJobs] = useState<string[]>([]);
+  const active = useRef(false);
+  const session = useRef(0);
+  const recognition = useRef<Recognition | null>(null);
+  const listenRetry = useRef<number | null>(null);
+  const networkFailures = useRef(0);
+  const cancelSpeech = useRef<(() => void) | null>(null);
+  const history = useRef<Turn[]>([]);
+  const pendingRef = useRef<Pending | null>(null);
+  const dictationRef = useRef<FieldInfo | null>(null);
+  const lastReply = useRef("");
+  const linkRef = useRef<ResultLink | null>(null);
+  const handleRef = useRef<(utterance: string) => Promise<void>>(async () => {});
+
+  useEffect(() => { setSupported(!!recognitionCtor()); }, []);
+  const remember = (turn: Turn) => { history.current = [...history.current, turn].slice(-12); write(HISTORY_KEY, JSON.stringify(history.current)); };
+  const setPendingAction = (next: Pending | null) => { pendingRef.current = next; setPending(next); };
+  const setDictation = (field: FieldInfo | null) => { dictationRef.current = field; setDictationState(field); };
+
+  const cancelListening = useCallback(() => {
+    if (listenRetry.current !== null) {
+      window.clearTimeout(listenRetry.current);
+      listenRetry.current = null;
+    }
+    const current = recognition.current;
+    // Aborting can emit end/error events. They no longer own this turn.
+    recognition.current = null;
+    current?.abort();
+  }, []);
+
+  const speak = useCallback((message: string) => new Promise<void>(resolve => {
+    cancelListening();
+    cancelSpeech.current?.();
+    setSaid(message); lastReply.current = message;
+    const synth = window.speechSynthesis;
+    if (!synth || typeof SpeechSynthesisUtterance === "undefined") { resolve(); return; }
+
+    let utterance: SpeechSynthesisUtterance;
+    try {
+      utterance = new SpeechSynthesisUtterance(message.slice(0, 500));
+      utterance.lang = "id-ID";
+      const voice = synth.getVoices().find(v => v.lang?.toLowerCase().startsWith("id"));
+      if (voice) utterance.voice = voice;
+    } catch { resolve(); return; }
+
+    const finish = () => {
+      if (cancelSpeech.current !== cancel) return;
+      window.clearTimeout(timeout);
+      cancelSpeech.current = null;
+      resolve();
+    };
+    const cancel = () => { finish(); synth.cancel(); };
+    // If playback is blocked or never starts, get back to listening promptly.
+    let timeout = window.setTimeout(cancel, 2000);
+    cancelSpeech.current = cancel;
+    utterance.onstart = () => {
+      if (cancelSpeech.current !== cancel) return;
+      window.clearTimeout(timeout);
+      timeout = window.setTimeout(cancel, 20000);
+      setStatus("speaking");
+    };
+    utterance.onend = finish;
+    utterance.onerror = finish;
+    setStatus("starting");
+    try { synth.speak(utterance); } catch { finish(); }
+  }), [cancelListening]);
+
+  const stop = useCallback((message?: string) => {
+    const stoppedSession = ++session.current;
+    active.current = false; write(VOICE_KEY, null); setPendingAction(null); setDictation(null);
+    cancelListening();
+    if (message) void speak(message).then(() => { if (session.current === stoppedSession) setStatus("off"); });
+    else { cancelSpeech.current?.(); setStatus("off"); }
+  }, [cancelListening, speak]);
+
+  const listen = useCallback(() => {
+    const Ctor = recognitionCtor();
+    if (!Ctor || !active.current || recognition.current || cancelSpeech.current) return;
+    if (listenRetry.current !== null) {
+      window.clearTimeout(listenRetry.current);
+      listenRetry.current = null;
+    }
+    const fail = (message: string) => { stop(); setNotice(message); };
+    const r = new Ctor();
+    r.lang = "id-ID"; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
+    let heardSpeech = false;
+    const retry = (message: string, delay = 300) => {
+      cancelListening();
+      setNotice(message);
+      setStatus("starting");
+      listenRetry.current = window.setTimeout(listen, delay);
+    };
+    r.onstart = () => { if (recognition.current === r) setStatus("listening"); };
+    r.onresult = event => {
+      if (recognition.current !== r) return;
+      const results = Array.from(event.results);
+      const transcript = results.map(result => result[0]?.transcript.trim()).filter(Boolean).join(" ");
+      if (transcript) { heardSpeech = true; setHeard(transcript); setNotice(null); }
+
+      const utterance = results.filter(result => result.isFinal).map(result => result[0]?.transcript.trim()).filter(Boolean).join(" ");
+      if (!utterance) return;
+      networkFailures.current = 0;
+      // A final transcript is ready now; do not wait for the browser to close the mic.
+      cancelListening();
+      setStatus("thinking");
+      void handleRef.current(utterance);
+    };
+    r.onerror = e => {
+      if (recognition.current !== r) return;
+      if (e.error === "no-speech") { retry("Belum ada ucapan terdeteksi. Silakan bicara lagi."); return; }
+      if (e.error === "network") {
+        if (++networkFailures.current === 1) retry("Layanan pengenalan suara terputus. Mencoba menyambung kembali…", 1000);
+        else fail("Layanan pengenalan suara tidak dapat dihubungi. Periksa koneksi internet lalu aktifkan mikrofon lagi.");
+        return;
+      }
+      if (e.error === "not-allowed" || e.error === "service-not-allowed") { fail("Akses pengenalan suara ditolak. Periksa izin mikrofon di browser dan sistem, lalu coba lagi."); return; }
+      if (e.error === "audio-capture") { fail("Mikrofon tidak ditemukan. Hubungkan mikrofon lalu coba lagi."); return; }
+      if (e.error === "language-not-supported") { fail("Pengenalan suara bahasa Indonesia tidak tersedia di browser ini. Coba Google Chrome atau Microsoft Edge."); return; }
+      fail("Pengenalan suara berhenti. Aktifkan mikrofon untuk mencoba lagi.");
+    };
+    r.onend = () => {
+      if (recognition.current !== r) return;
+      recognition.current = null;
+      retry(heardSpeech ? "Ucapan belum dikenali sepenuhnya. Silakan ulangi." : "Belum ada ucapan terdeteksi. Silakan bicara lagi.");
+    };
+    recognition.current = r;
+    setStatus("starting");
+    try { r.start(); }
+    catch { fail("Mikrofon tidak dapat dimulai. Tekan tombol mikrofon untuk mencoba lagi."); }
+  }, [cancelListening, stop]);
+
+  const navigate = useCallback((href: string, announce: string) => {
+    if (href.startsWith("/#") && window.location.pathname === "/") { document.getElementById(href.slice(2))?.scrollIntoView({ behavior: "smooth" }); return false; }
+    write(ARRIVE_KEY, announce); router.push(href); return true;
+  }, [router]);
+
+  // Clicking/tabbing into a field during a voice session makes it the dictation target.
+  useEffect(() => {
+    const onFocus = (event: FocusEvent) => {
+      if (!active.current || !isEligibleField(event.target as Element)) return;
+      const info = fieldInfo(event.target as HTMLInputElement);
+      if (dictationRef.current?.id !== info.id) setDictation(info);
+    };
+    document.addEventListener("focusin", onFocus);
+    return () => document.removeEventListener("focusin", onFocus);
+  }, []);
+  useEffect(() => { setDictation(null); }, [pathname]);
+  useEffect(() => { linkRef.current = link; }, [link]);
+
+  /** Ask the server (Responses API agent) with the page snapshot and short-term history. */
+  const ask = useCallback(async (payload: { event?: "start" | "confirm"; message?: string; confirmationId?: string }): Promise<Reply> => {
+    const greeting = payload.event === "start";
+    try {
+      const response = await fetch("/api/assistant", { method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(greeting ? 4000 : 35000),
+        body: JSON.stringify({ ...payload, history: payload.event ? history.current.slice(-10) : history.current.slice(-11, -1), context: snapshotPage(dictationRef.current?.id ?? null) }) });
+      const body = await response.json() as Reply;
+      if (response.ok) return body;
+      return greeting ? {} : { reply: body.error ?? "Asisten belum dapat memproses perintah." };
+    } catch { return greeting ? {} : { reply: "Asisten tidak dapat dihubungi. Coba lagi." }; }
+  }, []);
+
+  const loadMemory = useCallback(async () => {
+    try { const r = await fetch("/api/assistant/memory", { cache: "no-store" }); const body = await r.json() as { facts?: { text: string; savedAt: string }[] }; setFacts(body.facts ?? []); }
+    catch { setFacts([]); }
+  }, []);
+  const clearMemory = useCallback(async () => {
+    try { await fetch("/api/assistant/memory", { method: "DELETE" }); } catch { /* ignore */ }
+    setFacts([]); setNotice("Memori jangka panjang dihapus.");
+  }, []);
+
+  const say = useCallback(async (message: string) => {
+    const turn = session.current;
+    await speak(message);
+    if (session.current === turn) listen();
+  }, [speak, listen]);
+
+  /** Background jobs (e.g. identity OSINT): poll until done, then announce the result. */
+  const watchJob = useCallback((jobId: string) => {
+    setJobs(list => [...list, jobId]);
+    const started = Date.now();
+    const poll = async () => {
+      let body: { status?: string; spoken?: string; href?: string } = {};
+      try { const r = await fetch(`/api/assistant/jobs/${encodeURIComponent(jobId)}`, { cache: "no-store" }); body = await r.json() as typeof body; if (!r.ok) body = { status: "failed", spoken: (body as { error?: string }).error }; }
+      catch { body = {}; }
+      if (body.status === "running" || !body.status) { if (Date.now() - started < 6 * 60_000) { setTimeout(() => void poll(), 4000); return; } body = { status: "failed", spoken: "Proses belum selesai setelah enam menit. Periksa lagi nanti." }; }
+      setJobs(list => list.filter(j => j !== jobId));
+      if (body.href) setLink({ href: body.href, label: "Buka hasil lengkap" });
+      const message = body.spoken ?? "Proses selesai.";
+      remember({ role: "assistant", text: message });
+      if (!active.current) { setNotice(message); return; }
+      await say(`${message}${body.href ? " Ucapkan buka hasil untuk melihat detailnya." : ""}`);
+    };
+    setTimeout(() => void poll(), 4000);
+  }, [say]);
+
+  /** Apply a server-tool outcome; returns extra text to append to the reply. */
+  const applyTool = useCallback((tool: NonNullable<Reply["tool"]>): string => {
+    if (tool.href && tool.status !== "job") setLink({ href: tool.href, label: tool.status === "approval" ? "Buka halaman Persetujuan" : "Buka di halaman modul" });
+    if (tool.status === "job" && tool.jobId) watchJob(tool.jobId);
+    if (tool.status === "confirm" && tool.confirmationId) { setPendingAction({ kind: "tool", id: tool.confirmationId, label: tool.name.replace(/_/g, " ") }); return " Katakan ya untuk melanjutkan, atau batal."; }
+    return "";
+  }, [watchJob]);
+
+  /** Dictation mode: the utterance is typed into the active field (or is an editing command). Returns false to hand it to the AI. */
+  const dictate = useCallback(async (utterance: string, field: FieldInfo): Promise<boolean> => {
+    if (COMMAND_PREFIX.test(utterance) || RUN_ALONE.test(utterance.trim())) return false;
+    const command = dictationCommand(utterance);
+    remember({ role: "user", text: command ? `(perintah dikte: ${command})` : `(mendikte ke kolom ${field.label})` });
+    if (command === "done") { setDictation(null); (document.activeElement as HTMLElement | null)?.blur?.(); await say("Dikte selesai."); return true; }
+    if (command === "next" || command === "previous") {
+      const next = adjacentField(field.id, command === "next" ? 1 : -1);
+      if (next) { setDictation(next); await say(`Kolom ${next.label}.`); } else await say("Tidak ada kolom lain.");
+      return true;
+    }
+    if (command) { const ok = editField(field.id, command); await say(ok ? (command === "clear" ? "Kolom dikosongkan." : command === "newline" ? "Baris baru." : "Kata terakhir dihapus.") : "Perintah tidak berlaku untuk kolom ini."); return true; }
+    const value = formatDictation(field.type, field.label, utterance);
+    if (!value || !dictateInto(field.id, value)) { setDictation(null); return false; }
+    // Short identifiers are read back so the user can verify them without looking.
+    if (field.type !== "textarea" && value.length <= 60) await say(value.replace(/\./g, " titik ").replace(/@/g, " et ")); else listen();
+    return true;
+  }, [say, listen]);
+
+  /** One utterance → local commands / confirmation / dictation, or the AI with the current page snapshot. */
+  const handle = useCallback(async (raw: string) => {
+    const turn = session.current;
+    setHeard(raw);
+    const field = dictationRef.current;
+    if (field && dictationCommand(raw) === "done") { await dictate(raw, field); return; }
+    if (STOP.test(raw)) { stop("Asisten suara dimatikan."); return; }
+    if (REPEAT.test(raw) && lastReply.current) { await say(lastReply.current); return; }
+
+    // Spoken confirmation for runs and non-UI buttons.
+    const waiting = pendingRef.current;
+    if (waiting && YES.test(raw)) {
+      setPendingAction(null); remember({ role: "user", text: raw });
+      if (waiting.kind === "control") { const kind = pressControl(waiting.id); await say(kind ? `${waiting.label} ditekan.` : "Tombol itu tidak lagi tersedia."); return; }
+      if (waiting.kind === "tool") {
+        setStatus("thinking");
+        const confirmed = await ask({ event: "confirm", confirmationId: waiting.id });
+        if (session.current !== turn) return;
+        const reply = (confirmed.reply ?? "Baik.") + (confirmed.tool ? applyTool(confirmed.tool) : "");
+        remember({ role: "assistant", text: reply }); await say(reply); return;
+      }
+      const pressed = pressRun(waiting.id);
+      if (!pressed.started) { await say("Tombol belum dapat ditekan. Periksa apakah semua kolom wajib sudah terisi."); return; }
+      setDictation(null);
+      await say(`Menjalankan ${waiting.label}. Saya kabari saat selesai.`);
+      void pressed.done.then(async outcome => {
+        if (session.current !== turn) return;
+        await say(outcome === "finished" ? "Proses selesai. Ucapkan bacakan hasil untuk ringkasannya." : "Proses masih berjalan lebih dari lima menit. Periksa halaman untuk status terbaru.");
+      });
+      return;
+    }
+    if (waiting && NO.test(raw)) { setPendingAction(null); remember({ role: "user", text: raw }); await say("Baik, dibatalkan."); return; }
+    if (waiting) setPendingAction(null);
+
+    // Local, instant commands.
+    const pick = PICK_FIELD.exec(raw.trim());
+    if (pick) { const found = findField(pick[1]!); if (found) { setDictation(found); remember({ role: "user", text: raw }); await say(`Kolom ${found.label}. Silakan bicara.`); return; } }
+    const scroll = SCROLL.exec(raw.trim());
+    if (scroll) { window.scrollBy({ top: (scroll[1]!.toLowerCase() === "bawah" ? 1 : -1) * window.innerHeight * 0.8, behavior: "smooth" }); listen(); return; }
+    if (BACK.test(raw.trim())) { write(ARRIVE_KEY, "Kembali ke halaman sebelumnya."); router.back(); return; }
+    if (OPEN_RESULT.test(raw.trim()) && linkRef.current) { const target = linkRef.current; setLink(null); remember({ role: "user", text: raw }); if (navigate(target.href, "Hasil lengkap terbuka.")) return; listen(); return; }
+
+    // Dictation into the active field.
+    if (field && await dictate(raw, field)) return;
+    const utterance = raw.replace(COMMAND_PREFIX, "").trim() || raw;
+
+    remember({ role: "user", text: utterance });
+    setStatus("thinking");
+    const body = await ask({ message: utterance });
+    if (session.current !== turn) return;
+    if (body.memory?.saved.length) setNotice(`Diingat: ${body.memory.saved.join("; ")}`);
+    else if (body.memory?.forgotten) setNotice(`${body.memory.forgotten} memori dihapus.`);
+    if (memoryOpen && body.memory) void loadMemory();
+    if (body.end) { remember({ role: "assistant", text: body.reply ?? "" }); stop(body.reply || "Sampai jumpa."); return; }
+    setResults(body.results ?? []);
+    const toolNote = body.tool ? applyTool(body.tool) : "";
+    const filled = (body.pageFill?.fields ?? []).filter(f => fillField(f.id, f.value));
+    let reply = (body.reply ?? "Maaf, saya belum mengerti.") + toolNote;
+    if (body.pageFill?.fields.length && filled.length < body.pageFill.fields.length) reply += " Sebagian kolom tidak dapat diisi.";
+    if (body.focus) { const info = focusField(body.focus.id); setDictation(info); if (info && !/dikte|bicara|sebutkan|ucapkan/i.test(reply)) reply += ` Silakan dikte isi ${info.label}.`; }
+    if (body.run) { setPendingAction({ kind: "run", ...body.run }); reply += " Katakan ya untuk menjalankan, atau batal."; }
+    else if (body.press?.confirm) { setPendingAction({ kind: "control", id: body.press.id, label: body.press.label }); reply += ` Katakan ya untuk menekan ${body.press.label}, atau batal.`; }
+    else if (body.press && !pressControl(body.press.id)) reply = "Tombol itu tidak dapat ditekan sekarang.";
+    remember({ role: "assistant", text: reply });
+    await speak(reply);
+    if (session.current !== turn) return;
+    if (body.action) { if (navigate(body.action.href, body.action.type === "fill" ? `Halaman ${body.action.title} terbuka dan kolom sudah terisi. Ucapkan jalankan untuk memulai.` : `Halaman ${body.action.title} terbuka.`)) return; }
+    else if (body.results?.length === 1 && !body.run && !filled.length && !body.press && !body.focus) { if (navigate(body.results[0]!.href, `Halaman ${body.results[0]!.title} terbuka.`)) return; }
+    listen();
+  }, [speak, say, listen, stop, navigate, ask, dictate, memoryOpen, loadMemory, router, applyTool]);
+  useEffect(() => { handleRef.current = handle; }, [handle]);
+
+  const start = useCallback(async (greeting?: string, resumed = false) => {
+    if (!signedIn) { setShowLogin(true); return; }
+    if (!window.isSecureContext) { setNotice("Mikrofon memerlukan HTTPS atau localhost. Buka aplikasi melalui salah satu alamat tersebut."); return; }
+    if (!recognitionCtor()) { setSupported(false); return; }
+    const turn = ++session.current;
+    cancelListening();
+    cancelSpeech.current?.();
+    networkFailures.current = 0;
+    active.current = true; write(VOICE_KEY, "1");
+    setNotice(null);
+    setHeard("");
+    setSaid("");
+    setStatus("starting");
+    try { history.current = (JSON.parse(read(HISTORY_KEY) ?? "[]") as Turn[]).slice(-12); } catch { history.current = []; }
+    const where = snapshotPage().title || document.title;
+    let hello = greeting || (resumed ? `Anda sekarang di halaman ${where}.` : "");
+    if (!hello) {
+      // Personal greeting from the AI (personality + long-term memory + current page).
+      hello = (await ask({ event: "start" })).reply || ASSISTANT_PERSONA.fallbackGreeting;
+      if (session.current !== turn) return;
+      remember({ role: "assistant", text: hello });
+    }
+    // A field that already has the cursor becomes the dictation target.
+    if (isEligibleField(document.activeElement)) setDictation(fieldInfo(document.activeElement));
+    await say(hello);
+  }, [signedIn, cancelListening, say, ask]);
+
+  // Continue the voice session after a navigation started by the assistant.
+  useEffect(() => {
+    if (!signedIn || read(VOICE_KEY) !== "1" || !recognitionCtor()) return;
+    const arrive = read(ARRIVE_KEY); write(ARRIVE_KEY, null);
+    const timer = setTimeout(() => {
+      if (read(VOICE_KEY) === "1") void start(arrive ?? undefined, true);
+    }, 700);
+    return () => clearTimeout(timer);
+  }, [signedIn, pathname, start]);
+  useEffect(() => () => {
+    active.current = false;
+    session.current++;
+    cancelListening();
+    cancelSpeech.current?.();
+  }, [cancelListening]);
+
+  const on = status !== "off";
+  const label = { off: "Ketuk untuk bicara", starting: "Menyiapkan asisten…", listening: dictation ? "Mendikte…" : "Mendengarkan…", thinking: "Memproses…", speaking: "Berbicara…" }[status];
+  return <div data-assistant-panel className="fixed right-4 bottom-4 z-[60] flex flex-col items-end gap-3">
+    {on || showLogin || notice || !supported ? <section aria-live="polite" aria-label="Asisten suara" className="w-[min(360px,calc(100vw-2rem))] rounded-2xl border border-slate-700 bg-[#0b1220]/95 p-4 text-sm text-slate-100 shadow-2xl backdrop-blur">
+      <div className="flex items-center justify-between gap-2"><p className="font-bold">{ASSISTANT_PERSONA.name} <span className="font-normal text-slate-400">· Asisten Suara</span></p>
+        <span className={`text-xs ${status === "listening" ? "text-rose-300" : status === "thinking" ? "text-amber-200" : "text-teal-200"}`}>{label}</span></div>
+      {showLogin && !signedIn ? <div className="mt-3 space-y-2"><p className="text-amber-200">Login diperlukan untuk memakai asisten suara.</p>
+        <Link href="/login" className="inline-flex min-h-10 items-center rounded-xl bg-teal-400 px-4 font-bold text-slate-950 hover:bg-teal-300">Masuk</Link></div> : null}
+      {!supported ? <p className="mt-3 text-amber-200">Browser ini tidak mendukung pengenalan suara. Gunakan Google Chrome atau Microsoft Edge.</p> : null}
+      {notice ? <p className="mt-3 text-amber-200">{notice}</p> : null}
+      {on && dictation ? <div className="mt-3 rounded-lg border border-teal-400/40 bg-teal-400/10 px-3 py-2 text-xs text-teal-100">
+        <div className="flex items-center justify-between gap-2"><span>✎ Dikte ke: <strong>{dictation.label}</strong></span>
+          <button type="button" onClick={() => setDictation(null)} className="font-semibold text-teal-200 underline hover:text-white">Selesai</button></div>
+        <p className="mt-1 text-[11px] text-teal-200/80">Ucapan diketik ke kolom ini. &quot;hapus&quot;, &quot;kosongkan&quot;, &quot;kolom berikutnya&quot;, &quot;selesai&quot;, atau awali dengan &quot;Nara,&quot; untuk perintah.</p>
+      </div> : null}
+      {heard ? <p className="mt-3 text-xs text-slate-400">Anda: <span className="text-slate-200">{heard}</span></p> : null}
+      {said ? <p className="mt-2 text-teal-100">{said}</p> : null}
+      {pending ? <p className="mt-3 rounded-lg border border-amber-300/40 bg-amber-300/10 px-3 py-2 text-xs text-amber-100">Menunggu konfirmasi suara: <strong>{pending.label}</strong>. Ucapkan &quot;ya&quot; atau &quot;batal&quot;.</p> : null}
+      {jobs.length ? <p className="mt-3 animate-pulse text-xs text-amber-200">⏳ {jobs.length} proses berjalan di latar. Saya kabari saat selesai.</p> : null}
+      {link ? <Link href={link.href} onClick={() => setLink(null)} className="mt-3 inline-flex min-h-10 items-center rounded-xl border border-teal-400/50 px-3 text-xs font-semibold text-teal-200 hover:bg-teal-400/10">{link.label} →</Link> : null}
+      {results.length > 1 ? <ul className="mt-3 space-y-1 text-xs text-sky-300">{results.map(r => <li key={r.id}>• {r.title}</li>)}</ul> : null}
+      {signedIn && on ? <div className="mt-3 border-t border-slate-800 pt-2">
+        <button type="button" onClick={() => { const next = !memoryOpen; setMemoryOpen(next); if (next) void loadMemory(); }} aria-expanded={memoryOpen} className="text-xs font-semibold text-sky-300 hover:text-sky-200">
+          {memoryOpen ? "Sembunyikan memori" : "Lihat memori"}</button>
+        {memoryOpen ? <div className="mt-2 space-y-1 text-xs text-slate-300">
+          {facts === null ? <p className="text-slate-500">Memuat…</p> : facts.length ? <ul className="space-y-1">{facts.map(f => <li key={f.savedAt + f.text}>• {f.text}</li>)}</ul> : <p className="text-slate-500">Belum ada yang diingat. Ucapkan misalnya &quot;ingat, panggil saya Rizki&quot;.</p>}
+          {facts?.length ? <button type="button" onClick={() => void clearMemory()} className="mt-1 text-rose-300 hover:text-rose-200">Hapus semua memori</button> : null}
+        </div> : null}
+      </div> : null}
+      {on ? <p className="mt-3 text-[11px] leading-snug text-slate-500">Contoh: &quot;pilih kolom username&quot; lalu ucapkan isinya, &quot;periksa domain contoh titik com lalu jalankan&quot;, &quot;buka tab riwayat&quot;, &quot;gulir ke bawah&quot;, &quot;bacakan hasil&quot;, &quot;sampai jumpa&quot;. Ucapan dan isi halaman dikirim ke layanan AI Aivene.</p> : null}
+    </section> : null}
+    <button type="button" onClick={() => on ? stop() : void start()} aria-pressed={on} aria-label={on ? "Matikan asisten suara" : "Aktifkan asisten suara"}
+      className={`relative inline-flex size-16 items-center justify-center rounded-full border-2 text-2xl shadow-lg backdrop-blur transition ${status === "listening" ? "border-rose-400 bg-rose-500/20 text-rose-100 shadow-rose-500/30" : "border-teal-400/60 bg-[#0b1220]/95 text-teal-200 shadow-teal-500/20 hover:border-teal-300"}`}>
+      {status === "listening" ? <span aria-hidden className="absolute inset-0 animate-ping rounded-full border-2 border-rose-400/60" /> : null}
+      <span aria-hidden>🎙</span>
+    </button>
+  </div>;
+}

@@ -14,7 +14,9 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "telegram:setup": "node scripts/telegram-bot.mjs setup",
+    "telegram:poll": "node scripts/telegram-bot.mjs poll"
   },
   "dependencies": {
     "@ai-sdk/google": "^1.2.0",
@@ -23,6 +25,7 @@
     "@ai-sdk/react": "^1.2.0",
     "@langchain/core": "^0.3.42",
     "@langchain/langgraph": "^0.2.57",
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.49.1",
     "ai": "^4.2.0",
@@ -30,6 +33,8 @@
     "ioredis": "^5.6.0",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.9",
+    "leaflet": "1.9.4",
+    "libphonenumber-js": "1.13.17",
     "next": "^15.3.0",
     "pino": "^9.6.0",
     "react": "^19.1.0",
@@ -41,6 +46,7 @@
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.7",
     "@tailwindcss/postcss": "^4.1.0",
+    "@types/leaflet": "1.9.12",
     "@types/node": "^22.14.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",

@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 
-FROM node:22.14.0-alpine AS base
+FROM node:22.14.0-bookworm-slim AS base
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
 RUN corepack enable && corepack prepare pnpm@10.27.0 --activate
@@ -20,12 +20,19 @@ ENV NEXT_PUBLIC_SUPABASE_URL="https://build-placeholder.supabase.co"
 ENV NEXT_PUBLIC_SUPABASE_ANON_KEY="build-placeholder-anon-key"
 RUN pnpm run build
 
-FROM node:22.14.0-alpine AS runner
+FROM node:22.14.0-bookworm-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 ENV HOSTNAME="0.0.0.0"
+ENV MAIGRET_PYTHON_PATH="/opt/maigret/bin/python"
+
+COPY scripts/requirements-maigret.txt /tmp/requirements-maigret.txt
+RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-venv ca-certificates wget && \
+    python3 -m venv /opt/maigret && \
+    /opt/maigret/bin/pip install --no-cache-dir -r /tmp/requirements-maigret.txt && \
+    rm -rf /var/lib/apt/lists/* /tmp/requirements-maigret.txt
 
 RUN addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 nextjs
@@ -33,6 +40,7 @@ RUN addgroup --system --gid 1001 nodejs && \
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/agents ./agents
+COPY --from=builder --chown=nextjs:nodejs /app/scripts ./scripts
 
 USER nextjs
 EXPOSE 3000

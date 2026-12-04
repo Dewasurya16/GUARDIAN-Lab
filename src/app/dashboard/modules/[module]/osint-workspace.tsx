@@ -1,11 +1,13 @@
 "use client";
 
+import { PrefillNotice, useAssistantPrefill } from "@/features/assistant/use-prefill";
 import { useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
-import {
-  AiSummaryCard,
-  OsintExternalIntelStrip,
-} from "@/app/dashboard/modules/[module]/scan-result-cards";
+import { IdentityWorkspace } from "@/app/dashboard/modules/[module]/identity-workspace";
+import { AiSummaryCard } from "@/app/dashboard/modules/[module]/scan-result-cards";
+import { AptHuntPanel } from "./apt-hunt-panel";
+import { safeIndicatorLabel } from "@/features/apt-hunting/display";
+import type { HuntReport, HuntSourceConfig, HuntSourceId } from "@/features/apt-hunting/types";
 import { ClassificationBadge } from "@/components/ui/badges";
 import {
   ButtonSpinner,
@@ -21,6 +23,7 @@ interface OsintApiResponse {
   analysis: OsintPhishingResult;
   externalIntel?: OsintExternalIntel | null;
   aiSummary?: AiScanSummary | null;
+  hunt?: HuntReport;
   guard: {
     declaredClassification: DataClassification;
     effectiveClassification: DataClassification;
@@ -34,16 +37,41 @@ interface OsintApiResponse {
 
 export function OsintWorkspace({ queueName }: { queueName: string }) {
   const searchParams = useSearchParams();
+  const [mode, setMode] = useState<"identity" | "domain">("domain");
   const [target, setTarget] = useState("");
   const [includeRdap, setIncludeRdap] = useState(true);
+  const [includeInfrastructure, setIncludeInfrastructure] = useState(true);
+  const [includeAi, setIncludeAi] = useState(false);
+  const [includeDeepHunt, setIncludeDeepHunt] = useState(true);
+  const [sourceConfigs, setSourceConfigs] = useState<HuntSourceConfig[]>([]);
+  const [sources, setSources] = useState<HuntSourceId[]>([]);
+  const [configError, setConfigError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<OsintApiResponse | null>(null);
+  const prefilled = useAssistantPrefill(params => {
+    if (params.get("mode") === "identity") setMode("identity");
+    else if (params.get("target")) { setTarget(params.get("target")!.trim()); setMode("domain"); }
+  });
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch("/api/modules/osint", { signal: controller.signal, cache: "no-store" })
+      .then(async response => {
+        if (!response.ok) throw new Error("Konfigurasi sumber belum dapat dimuat. Pastikan sesi login aktif.");
+        const config = await response.json() as { sources: HuntSourceConfig[] };
+        if (controller.signal.aborted) return;
+        setSourceConfigs(config.sources);
+        setSources(config.sources.filter(s => s.ready).map(s => s.id));
+      }).catch(err => { if (!controller.signal.aborted) setConfigError(err instanceof Error ? err.message : "Konfigurasi sumber tidak tersedia."); });
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     const queryTarget = searchParams.get("target");
     if (queryTarget && queryTarget.trim().length > 0) {
       setTarget(queryTarget.trim());
+      setMode("domain");
     }
   }, [searchParams]);
 
@@ -61,6 +89,10 @@ export function OsintWorkspace({ queueName }: { queueName: string }) {
           declaredClassification: "public_ioc",
           protectedBrands: [],
           includeRdap,
+          includeInfrastructure,
+          includeAi,
+          includeDeepHunt,
+          sources,
         }),
       });
 
@@ -97,6 +129,13 @@ export function OsintWorkspace({ queueName }: { queueName: string }) {
 
   return (
     <div className="space-y-6">
+      <PrefillNotice show={prefilled} />
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Mode pencarian OSINT">
+        <button type="button" aria-pressed={mode === "domain"} onClick={() => setMode("domain")} className={`min-h-11 rounded-xl border px-4 text-sm font-semibold ${mode === "domain" ? "border-sky-400 bg-sky-400/10 text-sky-300" : "border-slate-700 text-slate-300"}`}>Domain / IP / URL</button>
+        <button type="button" aria-pressed={mode === "identity"} onClick={() => setMode("identity")} className={`min-h-11 rounded-xl border px-4 text-sm font-semibold ${mode === "identity" ? "border-teal-400 bg-teal-400/10 text-teal-300" : "border-slate-700 text-slate-300"}`}>Akun Media Sosial, Email, Nomor Telepon</button>
+      </div>
+      <div hidden={mode !== "identity"}><IdentityWorkspace /></div>
+      <div hidden={mode !== "domain"} className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="font-mono-data text-xs font-semibold tracking-[0.2em] text-sky-300/85 uppercase">
@@ -104,15 +143,15 @@ export function OsintWorkspace({ queueName }: { queueName: string }) {
           </p>
           <div className="mt-1 flex flex-wrap items-center gap-2.5">
             <h1 className="text-2xl font-bold tracking-tight text-white">
-              Threat OSINT &amp; Domain Intel
+              Threat Hunting &amp; APT Mapping
             </h1>
             <span className="font-mono-data rounded-md border border-sky-500/30 bg-sky-950/40 px-2.5 py-0.5 text-xs font-semibold text-sky-200">
               {queueName}
             </span>
           </div>
           <p className="mt-1 max-w-2xl text-sm text-slate-400">
-            Investigasi reputasi domain, IP publik, atau URL menggunakan DNS A/AAAA/MX/TXT,
-            registrasi RDAP, URLhaus (abuse.ch), VirusTotal v3 (90+ vendor), dan ringkasan AI SOC.
+            Telusuri domain, IP publik, atau URL. Cocokkan dengan indikator APT Mapping,
+            tinjau reputasi dari sumber intelijen, dan periksa bukti hubungan kelompok.
           </p>
         </div>
 
@@ -138,53 +177,72 @@ export function OsintWorkspace({ queueName }: { queueName: string }) {
             id="osint-target"
             type="text"
             required
+            disabled={loading}
+            maxLength={2048}
             value={target}
             onChange={(e) => setTarget(e.target.value)}
             placeholder="mis. example.com, 8.8.8.8, atau https://situs-mencurigakan.xyz"
             className="font-mono-data mt-1.5 block min-h-11 w-full rounded-lg border border-slate-700 bg-[#060b16] px-3.5 py-2 text-sm text-white placeholder:text-slate-500"
           />
           <p className="mt-1 text-xs text-slate-400">
-            Dilindungi SSRF Guard: IP privat/internal (10.x, 192.168.x, localhost) otomatis diblokir
-            dari lookup keluar.
+            Indikator terdefang seperti [.] dan hxxps diterima. Pemeriksaan pasif tanpa
+            mengunjungi target. Target internal serta URL berquery/fragmen hanya dicocokkan lokal.
           </p>
         </div>
 
+        <fieldset disabled={loading} className="space-y-3 border-t border-slate-800 pt-4">
+          <legend className="px-1 text-sm font-semibold text-slate-200">Sumber pemeriksaan</legend>
+          <p className="text-xs text-teal-300">APT Mapping lokal selalu diperiksa. Kecocokan historis tidak menetapkan pelaku.</p>
+          {configError ? <p role="status" className="text-xs text-amber-200">{configError} Pencocokan lokal tetap tersedia.</p> : null}
+          <div className="grid gap-3 sm:grid-cols-2">{sourceConfigs.map(source => <label key={source.id} className="flex min-h-11 items-start gap-3 text-sm text-slate-200">
+            <input type="checkbox" disabled={!source.ready} checked={sources.includes(source.id)} onChange={e => setSources(current => e.target.checked ? [...current, source.id] : current.filter(id => id !== source.id))} className="mt-1 accent-teal-400"/>
+            <span>{source.name} <span className={source.ready ? "text-xs text-teal-300" : "text-xs text-amber-200"}>{source.ready ? "Tersedia" : "Belum dikonfigurasi / diaktifkan"}</span>
+              <span className="mt-1 block text-xs leading-relaxed text-slate-400">{source.note}</span></span>
+          </label>)}</div>
+          <label className="flex min-h-11 items-center gap-3 text-sm text-slate-300"><input type="checkbox" checked={includeInfrastructure} onChange={e => setIncludeInfrastructure(e.target.checked)} className="accent-teal-400"/>Periksa DNS publik dan konteks registrasi</label>
         <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-xs text-slate-300">
           <input
             type="checkbox"
+            disabled={!includeInfrastructure}
             checked={includeRdap}
             onChange={(e) => setIncludeRdap(e.target.checked)}
             className="h-4 w-4 rounded border-slate-600 accent-teal-500"
           />
           <span>Sertakan pemeriksaan registrasi &amp; umur domain (RDAP)</span>
         </label>
+          <label className="flex min-h-11 items-start gap-3 text-sm text-slate-300"><input type="checkbox" checked={includeAi} onChange={e => setIncludeAi(e.target.checked)} className="mt-1 accent-teal-400"/>
+            <span>Tambahkan ringkasan &amp; analisis atribusi AI<span className="mt-1 block text-xs text-slate-400">Opsional. Bukti publik dikirim ke penyedia AI yang dikonfigurasi. AI hanya mengusulkan hipotesis yang wajib mengutip bukti; keyakinannya dibatasi oleh korelasi deterministik.</span></span></label>
+          <label className="flex min-h-11 items-start gap-3 text-sm text-slate-300"><input type="checkbox" checked={includeDeepHunt} onChange={e => setIncludeDeepHunt(e.target.checked)} className="mt-1 accent-teal-400"/>
+            <span>Threat hunting bertahap (perkiraan pelaku)<span className="mt-1 block text-xs text-slate-400">Pivot IP hasil DNS/host URL ke ThreatFox, URLhaus dan APT Mapping, korelasi bukti per kelompok, lalu perkiraan pelaku dengan keyakinan kategoris.</span></span></label>
+        </fieldset>
 
         <button
-          type="submit"
+          type="submit" data-assistant-action="run" data-assistant-label="Jalankan threat hunting domain, IP, URL"
           disabled={loading}
           className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-teal-500 px-6 py-2.5 text-sm font-extrabold text-slate-950 transition hover:bg-teal-400 disabled:opacity-60"
         >
           {loading ? <ButtonSpinner /> : null}
-          <span>{loading ? "Mengumpulkan Intelijen OSINT..." : "Mulai Lookup OSINT"}</span>
+          <span>{loading ? "Mengumpulkan bukti threat hunting..." : "Mulai threat hunting"}</span>
         </button>
       </form>
 
-      {loading ? <LoadingSkeletonRows rows={4} label="Mengambil DNS, RDAP, URLhaus & VirusTotal..." /> : null}
+      {loading ? <div role="status" className="space-y-2"><p className="text-sm text-teal-200">Mencocokkan APT Mapping dan menunggu hasil sumber yang dipilih. Status akhir setiap sumber akan ditampilkan setelah selesai.</p><LoadingSkeletonRows rows={4} label="Mengumpulkan bukti pasif..." /></div> : null}
       {error ? <ErrorStatePanel title="Analisis OSINT gagal" message={error} /> : null}
 
       {result ? (
         <section className="space-y-4">
+          {result.hunt ? <AptHuntPanel key={result.hunt.checkedAt} report={result.hunt} /> : null}
           {result.aiSummary ? <AiSummaryCard aiSummary={result.aiSummary} /> : null}
 
           <div className="space-y-4 rounded-xl border border-slate-800 bg-[#0b1220]/95 p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="font-mono-data text-xs text-slate-400 uppercase">
-                  Hasil OSINT: {result.analysis.normalizedDomain ?? result.analysis.target}
+                  Konteks infrastruktur: {safeIndicatorLabel(result.analysis.normalizedDomain ?? result.analysis.target)}
                 </p>
                 <div className="mt-1 flex flex-wrap items-center gap-2">
                   <span className="font-mono-data text-lg font-extrabold text-white">
-                    Verdict: {result.analysis.verdict.toUpperCase()} ({result.analysis.riskScore}/100)
+                    DNS &amp; Registrasi
                   </span>
                   <ClassificationBadge classification={result.guard.effectiveClassification} />
                 </div>
@@ -198,10 +256,6 @@ export function OsintWorkspace({ queueName }: { queueName: string }) {
               <div className="rounded-lg border border-rose-500/45 bg-rose-950/50 p-3.5 text-xs text-rose-200">
                 <strong>SSRF Guard Aktif:</strong> {result.analysis.blockReason}
               </div>
-            ) : null}
-
-            {result.externalIntel ? (
-              <OsintExternalIntelStrip externalIntel={result.externalIntel} />
             ) : null}
 
             <div className="grid gap-3 sm:grid-cols-2">
@@ -227,6 +281,7 @@ export function OsintWorkspace({ queueName }: { queueName: string }) {
           </div>
         </section>
       ) : null}
+      </div>
     </div>
   );
 }

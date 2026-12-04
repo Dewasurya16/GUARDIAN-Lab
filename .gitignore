@@ -42,4 +42,8 @@ Thumbs.db
 .agents/
 _skill-library/
 dist/
-.env
+.venv-maigret/
+.venv-osintgram/
+.tools/
+__pycache__/
+*.pyc

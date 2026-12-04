@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { PhishingForensicsPanel } from "@/app/dashboard/modules/[module]/phishing-forensics-panel";
+import { PrefillNotice, useAssistantPrefill } from "@/features/assistant/use-prefill";
 import {
   AiSummaryCard,
   OsintExternalIntelStrip,
@@ -74,6 +75,11 @@ export function PhishingWorkspace({ queueName }: { queueName: string }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<PhishingApiResponse | null>(null);
+  const prefilled = useAssistantPrefill(params => {
+    if (params.get("url")) setSuspiciousTarget(params.get("url")!);
+    if (params.get("from")) setFromAddress(params.get("from")!);
+    if (params.get("replyTo")) setReplyToAddress(params.get("replyTo")!);
+  });
 
   useEffect(() => {
     return () => {
@@ -386,6 +392,7 @@ export function PhishingWorkspace({ queueName }: { queueName: string }) {
 
   return (
     <div className="space-y-6">
+      <PrefillNotice show={prefilled} />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="font-mono-data text-xs font-semibold tracking-[0.2em] text-sky-300/85 uppercase">
@@ -701,7 +708,7 @@ export function PhishingWorkspace({ queueName }: { queueName: string }) {
         )}
 
         <button
-          type="submit"
+          type="submit" data-assistant-action="run" data-assistant-label="Jalankan analisis phishing"
           disabled={loading}
           className="btn-editorial-primary inline-flex min-h-11 items-center gap-2 rounded-xl px-6 py-2.5 text-sm font-extrabold transition disabled:opacity-60"
         >

@@ -87,12 +87,12 @@ function mapAuditRow(
   };
 }
 
-function createSupabaseLiveRepository(): SocWorkspaceRepository {
+function createSupabaseLiveRepository(getClient: () => Promise<Awaited<ReturnType<typeof createSupabaseServerClient>>> = createSupabaseServerClient): SocWorkspaceRepository {
   return {
     isSimulationMode: false,
 
     async getOverviewMetrics(): Promise<OverviewMetrics> {
-      const supabase = await createSupabaseServerClient();
+      const supabase = await getClient();
       const openStatuses = ["open", "triaging", "investigating", "awaiting_approval"] as const;
 
       const [openRes, criticalRes, pendingRes, auditRes] = await Promise.all([
@@ -124,7 +124,7 @@ function createSupabaseLiveRepository(): SocWorkspaceRepository {
     },
 
     async listIncidents(filters: IncidentListFilters = {}): Promise<IncidentRecord[]> {
-      const supabase = await createSupabaseServerClient();
+      const supabase = await getClient();
       let query = supabase
         .from("incidents")
         .select("*")
@@ -163,7 +163,7 @@ function createSupabaseLiveRepository(): SocWorkspaceRepository {
         );
       }
 
-      const supabase = await createSupabaseServerClient();
+      const supabase = await getClient();
       const shortCode = crypto.randomBytes(3).toString("hex").toUpperCase();
       const code = `INC-${new Date().getUTCFullYear()}-${shortCode}`;
 
@@ -206,7 +206,7 @@ function createSupabaseLiveRepository(): SocWorkspaceRepository {
     },
 
     async listApprovals(statusFilter?: ApprovalStatus): Promise<ApprovalRecord[]> {
-      const supabase = await createSupabaseServerClient();
+      const supabase = await getClient();
       let query = supabase
         .from("approvals")
         .select("*")
@@ -329,7 +329,7 @@ function createSupabaseLiveRepository(): SocWorkspaceRepository {
         );
       }
 
-      const supabase = await createSupabaseServerClient();
+      const supabase = await getClient();
       const now = new Date().toISOString();
 
       // Atomic transition guard: only update if current status is still 'pending'.
@@ -397,7 +397,7 @@ function createSupabaseLiveRepository(): SocWorkspaceRepository {
     },
 
     async listAuditLogs(filters: AuditLogFilters = {}): Promise<AuditLogRecord[]> {
-      const supabase = await createSupabaseServerClient();
+      const supabase = await getClient();
       let query = supabase
         .from("audit_logs")
         .select("*")
@@ -453,6 +453,15 @@ function createSupabaseLiveRepository(): SocWorkspaceRepository {
       return mapAuditRow(data);
     },
   };
+}
+
+/**
+ * Repository for server-side callers without a browser session (external MCP tokens, Telegram).
+ * Reads with the service client; callers must authorize first (MCP policy checks role and token scope).
+ */
+export function getServiceSocWorkspaceRepository(): SocWorkspaceRepository {
+  if (isSupabaseConfigured()) return createSupabaseLiveRepository(async () => createSupabaseAdminClient() as unknown as Awaited<ReturnType<typeof createSupabaseServerClient>>);
+  return getSocWorkspaceRepository();
 }
 
 export function getSocWorkspaceRepository(): SocWorkspaceRepository {
