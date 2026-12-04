@@ -1,0 +1,79 @@
+export interface RateLimitResult {
+  allowed: boolean;
+  remaining: number;
+  limit: number;
+  retryAfterSeconds: number;
+}
+
+interface BucketEntry {
+  timestamps: number[];
+}
+
+const DEFAULT_WINDOW_MS = 60_000;
+const DEFAULT_MAX_REQUESTS = 30;
+const MAX_TRACKED_KEYS = 2_000;
+
+export class SlidingWindowRateLimiter {
+  private readonly buckets = new Map<string, BucketEntry>();
+  private readonly windowMs: number;
+  private readonly maxRequests: number;
+
+  constructor(
+    maxRequests = DEFAULT_MAX_REQUESTS,
+    windowMs = DEFAULT_WINDOW_MS,
+  ) {
+    this.maxRequests = maxRequests;
+    this.windowMs = windowMs;
+  }
+
+  public check(key: string, now = Date.now(), cost = 1): RateLimitResult {
+    const safeCost = Math.max(1, Math.min(this.maxRequests, Math.floor(cost)));
+    const cutoff = now - this.windowMs;
+    const existing = this.buckets.get(key);
+    const activeTimestamps = existing
+      ? existing.timestamps.filter((ts) => ts > cutoff)
+      : [];
+
+    if (activeTimestamps.length + safeCost > this.maxRequests) {
+      const releaseIndex = Math.max(
+        0,
+        activeTimestamps.length + safeCost - this.maxRequests - 1,
+      );
+      const releaseTs = activeTimestamps[releaseIndex] ?? activeTimestamps[0] ?? now;
+      const retryAfterMs = Math.max(1_000, releaseTs + this.windowMs - now);
+      this.buckets.set(key, { timestamps: activeTimestamps });
+      return {
+        allowed: false,
+        remaining: Math.max(0, this.maxRequests - activeTimestamps.length),
+        limit: this.maxRequests,
+        retryAfterSeconds: Math.ceil(retryAfterMs / 1_000),
+      };
+    }
+
+    for (let i = 0; i < safeCost; i += 1) {
+      activeTimestamps.push(now);
+    }
+    this.buckets.set(key, { timestamps: activeTimestamps });
+
+    // Prevent unbounded memory growth under many distinct keys.
+    if (this.buckets.size > MAX_TRACKED_KEYS) {
+      const firstKey = this.buckets.keys().next().value;
+      if (firstKey) {
+        this.buckets.delete(firstKey);
+      }
+    }
+
+    return {
+      allowed: true,
+      remaining: Math.max(0, this.maxRequests - activeTimestamps.length),
+      limit: this.maxRequests,
+      retryAfterSeconds: 0,
+    };
+  }
+
+  public reset(): void {
+    this.buckets.clear();
+  }
+}
+
+export const webSecurityRateLimiter = new SlidingWindowRateLimiter(30, 60_000);
