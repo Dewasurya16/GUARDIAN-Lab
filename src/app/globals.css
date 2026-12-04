@@ -434,3 +434,52 @@ button:not(:disabled):active {
     scroll-behavior: auto !important;
   }
 }
+
+/* Clean Print-Friendly PDF Report Styling for Web Security Export */
+@media print {
+  aside,
+  header,
+  canvas,
+  .no-print {
+    display: none !important;
+  }
+
+  html,
+  body,
+  main {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+
+  section,
+  article,
+  pre,
+  div {
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+    border-color: #cbd5e1 !important;
+    box-shadow: none !important;
+  }
+
+  article,
+  pre {
+    break-inside: avoid;
+  }
+
+  p,
+  span,
+  li,
+  dt,
+  dd,
+  h1,
+  h2,
+  h3,
+  h4,
+  code,
+  strong {
+    color: #0f172a !important;
+  }
+}
