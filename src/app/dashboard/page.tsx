@@ -52,6 +52,12 @@ const QUICK_MODULES: readonly QuickModuleCard[] = [
   },
   {
     code: "06",
+    href: "/dashboard/qr-phising",
+    title: "QR Phishing Scanner",
+    desc: "Scan kamera/gambar/PDF, QRIS & lookalike domain",
+  },
+  {
+    code: "07",
     href: "/dashboard/modules/ss7",
     title: "SS7 Security Scan",
     desc: "SS7 Signaling, MAP/CAP & Telecom Defense",
@@ -87,8 +93,8 @@ export default async function DashboardOverviewPage() {
             Ringkasan Operasi SOC
           </h1>
           <p className="mt-1 text-sm text-stone">
-            Pantau insiden aktif, antrean persetujuan HITL, dan akses cepat ke 6 modul scanner
-            keamanan (5 aktif, 1 segera hadir).
+            Pantau insiden aktif, antrean persetujuan HITL, dan akses cepat ke 7 modul scanner
+            keamanan (6 aktif, 1 segera hadir).
           </p>
         </div>
 

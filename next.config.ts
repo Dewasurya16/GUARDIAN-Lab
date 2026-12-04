@@ -45,7 +45,8 @@ const SECURITY_HEADERS = [
   },
   {
     key: "Permissions-Policy",
-    value: "camera=(), microphone=(self), geolocation=()", // microphone: voice assistant (same origin only)
+    // Camera + microphone allowed for same origin only: QR phishing live camera + Voice AI assistant.
+    value: "camera=(self), microphone=(self), geolocation=()",
   },
   {
     key: "Content-Security-Policy",

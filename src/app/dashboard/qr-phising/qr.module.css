@@ -1,0 +1,166 @@
+/* Page-local motion so the shared stylesheet stays untouched. */
+.frame {
+  position: relative;
+  overflow: hidden;
+}
+
+.corner {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  border: 0 solid var(--accent-primary, #2dd4bf);
+  pointer-events: none;
+}
+
+.topLeft {
+  top: 10px;
+  left: 10px;
+  border-top-width: 3px;
+  border-left-width: 3px;
+  border-top-left-radius: 8px;
+}
+
+.topRight {
+  top: 10px;
+  right: 10px;
+  border-top-width: 3px;
+  border-right-width: 3px;
+  border-top-right-radius: 8px;
+}
+
+.bottomLeft {
+  bottom: 10px;
+  left: 10px;
+  border-bottom-width: 3px;
+  border-left-width: 3px;
+  border-bottom-left-radius: 8px;
+}
+
+.bottomRight {
+  right: 10px;
+  bottom: 10px;
+  border-right-width: 3px;
+  border-bottom-width: 3px;
+  border-bottom-right-radius: 8px;
+}
+
+.scanline {
+  position: absolute;
+  right: 8%;
+  left: 8%;
+  height: 2px;
+  background: var(--accent-primary, #2dd4bf);
+  box-shadow: 0 0 16px 4px color-mix(in srgb, var(--accent-primary, #2dd4bf) 45%, transparent);
+  pointer-events: none;
+  top: 50%;
+}
+
+.ring {
+  stroke-dasharray: 100;
+}
+
+.hero {
+  position: relative;
+  overflow: hidden;
+}
+
+.hero::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: -40%;
+  width: 40%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #2dd4bf, transparent);
+  pointer-events: none;
+}
+
+.slider {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 30%;
+  width: 40%;
+  background: #2dd4bf;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero::after {
+    animation: travel 4.5s linear infinite;
+  }
+
+  .blink {
+    animation: blink 1.1s ease-in-out infinite alternate;
+  }
+
+  .slider {
+    animation: slide 1.4s ease-in-out infinite alternate;
+  }
+
+  .stagger > * {
+    animation: rise 0.45s ease-out both;
+  }
+
+  .stagger > :nth-child(2) {
+    animation-delay: 0.1s;
+  }
+
+  .stagger > :nth-child(3) {
+    animation-delay: 0.2s;
+  }
+
+  .scanline {
+    animation: sweep 2.2s ease-in-out infinite alternate;
+  }
+
+  .ring {
+    animation: fill 0.9s ease-out;
+  }
+
+  .reveal {
+    animation: rise 0.35s ease-out both;
+  }
+}
+
+@keyframes sweep {
+  from {
+    top: 12%;
+  }
+  to {
+    top: 86%;
+  }
+}
+
+@keyframes fill {
+  from {
+    stroke-dashoffset: 100;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes travel {
+  to {
+    left: 100%;
+  }
+}
+
+@keyframes blink {
+  from {
+    opacity: 0.2;
+  }
+}
+
+@keyframes slide {
+  from {
+    left: 0;
+  }
+  to {
+    left: 60%;
+  }
+}

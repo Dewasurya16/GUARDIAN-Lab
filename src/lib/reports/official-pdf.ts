@@ -1,5 +1,7 @@
 import type { jsPDF } from "jspdf";
 import type { OsHardeningReport } from "@/features/os-hardening/types";
+import { VERDICT_TEXT } from "@/features/qr-phishing/labels";
+import type { QrLinkReport, QrSourceResult } from "@/features/qr-phishing/types";
 import type { AiScanSummary } from "@/lib/ai/scan-summarizer";
 import type { MalwareScanReport } from "@/lib/tools/malware-scan";
 
@@ -943,5 +945,162 @@ export async function downloadMalwareOfficialPdf(params: {
   aiSummary: AiScanSummary | null;
 }): Promise<void> {
   const { doc, fileName } = await buildMalwareOfficialPdf(params);
+  doc.save(fileName);
+}
+
+const QR_SOURCE_LABEL: Record<QrSourceResult["status"], string> = {
+  flagged: "TERDETEKSI",
+  clean: "BERSIH",
+  no_record: "TIDAK TERINDEKS",
+  error: "GAGAL",
+  inactive: "TIDAK AKTIF",
+};
+
+const QR_ACTIONS: Record<QrLinkReport["verdict"], string[]> = {
+  malicious: [
+    "Jangan membuka tautan dan jangan memindai ulang kode tersebut dengan perangkat pribadi.",
+    "Amankan media yang memuat kode (poster, stiker, surat, atau email) sebagai barang bukti.",
+    "Ajukan pemblokiran domain tujuan pada gateway atau DNS instansi.",
+    "Bila data sudah terlanjur diisi, ganti kata sandi dan hubungi bank atau penyedia layanan.",
+  ],
+  suspicious: [
+    "Tunda membuka tautan sampai pemilik resminya terkonfirmasi lewat kanal lain.",
+    "Jangan mengisi kata sandi, OTP, atau data pembayaran pada halaman tujuan.",
+    "Periksa ulang tautan setelah beberapa waktu karena reputasi dapat berubah.",
+  ],
+  benign: [
+    "Cocokkan domain tujuan dengan alamat resmi sebelum mengisi data apa pun.",
+    "Periksa ulang bila media fisik kode terlihat ditempel atau ditimpa.",
+  ],
+  unknown: [
+    "Perlakukan tautan sebagai belum terverifikasi.",
+    "Konfirmasi ke pengirim lewat kanal resmi sebelum membuka tautan.",
+  ],
+};
+
+export async function buildQrOfficialPdf(report: QrLinkReport): Promise<{ doc: jsPDF; fileName: string }> {
+  const { JsPDF, autoTable } = await loadPdfModules();
+  const doc = new JsPDF({ orientation: "portrait", unit: "mm", format: "a4" }) as JsPdfWithAutoTable;
+
+  const hashBytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(report.inputUrl));
+  const urlSha256 = Array.from(new Uint8Array(hashBytes), (b) => b.toString(16).padStart(2, "0")).join("");
+  const evidenceId = `EVD-QR-${urlSha256.slice(0, 8).toUpperCase()}`;
+  const verdict = VERDICT_TEXT[report.verdict];
+
+  let y = drawDocumentHeader(doc, {
+    kicker: "GUARDIANS SOC - Laporan Teknis Pemeriksaan Kode QR (Quishing)",
+    title: "Laporan Pemeriksaan Tautan Kode QR",
+    subtitle: `Verdict: ${verdict.label.toUpperCase()} | Skor Risiko: ${report.riskScore}/100 | Pemeriksaan Reputasi Tautan`,
+    documentId: evidenceId,
+    generatedAt: formatDateId(report.scannedAt),
+  });
+
+  const labelColumn = { 0: { cellWidth: 52, fontStyle: "bold" }, 1: { cellWidth: "auto" } };
+  const colorStatus = (column: number) => (data: {
+    section: string;
+    column: { index: number };
+    cell: { text: string[]; styles: { textColor?: [number, number, number] } };
+  }) => {
+    if (data.section === "body" && data.column.index === column) {
+      const color = getStatusColor(data.cell.text.join(" "));
+      if (color) data.cell.styles.textColor = color;
+    }
+  };
+  let section = 0;
+  const heading = (title: string) => {
+    section += 1;
+    y = drawSectionTitle(doc, y, String(section), title);
+  };
+  const table = (options: Record<string, unknown>) => {
+    autoTable(doc, { ...baseTableOptions(y), ...options });
+    y = (doc.lastAutoTable?.finalY ?? y) + 6;
+  };
+
+  heading("Rincian Identitas Tautan & Hasil Pemeriksaan");
+  table({
+    head: [["Atribut Tautan", "Nilai Rincian"]],
+    body: [
+      ["Isi Kode QR", pdfText(report.inputUrl)],
+      ["Tujuan Akhir", pdfText(report.finalUrl)],
+      ["Verdict & Skor Risiko", `${verdict.label.toUpperCase()} (${report.riskScore} / 100)`],
+      ["Umur Domain", report.domainAgeDays === null ? "Tidak diketahui" : `${report.domainAgeDays} hari`],
+      ["Registrar", pdfText(report.registrar, "Tidak diketahui")],
+      ["Waktu Pemeriksaan", formatDateId(report.scannedAt)],
+      ["SHA-256 Isi Tautan", urlSha256],
+    ],
+    columnStyles: labelColumn,
+  });
+
+  heading("Rincian Analisis & Rekomendasi Aksi");
+  y = drawParagraph(doc, y, verdict.advice);
+  y = drawParagraph(doc, y, "Tindakan yang Direkomendasikan:", { bold: true, fontSize: 8.3 });
+  QR_ACTIONS[report.verdict].forEach((action, index) => {
+    y = drawParagraph(doc, y, `${index + 1}. ${action}`, { fontSize: 8.1, indentMm: 3 });
+  });
+
+  heading("Rincian Intelijen Ancaman (Multi-Sumber)");
+  table({
+    head: [["Sumber Intelijen", "Status", "Rincian Temuan"]],
+    body: report.sources.map((source) => [
+      pdfText(source.name),
+      QR_SOURCE_LABEL[source.status],
+      pdfText(source.detail),
+    ]),
+    columnStyles: {
+      0: { cellWidth: 42, fontStyle: "bold" },
+      1: { cellWidth: 30, fontStyle: "bold", halign: "center" },
+      2: { cellWidth: "auto" },
+    },
+    didParseCell: colorStatus(1),
+  });
+
+  if (report.findings.length > 0) {
+    heading(`Rincian Temuan Analisis Tautan (${report.findings.length} Temuan)`);
+    table({
+      head: [["Tingkat", "Temuan", "Rincian"]],
+      body: report.findings.map((finding) => [
+        pdfText(finding.severity).toUpperCase(),
+        pdfText(finding.title),
+        pdfText(finding.detail),
+      ]),
+      columnStyles: {
+        0: { cellWidth: 22, fontStyle: "bold", halign: "center" },
+        1: { cellWidth: 52, fontStyle: "bold" },
+        2: { cellWidth: "auto" },
+      },
+      didParseCell: colorStatus(0),
+    });
+  }
+
+  if (report.redirects.length > 0) {
+    heading("Rincian Jalur Pengalihan (Redirect Trace)");
+    table({
+      head: [["No", "Alamat", "Respons"]],
+      body: report.redirects.map((hop, index) => [
+        String(index + 1),
+        pdfText(hop.url),
+        hop.blocked ? "DIBLOKIR" : hop.statusCode ? `HTTP ${hop.statusCode}` : "Tidak merespons",
+      ]),
+      columnStyles: {
+        0: { cellWidth: 12, halign: "center" },
+        1: { cellWidth: "auto", font: "courier", fontSize: 7 },
+        2: { cellWidth: 30, halign: "center" },
+      },
+    });
+  }
+
+  heading("Catatan & Batasan Pemeriksaan");
+  drawParagraph(
+    doc,
+    y,
+    "Hasil ini berdasarkan data sumber pada waktu pemeriksaan dan bukan jaminan keamanan. Sumber berstatus tidak aktif atau gagal tidak ikut menentukan hasil.",
+  );
+
+  stampCleanFooters(doc, evidenceId);
+  return { doc, fileName: `GUARDIANS-Laporan-QR-${urlSha256.slice(0, 12)}.pdf` };
+}
+
+export async function downloadQrOfficialPdf(report: QrLinkReport): Promise<void> {
+  const { doc, fileName } = await buildQrOfficialPdf(report);
   doc.save(fileName);
 }

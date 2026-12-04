@@ -28,12 +28,14 @@ import type { ApprovalStatus } from "@/lib/schemas/security";
 
 export interface SimScanJobRecord {
   id: string;
-  incident_id: string | null;
+  incident_id?: string | null;
   queue_name: string;
   bullmq_job_id: string | null;
   module: string;
   status: string;
+  payload?: Record<string, unknown> | null;
   result: Record<string, unknown> | null;
+  requested_by?: string | null;
   created_at: string;
   completed_at: string | null;
 }
@@ -576,7 +578,9 @@ export function appendSimulationScanJob(
     bullmq_job_id: entry.bullmq_job_id ?? null,
     module: entry.module,
     status: entry.status,
+    payload: entry.payload ?? null,
     result: entry.result ?? null,
+    requested_by: entry.requested_by ?? null,
     created_at: entry.created_at ?? new Date().toISOString(),
     completed_at: entry.completed_at ?? null,
   };
@@ -587,17 +591,16 @@ export function appendSimulationScanJob(
 }
 
 export function listSimulationScanJobs(
-  filters: { module?: string; incidentId?: string } = {},
+  filters: { module?: string; incidentId?: string; queue?: string; limit?: number } = {},
   storeFilePath: string = DEFAULT_SIM_STORE_PATH,
 ): SimScanJobRecord[] {
   assertNotProduction();
   const state = readPersistedState(storeFilePath);
   const jobs = Array.isArray(state.scanJobs) ? state.scanJobs : [];
   return jobs
-    .filter((job) => {
-      if (filters.module && job.module !== filters.module) return false;
-      if (filters.incidentId && job.incident_id !== filters.incidentId) return false;
-      return true;
-    })
-    .slice(0, 20);
+    .filter((job) => !filters.module || job.module === filters.module)
+    .filter((job) => !filters.incidentId || job.incident_id === filters.incidentId)
+    .filter((job) => !filters.queue || job.queue_name === filters.queue)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .slice(0, filters.limit ?? 20);
 }

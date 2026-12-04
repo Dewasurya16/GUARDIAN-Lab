@@ -27,6 +27,7 @@ interface ModuleNavItem {
 const MODULE_NAV_ITEMS: readonly ModuleNavItem[] = [
   { href: "/dashboard/modules/osint", label: "Threat OSINT", tag: "OSINT" },
   { href: "/dashboard/modules/phishing", label: "Phishing & Email", tag: "EMAIL" },
+  { href: "/dashboard/qr-phising", label: "QR Phising", tag: "QR" },
   { href: "/dashboard/modules/malware-scan", label: "Malware & Forensics", tag: "DFIR" },
   { href: "/dashboard/modules/web-security", label: "Web Security Scan", tag: "WEB" },
   { href: "/dashboard/modules/os-hardening", label: "OS Hardening & DFIR", tag: "CIS+" },
@@ -143,7 +144,7 @@ export function SocShell({ session, children }: SocShellProps) {
 
         <div className="border-t border-hairline pt-5">
           <p className="font-mono-data px-3 text-[10px] font-semibold tracking-[0.2em] text-stone uppercase">
-            6 Modul Sensor
+            7 Modul Sensor
           </p>
           <ul className="mt-2.5 space-y-1">
             {MODULE_NAV_ITEMS.map((item) => {

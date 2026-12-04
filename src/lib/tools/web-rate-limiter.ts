@@ -77,3 +77,11 @@ export class SlidingWindowRateLimiter {
 }
 
 export const webSecurityRateLimiter = new SlidingWindowRateLimiter(30, 60_000);
+// Each limiter is per process and keyed per user; they bound outbound scans,
+// third-party intel quota and LLM spend per analyst.
+export const scanDispatchRateLimiter = new SlidingWindowRateLimiter(20, 60_000);
+export const malwareUploadRateLimiter = new SlidingWindowRateLimiter(5, 60_000);
+export const scriptGenerationRateLimiter = new SlidingWindowRateLimiter(10, 60_000);
+export const osHardeningAuditRateLimiter = new SlidingWindowRateLimiter(20, 60_000);
+export const qrInspectRateLimiter = new SlidingWindowRateLimiter(10, 60_000);
+export const localHostScanRateLimiter = new SlidingWindowRateLimiter(3, 60_000);

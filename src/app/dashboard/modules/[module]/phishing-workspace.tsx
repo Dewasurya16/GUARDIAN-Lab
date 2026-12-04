@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import Link from "next/link";
 import { PhishingForensicsPanel } from "@/app/dashboard/modules/[module]/phishing-forensics-panel";
 import { PrefillNotice, useAssistantPrefill } from "@/features/assistant/use-prefill";
 import {
@@ -412,6 +413,12 @@ export function PhishingWorkspace({ queueName }: { queueName: string }) {
             SPF/DKIM/DMARC, hingga inspeksi berkas <code className="font-mono-data">.eml</code>{" "}
             mentah.
           </p>
+          <Link
+            href="/dashboard/qr-phising"
+            className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-sky-300 underline underline-offset-4 hover:text-sky-200 focus-visible:outline-2 focus-visible:outline-sky-300"
+          >
+            Punya kode QR mencurigakan? Buka Pemindai QR Phising
+          </Link>
         </div>
 
         <div className="flex flex-wrap gap-2">

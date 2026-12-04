@@ -221,6 +221,12 @@ export function WebSecurityWorkspace({ queueName }: { queueName: string }) {
 
   recentScansRef.current = recentScans;
 
+  // Other modules (QR Phising) link here with ?url= to prefill the target.
+  useEffect(() => {
+    const prefill = new URLSearchParams(window.location.search).get("url");
+    if (prefill) setWebsiteUrl(prefill.slice(0, 2048));
+  }, []);
+
   useEffect(() => {
     try {
       const stored = window.localStorage.getItem(RECENT_SCANS_STORAGE_KEY);

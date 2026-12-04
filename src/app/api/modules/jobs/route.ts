@@ -11,6 +11,12 @@ export const runtime = "nodejs";
 
 const UuidQuerySchema = z.string().trim().uuid("Parameter incidentId harus berupa UUID valid.");
 
+const JobsQuerySchema = z.object({
+  module: SecurityModuleSchema.optional(),
+  queue: z.string().regex(/^guardians-[a-z-]{1,40}$/, "Nama antrean tidak valid.").optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
 export async function GET(request: Request) {
   const requestId = `req_${crypto.randomUUID()}`;
   const sessionCheck = await getCurrentAnalystSession();
@@ -28,16 +34,37 @@ export async function GET(request: Request) {
     );
   }
 
+  const url = new URL(request.url);
+  const parsedQuery = JobsQuerySchema.safeParse({
+    module: url.searchParams.get("module") || undefined,
+    queue: url.searchParams.get("queue") || undefined,
+    limit: url.searchParams.get("limit") || undefined,
+  });
+  if (!parsedQuery.success) {
+    return NextResponse.json(
+      {
+        error: {
+          code: "VALIDATION_ERROR",
+          message:
+            parsedQuery.error.issues[0]?.message ?? "Parameter riwayat scan tidak valid.",
+          requestId,
+        },
+      },
+      { status: 422 },
+    );
+  }
+  const { module: moduleFilter, queue: queueFilter, limit } = parsedQuery.data;
+  const rawIncidentId = url.searchParams.get("incidentId") ?? undefined;
+
   if (!isSupabaseConfigured()) {
     if (process.env.NODE_ENV === "production") {
       return NextResponse.json({ requestId, data: [] }, { status: 200 });
     }
-    const url = new URL(request.url);
-    const rawModule = url.searchParams.get("module") ?? undefined;
-    const rawIncidentId = url.searchParams.get("incidentId") ?? undefined;
     const data = listSimulationScanJobs({
-      module: rawModule || undefined,
+      module: moduleFilter,
       incidentId: rawIncidentId || undefined,
+      queue: queueFilter,
+      limit,
     });
     return NextResponse.json({ requestId, data }, { status: 200 });
   }
@@ -83,6 +110,9 @@ export async function GET(request: Request) {
 
     if (validatedIncidentId) {
       query = query.eq("incident_id", validatedIncidentId);
+    }
+    if (queueFilter) {
+      query = query.eq("queue_name", queueFilter);
     }
 
     const { data, error } = await query;

@@ -159,7 +159,7 @@ export interface Database {
       scan_jobs: {
         Row: {
           id: string;
-          incident_id: string;
+          incident_id: string | null;
           ioc_id: string | null;
           queue_name: string;
           bullmq_job_id: string | null;
@@ -177,7 +177,7 @@ export interface Database {
         };
         Insert: {
           id?: string;
-          incident_id: string;
+          incident_id?: string | null;
           ioc_id?: string | null;
           queue_name: string;
           bullmq_job_id?: string | null;
@@ -203,6 +203,12 @@ export interface Database {
           completed_at?: string | null;
           updated_at?: string;
         };
+        Relationships: [];
+      };
+      qr_official_domains: {
+        Row: { domain: string; added_by: string; created_at: string };
+        Insert: { domain: string; added_by?: string; created_at?: string };
+        Update: Record<string, never>;
         Relationships: [];
       };
       approvals: {

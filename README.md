@@ -12,7 +12,11 @@
    - SSRF-guarded real HTTP Security Headers grading (`A–F`), `node:tls` SSL/TLS certificate inspection, and **urlscan.io** intelligence.
 4. **OS Hardening Audit (`/dashboard/modules/os-hardening`)**
    - Deterministic **CIS Benchmark** rule engine (Linux & Windows Server, zero shell execution) + real-time **OSV.dev CVE** lookup and HITL-gated remediation guidance.
-5. **Incident Management, HITL Approvals & Immutable Audit Logs**
+5. **QR Phishing Scanner (`/dashboard/qr-phising`)**
+   - Reads QR codes from a camera, image or pasted screenshot inside the browser; links are checked server side (redirect chain, domain age, **VirusTotal**, **URLhaus**, and **Google Safe Browsing** when `GOOGLE_SAFE_BROWSING_API_KEY` is set), QRIS codes are decoded with checksum verification.
+   - Link anatomy view that highlights the registered domain, expected-merchant matching for QRIS, redirect timeline, filterable history and a downloadable PDF report.
+   - Detects imitations of domains you register as official, reads SMS, email, phone, contact, location and app-link codes, and finds QR codes inside PDF files (first 10 pages, in the browser).
+6. **Incident Management, HITL Approvals & Immutable Audit Logs**
    - Incident detail view (`/dashboard/incidents/[id]`) with live **LangGraph.js AI Triage**, JSON/PDF report export, atomic `409 Conflict`-protected HITL approvals, and redacted Pino + Supabase audit logging.
 
 ## Quick Start (Local Development)

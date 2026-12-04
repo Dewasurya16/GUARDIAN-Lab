@@ -428,7 +428,8 @@ async function queryRdapSummary(
     const res = await fetchImpl(
       `https://rdap.org/domain/${encodeURIComponent(etldPlusOne)}`,
       {
-        headers: { Accept: "application/rdap+json" },
+        // rdap.org answers 403 to clients that send no User-Agent.
+        headers: { Accept: "application/rdap+json", "User-Agent": "GUARDIANS-DomainCheck/1.0" },
         signal: controller.signal,
       },
     );
@@ -1217,7 +1218,10 @@ export async function runThreatIntelligenceCheck(
     riskScore: clampedScore,
     demoFallbackActive,
     demoFallbackNotice: demoFallbackActive
-      ? "Mode Demo / Heuristik Lokal: API key VirusTotal dan/atau Google Safe Browsing belum diisi di .env.local. Hasil tetap akurat berbasis pelacakan redirect live, DNS/WHOIS, dan mesin heuristik lokal."
+      ? `Mode Demo / Heuristik Lokal untuk: ${threatFeeds
+          .filter((f) => f.mode === "demo_local_heuristic")
+          .map((f) => f.provider)
+          .join(", ")} (API key belum diisi di .env.local). Redirect, DNS/WHOIS, dan sumber lain tetap diperiksa secara live.`
       : null,
     indicators,
     redirectTrace,
