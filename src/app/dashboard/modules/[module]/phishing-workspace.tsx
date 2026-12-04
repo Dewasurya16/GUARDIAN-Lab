@@ -11,6 +11,8 @@ import {
   ErrorStatePanel,
   LoadingSkeletonRows,
 } from "@/components/ui/state-views";
+import { buildPhishingReport } from "@/features/osint-phishing/pdf-report";
+import { renderPhishingPdf } from "@/features/osint-phishing/pdf-render";
 import type { OsintPhishingResult } from "@/features/osint-phishing/types";
 import type { AiScanSummary } from "@/lib/ai/scan-summarizer";
 import type { OsintExternalIntel } from "@/lib/tools/threat-intel-enrichment";
@@ -74,6 +76,8 @@ export function PhishingWorkspace({ queueName }: { queueName: string }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<PhishingApiResponse | null>(null);
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfNotice, setPdfNotice] = useState<string | null>(null);
 
   useEffect(() => {
     return () => {
@@ -100,6 +104,7 @@ export function PhishingWorkspace({ queueName }: { queueName: string }) {
 
     setError(null);
     setResult(null);
+    setPdfNotice(null);
     setLoading(true);
 
     try {
@@ -294,6 +299,42 @@ export function PhishingWorkspace({ queueName }: { queueName: string }) {
     a.download = `guardians-phising-${slug || "report"}.json`;
     a.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function handleDownloadPdf() {
+    if (!result) return;
+    // The tab must be opened synchronously inside the click, otherwise popup blockers reject it.
+    const preview = window.open("", "_blank");
+    if (preview) {
+      preview.opener = null;
+      preview.document.title = "Menyiapkan laporan PDF";
+      preview.document.body.textContent = "Menyiapkan laporan PDF...";
+    }
+    setPdfBusy(true);
+    setPdfNotice(null);
+    try {
+      const { jsPDF } = await import("jspdf");
+      const report = buildPhishingReport(result, new Date());
+      const url = URL.createObjectURL(renderPhishingPdf(report, jsPDF).output("blob"));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = report.fileName;
+      link.click();
+      if (preview && !preview.closed) {
+        preview.location.href = url;
+      } else {
+        setPdfNotice(
+          "PDF sudah diunduh, tetapi tab pratinjau tidak terbuka. Izinkan pop-up untuk situs ini.",
+        );
+      }
+      // Delayed so the preview tab has time to load the document before the URL is released.
+      window.setTimeout(() => URL.revokeObjectURL(url), 5 * 60 * 1000);
+    } catch {
+      preview?.close();
+      setPdfNotice("Gagal membuat PDF. Periksa koneksi lalu tekan Unduh PDF lagi.");
+    } finally {
+      setPdfBusy(false);
+    }
   }
 
   function handleExportMarkdown() {
@@ -734,6 +775,15 @@ export function PhishingWorkspace({ queueName }: { queueName: string }) {
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
+                onClick={() => void handleDownloadPdf()}
+                disabled={pdfBusy}
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-sky-500/50 bg-sky-950/70 px-3 text-xs font-bold text-sky-100 transition hover:border-sky-300 hover:text-white disabled:cursor-wait disabled:opacity-60"
+              >
+                {pdfBusy ? <ButtonSpinner /> : null}
+                {pdfBusy ? "Menyiapkan PDF..." : "Unduh PDF"}
+              </button>
+              <button
+                type="button"
                 onClick={handleExportJson}
                 className="inline-flex min-h-11 items-center rounded-lg border border-slate-700 px-3 text-xs font-semibold text-slate-200 transition hover:border-slate-500 hover:text-white"
               >
@@ -748,6 +798,15 @@ export function PhishingWorkspace({ queueName }: { queueName: string }) {
               </button>
             </div>
           </div>
+
+          {pdfNotice ? (
+            <p
+              role="alert"
+              className="rounded-lg border border-amber-500/45 bg-amber-950/50 px-4 py-3 text-xs text-amber-100"
+            >
+              {pdfNotice}
+            </p>
+          ) : null}
 
           {result.aiSummary ? <AiSummaryCard aiSummary={result.aiSummary} /> : null}
 
