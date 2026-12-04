@@ -7,6 +7,25 @@ import {
 } from "@/lib/tools/osint-phishing";
 
 describe("OSINT & Phishing Tool (src/lib/tools/osint-phishing.ts)", () => {
+  it("skips every DNS and RDAP call when local-only lookup is requested", async () => {
+    const resolve = vi.fn();
+    const lookupDomain = vi.fn();
+    const result = await analyzeOsintPhishing({ target: "example.com" }, {
+      skipNetwork: true,
+      dnsResolver: { resolveA: resolve, resolveAAAA: resolve, resolveMx: resolve, resolveTxt: resolve },
+      rdapClient: { lookupDomain },
+    });
+    expect(resolve).not.toHaveBeenCalled(); expect(lookupDomain).not.toHaveBeenCalled();
+    expect(result.lookupStatus).toEqual({ dns: "skipped", rdap: "skipped" });
+  });
+  it.each([0, 1, 4])("distinguishes empty DNS from %s failed resolvers", async failedCount => {
+    const resolve = (index: number) => vi.fn(async () => { if (index < failedCount) throw new Error("DNS unavailable"); return []; });
+    const result = await analyzeOsintPhishing({ target: "example.com", includeRdap: false }, {
+      dnsResolver: { resolveA: resolve(0), resolveAAAA: resolve(1), resolveMx: resolve(2), resolveTxt: resolve(3) },
+    });
+    expect(result.lookupStatus?.dns).toBe(failedCount === 4 ? "error" : failedCount ? "partial" : "empty");
+    expect(result.dns.a).toEqual([]);
+  });
   it("extracts eTLD+1 and subdomain using tldts", () => {
     const intel = extractDomainIntelligence("https://auth.login.example.co.id/signin?next=1");
 

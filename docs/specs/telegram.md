@@ -1,0 +1,149 @@
+# GuardianLabBot
+
+Bot Telegram menyediakan menu seluruh halaman GUARDIAN Lab melalui tombol Web App:
+ringkasan SOC, insiden, persetujuan HITL, audit, OSINT/graph, phishing/email,
+malware/file, web security, OS hardening, dan network anomaly.
+Seluruh formulir, upload, scan, hasil dan tindakan tersedia dalam halaman aplikasi
+yang dibuka di Telegram, dengan login dan pemeriksaan hak akses aplikasi yang sama.
+Fitur yang masih simulasi di aplikasi tetap simulasi; bot tidak membuatnya menjadi layanan live.
+
+Pesan bebas dijawab AI Aivene menggunakan model `hosted/deepseek-v4.1-flash-1017`.
+Sapaan dan pertanyaan umum mendapat balasan percakapan; permintaan pemeriksaan diarahkan
+ke fitur yang sesuai. AI tidak menjalankan tindakan otomatis,
+menyetujui HITL, mengunggah file dari chat, atau mengklaim hasil scan. Menu tetap berfungsi
+dengan pencocokan kata bila Aivene tidak tersedia. Teks percakapan dikirim ke API Aivene
+tanpa perlu login bot; kode login, kata sandi, token dan ID akun tidak disertakan oleh aplikasi
+ke dalam permintaan AI. Kunci hanya dibaca di server. Router AI modul aplikasi lain tetap terpisah.
+Ini adalah antarmuka chat + Web App; bukan implementasi semua formulir sebagai dialog teks.
+
+## Menu OSINT
+
+Tombol **Threat OSINT & Graph** pada menu utama membuka submenu (`menu:osint`) berisi dua fitur:
+
+1. **OSINT Domain, IP, URL** (`feature:osint`): kirim domain, IP, atau URL.
+2. **OSINT Akun Media Sosial, Email, Nomor Telepon** (`feature:osint_identity`): kirim username
+   saja, atau gabungkan dengan email dan/atau nomor (maks. satu per jenis), dipisah koma atau
+   baris baru, mis. `johndoe, john@mail.com, +6281234567890`. Input tidak valid ditolak tanpa
+   menjalankan pencarian dan fitur tetap terpilih.
+   Analisis memakai pipeline yang sama dengan aplikasi web (`runIdentityAnalysis`) dan berjalan
+   **di latar belakang** (batas 3 menit; maks. 1 per akun Telegram dan 2 serentak per proses), karena
+   Maigret/Sherlock dapat melebihi batas waktu webhook. Bot langsung membalas "Analisis dimulai",
+   lalu mengirim ringkasan (skor verifikasi, jumlah node, keterkaitan input gabungan, alasan,
+   laporan abuse, maks. 10 akun) dan file `graph-osint-YYYY-MM-DD.html` (SVG statis tanpa script, CSP
+   `default-src 'none'`). Penyedia berbayar Instagram/X dan narasi AI tidak dipakai dari chat.
+   Job latar belakang hidup di proses server: bila server restart, job hilang dan pengguna perlu
+   mengirim ulang. Audit mencatat aktivitas tanpa menyimpan nilai input.
+
+## Setup
+
+1. Buat bot di [BotFather](https://t.me/BotFather): nama **GuardianLabBot**.
+   Username Telegram harus unik dan tersedia; jika `GuardianLabBot` sudah diambil,
+   pilih username lain berakhiran `bot`. Nama tampilan tetap GuardianLabBot.
+2. Simpan token di `.env.local` proyek, jangan kirim di chat atau commit ke Git:
+
+   ```dotenv
+   TELEGRAM_BOT_TOKEN=
+   TELEGRAM_WEBHOOK_SECRET=
+   TELEGRAM_APP_URL=https://domain-aplikasi-anda
+   TELEGRAM_LOCAL_URL=http://127.0.0.1:3001
+   AI_AIVENE=
+   BASE_URL_AIVENE=https://api.aivene.com/v1
+   ```
+
+   Secret webhook minimal 32 karakter acak URL-safe. Setup pengembangan telah menambahkan
+   secret acak ke konfigurasi lokal jika belum tersedia. `TELEGRAM_APP_URL` harus origin HTTPS
+   publik yang menuju aplikasi ini, bukan localhost. Domain/tunnel harus dikelola pengguna.
+   Token tidak menggunakan prefix `NEXT_PUBLIC_`. Username bot tidak dapat dibuat melalui API.
+3. Jalankan aplikasi dan konfigurasi profil bot:
+
+   ```powershell
+   npm.cmd run dev -- --port 3001
+   npm.cmd run telegram:setup
+   npm.cmd run telegram:poll
+   ```
+
+   Polling mengambil pesan dan meneruskannya hanya ke server localhost dengan secret webhook.
+   Jalankan tepat satu poller, terpisah dari Next.js. Offset disimpan setelah respons berhasil.
+   Bila webhook aktif, poller menolak mulai tanpa mengubahnya diam-diam.
+4. Alternatif produksi, tanpa poller:
+
+   ```powershell
+   npm.cmd run telegram:setup -- webhook
+   ```
+
+   Registrasi URL `/api/telegram/webhook`, secret header dan `max_connections=1`.
+   Jangan menjalankan webhook dan polling sekaligus. Tidak ada registrasi otomatis saat build.
+
+## Login
+
+- Chat AI Aivene terbuka tanpa login: kirim pesan biasa, `/ai pertanyaan`, atau pilih
+  **AI Assistant**. `/start` membuka petunjuk chat. Login hanya diperlukan untuk
+  pemeriksaan keamanan, input fitur dan akses akun; AI tidak dapat memberikan hak akses.
+- **Login lokal (utama, tanpa domain publik):** kirim `/login` di chat pribadi bot. Bot
+  membalas kode 8 karakter (`XXXX-XXXX`, 31 simbol tanpa huruf/angka ambigu, ±39,6 bit),
+  berlaku 5 menit, beserta alamat halaman lokal (`TELEGRAM_LOGIN_URL`, lalu
+  `TELEGRAM_LOCAL_URL`, default `http://localhost:3001` + `/dashboard/telegram`).
+  Tombol URL hanya muncul bila alamatnya HTTPS publik; Telegram menolak tombol localhost.
+- Di aplikasi lokal: login akun Supabase aktif, buka **Telegram Bot**, isi **Masukkan kode
+  dari bot**. Halaman menampilkan nama akun Telegram peminta (`preview`) dan peringatan;
+  analis menekan **Hubungkan akun ini** (`confirm`). Bot lalu mengirim notifikasi tautan
+  ke akun Telegram tersebut sehingga tautan yang tidak diharapkan langsung diketahui.
+- Kode disimpan sebagai hash, sekali pakai; `/login` baru membatalkan kode lama. Lima kode
+  salah per akun aplikasi mengunci percobaan selama 10 menit (HTTP 429). Endpoint tetap
+  memeriksa Origin dan sesi; akun simulasi tidak dapat ditautkan.
+- **Alur lama (masih tersedia di bagian lanjutan halaman):** klik **Buat kode login bot**
+  lalu kirim `/login KODE` ke bot. Kode acak 192 bit, SHA-256, sekali pakai, 10 menit.
+- Sesi bot berlaku 24 jam. Satu akun aplikasi ditautkan ke satu identitas Telegram.
+  Profile `is_active` dan keberadaan Auth user diperiksa sebelum akses fitur, termasuk setelah AI.
+- Pilih **AI Assistant** atau kirim `/ai` untuk memulai percakapan tanpa login.
+  `/ai pertanyaan` langsung meminta balasan AI. Perintah `/ai` dan `/menu` membatalkan
+  input pemeriksaan yang tertunda. Akun yang kedaluwarsa atau dicabut tetap dapat memakai chat umum.
+- `/menu` membuka fitur; `/logout` menghapus tautan bot. Tombol cabut di aplikasi menghapus
+  seluruh tautan dan kode akun. Logout web saja tidak mencabut sesi bot yang terpisah.
+- Web App tetap memerlukan sesi login aplikasi; identitas Telegram bukan pengganti autentikasi
+  Supabase. Tidak ada password/token Supabase dalam chat atau query URL, dan tidak ada
+  impersonasi melalui service role untuk mengeksekusi fitur.
+
+## Perlindungan prompt injection
+
+Diterapkan di `src/lib/telegram/guard.ts` dan dipakai oleh `ai.ts` / `bot.ts`:
+
+1. **Sanitasi input**: NFKC, hapus karakter tak terlihat (zero-width, bidi override, tag
+   Unicode, kontrol), batasi 1.500 karakter.
+2. **Deteksi sebelum model**: aturan berbobot (override instruksi EN/ID, permintaan membuka
+   system prompt, ganti peran, DAN/jailbreak, markup chat `<|im_start|>`/`[INST]`,
+   permintaan hak akses, probe secret/token, eksfiltrasi via tautan, blob ter-encode). Skor ≥3
+   diblokir tanpa memanggil model; versi teks yang spasinya dirapatkan juga diperiksa.
+   Kata "jailbreak" saja tidak memblokir pertanyaan edukatif.
+3. **Isolasi**: pesan pengguna dibungkus penanda acak per permintaan yang tidak bisa ditebak;
+   system prompt berisi canary token.
+4. **Validasi output**: balasan yang memuat canary/penanda, secret server, atau meminta
+   password/OTP/token diganti balasan aman; tautan di luar origin aplikasi dihapus.
+5. **Strike**: 3 upaya dalam 15 menit menjeda AI Assistant untuk akun Telegram itu;
+   `/menu` tetap berfungsi. Error internal executor tidak lagi dikirim ke chat.
+
+Heuristik mengurangi risiko, tidak menjamin. Model tidak memiliki tool atau data akun, sehingga
+injeksi yang lolos tidak dapat memberi hak akses atau menjalankan fitur.
+
+## Operasional dan batas
+
+- Pesan grup/channel, forwarded bot identity, callback pengguna lain, input terlalu besar,
+  secret salah, duplicate update dan lebih dari 10 update/menit/pengguna ditolak.
+- Bot melindungi konten balasan dan tidak menyimpan teks percakapan. Telegram sendiri menerima
+  isi pesan yang dikirim pengguna; pilih data sesuai kebijakan organisasi.
+- Penyimpanan `.data/telegram/state.json` berisi hash kode, ID tautan, expiry, limiter dan
+  deduplikasi. Atomic rename dan directory lock mencegah pemakaian kode dua kali antar worker.
+  Permission file 0600 adalah best effort pada Windows. Lindungi direktori dengan ACL host.
+- Deploy pada satu host dengan volume `.data` persisten. Semua worker harus memakai volume
+  yang sama. Jangan deploy replika dengan filesystem terpisah atau ephemeral serverless.
+  Untuk skala horizontal, pindahkan state ke database transaksional terlebih dahulu.
+- Jika proses mati saat memegang `.data/telegram/lock`, operasi gagal tertutup. Setelah
+  memastikan semua worker berhenti, administrator boleh menghapus direktori lock kosong.
+- Update dicatat sebelum diproses untuk mencegah pemrosesan ulang. Jika delivery Telegram
+  gagal setelah itu, balasan dapat hilang; pengguna dapat mengirim `/menu` kembali. Ini bukan
+  jaminan exactly-once delivery atau antrean pekerjaan yang tahan semua jenis crash.
+- Tidak ada token, domain publik, atau bot live yang dibuat otomatis. Pengujian offline
+  tidak membuktikan keberhasilan registrasi bot atau login melalui Telegram nyata.
+
+Referensi: [Bot API](https://core.telegram.org/bots/api),
+[Mini Apps](https://core.telegram.org/bots/webapps).

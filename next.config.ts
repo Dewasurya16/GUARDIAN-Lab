@@ -1,6 +1,15 @@
 import type { NextConfig } from "next";
+import { networkInterfaces } from "node:os";
 
 const isDev = process.env.NODE_ENV !== "production";
+
+// Dev server reachable from the same network: allow this machine's private IPv4 addresses
+// (plus DEV_ALLOWED_ORIGINS, comma-separated hosts) to load /_next dev assets and HMR.
+const lanHosts = Object.values(networkInterfaces()).flat()
+  .filter((n): n is NonNullable<typeof n> => !!n && n.family === "IPv4" && !n.internal)
+  .map(n => n.address)
+  .filter(a => /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/.test(a));
+const devOrigins = [...new Set([...lanHosts, ...(process.env.DEV_ALLOWED_ORIGINS ?? "").split(",").map(s => s.trim()).filter(Boolean)])];
 
 // Next.js dev mode (webpack HMR + eval source maps) requires 'unsafe-eval' and a
 // websocket connection. Without them the browser blocks every client script,
@@ -36,7 +45,7 @@ const SECURITY_HEADERS = [
   },
   {
     key: "Permissions-Policy",
-    value: "camera=(), microphone=(), geolocation=()",
+    value: "camera=(), microphone=(self), geolocation=()", // microphone: voice assistant (same origin only)
   },
   {
     key: "Content-Security-Policy",
@@ -44,7 +53,8 @@ const SECURITY_HEADERS = [
       "default-src 'self'",
       scriptSrc,
       "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data: blob:",
+      // OpenStreetMap tiles for the Google Maps business-listing map (identity OSINT).
+      "img-src 'self' data: blob: https://tile.openstreetmap.org",
       "font-src 'self' data:",
       connectSrc,
       "worker-src 'self' blob:",
@@ -58,6 +68,7 @@ const SECURITY_HEADERS = [
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  ...(isDev ? { allowedDevOrigins: devOrigins } : {}),
   output: "standalone",
   // Lets verification builds write to a separate folder so they never clobber a running `next dev`.
   distDir: process.env.NEXT_DIST_DIR || ".next",

@@ -1,5 +1,6 @@
 "use client";
 
+import { PrefillNotice, useAssistantPrefill } from "@/features/assistant/use-prefill";
 import { useState, type FormEvent } from "react";
 import {
   AiSummaryCard,
@@ -32,6 +33,11 @@ export function PhishingWorkspace({ queueName }: { queueName: string }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<PhishingApiResponse | null>(null);
+  const prefilled = useAssistantPrefill(params => {
+    if (params.get("url")) setSuspiciousUrl(params.get("url")!);
+    if (params.get("from")) setFromAddress(params.get("from")!);
+    if (params.get("replyTo")) setReplyToAddress(params.get("replyTo")!);
+  });
 
   async function executePhishingCheck(payload: {
     target: string;
@@ -135,6 +141,7 @@ export function PhishingWorkspace({ queueName }: { queueName: string }) {
 
   return (
     <div className="space-y-6">
+      <PrefillNotice show={prefilled} />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="font-mono-data text-xs font-semibold tracking-[0.2em] text-rose-400 uppercase">
@@ -289,7 +296,7 @@ export function PhishingWorkspace({ queueName }: { queueName: string }) {
         </div>
 
         <button
-          type="submit"
+          type="submit" data-assistant-action="run" data-assistant-label="Jalankan analisis phishing"
           disabled={loading}
           className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-teal-500 px-6 py-2.5 text-sm font-extrabold text-slate-950 transition hover:bg-teal-400 hover:shadow-[0_0_20px_rgba(20,184,166,0.35)] disabled:opacity-60"
         >

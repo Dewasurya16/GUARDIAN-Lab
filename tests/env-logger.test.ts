@@ -135,13 +135,17 @@ describe("Pino Structured Logger (src/lib/logger.ts)", () => {
         incidentId: "inc-001",
         classification: "internal_sensitive",
         apiKey: "super-secret-gemini-key",
+        AI_AIVENE: "private-aivene-key",
         serviceRoleKey: "super-secret-supabase-role-key",
         token: "jwt-secret-token",
         password: "admin-password-123",
+        apifyToken: "private-apify-key",
+        provider: { twitterApiKey: "private-twitter-key" },
         headers: {
           authorization: "Bearer secret-bearer-token",
           cookie: "sb-access-token=secret-cookie",
           "x-request-id": "req-42",
+          "X-API-Key": "private-twitter-header",
         },
       },
       "triage started",
@@ -150,11 +154,15 @@ describe("Pino Structured Logger (src/lib/logger.ts)", () => {
     expect(sink.lines).toHaveLength(1);
     const rawLine = sink.lines[0] ?? "";
     expect(rawLine).not.toContain("super-secret-gemini-key");
+    expect(rawLine).not.toContain("private-aivene-key");
     expect(rawLine).not.toContain("super-secret-supabase-role-key");
     expect(rawLine).not.toContain("jwt-secret-token");
     expect(rawLine).not.toContain("admin-password-123");
     expect(rawLine).not.toContain("secret-bearer-token");
     expect(rawLine).not.toContain("secret-cookie");
+    expect(rawLine).not.toContain("private-apify-key");
+    expect(rawLine).not.toContain("private-twitter-key");
+    expect(rawLine).not.toContain("private-twitter-header");
 
     const parsed = JSON.parse(rawLine) as Record<string, unknown>;
     expect(parsed.incidentId).toBe("inc-001");

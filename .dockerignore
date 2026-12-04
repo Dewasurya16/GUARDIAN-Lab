@@ -12,3 +12,7 @@ dist
 coverage
 *.log
 *.tsbuildinfo
+.venv-maigret
+.venv-osintgram
+.tools
+**/__pycache__

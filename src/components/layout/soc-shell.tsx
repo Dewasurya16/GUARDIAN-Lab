@@ -6,12 +6,15 @@ import { usePathname, useRouter } from "next/navigation";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { DashboardAmbientCanvas } from "@/components/three/dashboard-ambient-canvas";
 import type { AnalystSession } from "@/lib/auth/session";
+import { AiAssistant } from "@/components/assistant/ai-assistant";
 
 const CORE_NAV_ITEMS = [
   { href: "/dashboard", label: "Ringkasan SOC", code: "01", exact: true },
   { href: "/dashboard/incidents", label: "Insiden Keamanan", code: "02", exact: false },
   { href: "/dashboard/approvals", label: "Persetujuan HITL", code: "03", exact: false },
   { href: "/dashboard/audit-logs", label: "Log Audit", code: "04", exact: false },
+  { href: "/dashboard/telegram", label: "Telegram Bot", code: "05", exact: false },
+  { href: "/dashboard/mcp", label: "Akses MCP", code: "06", exact: false },
 ] as const;
 
 const MODULE_NAV_ITEMS = [
@@ -174,6 +177,7 @@ export function SocShell({ session, children }: SocShellProps) {
         <button
           type="button"
           onClick={handleSignOut}
+          data-assistant="off"
           disabled={signingOut}
           className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm font-semibold text-slate-200 transition hover:border-red-400/60 hover:bg-red-950/50 hover:text-red-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-400 disabled:opacity-60"
         >
@@ -295,6 +299,8 @@ export function SocShell({ session, children }: SocShellProps) {
           {children}
         </main>
       </div>
+      <AiAssistant signedIn />
+
     </div>
   );
 }

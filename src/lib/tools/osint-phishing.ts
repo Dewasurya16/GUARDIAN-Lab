@@ -70,6 +70,7 @@ export const OsintPhishingResultSchema = z.object({
   riskScore: z.number().int().min(0).max(100),
   verdict: IocVerdictSchema,
   warnings: z.array(z.string()),
+  lookupStatus: z.object({ dns: z.enum(["ok", "empty", "partial", "error", "skipped"]), rdap: z.enum(["ok", "error", "skipped"]) }).optional(),
 });
 
 export interface DomainIntelligence {
@@ -84,6 +85,8 @@ export interface OsintToolDeps {
   dnsResolver?: OsintDnsResolverPort;
   rdapClient?: OsintRdapClientPort;
   internalDomains?: string[];
+  skipNetwork?: boolean;
+  dnsTimeoutMs?: number;
 }
 
 const SUSPICIOUS_PHISHING_TLDS = new Set([
@@ -308,6 +311,15 @@ async function safeResolve<T>(fn: () => Promise<T>, fallback: T): Promise<T> {
   }
 }
 
+async function boundedLookup<T>(fn: () => Promise<T>, timeoutMs: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([fn(), new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error("DNS timeout")), timeoutMs);
+    })]);
+  } finally { if (timer) clearTimeout(timer); }
+}
+
 export async function analyzeOsintPhishing(
   rawInput: unknown,
   deps: OsintToolDeps = {},
@@ -350,6 +362,7 @@ export async function analyzeOsintPhishing(
       riskScore: 0,
       verdict: "unknown",
       warnings: ["internal_target_blocked"],
+      lookupStatus: { dns: "skipped", rdap: "skipped" },
     });
   }
 
@@ -358,25 +371,29 @@ export async function analyzeOsintPhishing(
 
   const dnsTarget = intel.hostname;
   let dnsSummary = emptyDns;
+  let dnsStatus: NonNullable<OsintPhishingResult["lookupStatus"]>["dns"] = "skipped";
 
-  if (dnsTarget && !intel.isIp) {
-    const [a, aaaa, mx, txtRaw] = await Promise.all([
-      safeResolve(() => dnsResolver.resolveA(dnsTarget), []),
-      safeResolve(() => dnsResolver.resolveAAAA(dnsTarget), []),
-      safeResolve(() => dnsResolver.resolveMx(dnsTarget), []),
-      safeResolve(() => dnsResolver.resolveTxt(dnsTarget), []),
+  if (dnsTarget && !intel.isIp && !deps.skipNetwork) {
+    const [a, aaaa, mx, txtRaw] = await Promise.allSettled([
+      boundedLookup(() => dnsResolver.resolveA(dnsTarget), deps.dnsTimeoutMs ?? 6_000),
+      boundedLookup(() => dnsResolver.resolveAAAA(dnsTarget), deps.dnsTimeoutMs ?? 6_000),
+      boundedLookup(() => dnsResolver.resolveMx(dnsTarget), deps.dnsTimeoutMs ?? 6_000),
+      boundedLookup(() => dnsResolver.resolveTxt(dnsTarget), deps.dnsTimeoutMs ?? 6_000),
     ]);
 
     dnsSummary = {
-      a,
-      aaaa,
-      mx,
-      txt: txtRaw.map((chunks) => chunks.join("")),
+      a: a.status === "fulfilled" ? a.value : [],
+      aaaa: aaaa.status === "fulfilled" ? aaaa.value : [],
+      mx: mx.status === "fulfilled" ? mx.value : [],
+      txt: txtRaw.status === "fulfilled" ? txtRaw.value.map((chunks) => chunks.join("")) : [],
     };
+    const failed = [a, aaaa, mx, txtRaw].filter(item => item.status === "rejected").length;
+    dnsStatus = failed === 4 ? "error" : failed ? "partial" : Object.values(dnsSummary).some(items => items.length) ? "ok" : "empty";
+    if (failed) warnings.push("Sebagian atau seluruh record DNS tidak dapat diperiksa; data kosong bukan bukti aman.");
   }
 
   let rdapSummary: RdapSummary | null = null;
-  if (input.includeRdap && intel.etldPlusOne) {
+  if (input.includeRdap && intel.etldPlusOne && !deps.skipNetwork) {
     rdapSummary = await safeResolve(
       () => rdapClient.lookupDomain(intel.etldPlusOne ?? ""),
       null,
@@ -441,5 +458,6 @@ export async function analyzeOsintPhishing(
     riskScore: clampedScore,
     verdict: scoreToVerdict(clampedScore),
     warnings,
+    lookupStatus: { dns: dnsStatus, rdap: !deps.skipNetwork && input.includeRdap && intel.etldPlusOne ? (rdapSummary ? "ok" : "error") : "skipped" },
   });
 }

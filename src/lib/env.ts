@@ -87,6 +87,7 @@ export const ServerEnvSchema = PublicEnvSchema.extend({
   // Specialized Security & Threat Intelligence APIs (optional — graceful degradation when blank)
   VIRUSTOTAL_API_KEY: OptionalSecretSchema,
   ABUSECH_AUTH_KEY: OptionalSecretSchema,
+  ABUSEIPDB_API_KEY: OptionalSecretSchema,
   URLSCAN_API_KEY: OptionalSecretSchema,
   SCANNER_TIMEOUT_MS: z.coerce.number().int().positive().default(12_000),
 

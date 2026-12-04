@@ -9,6 +9,7 @@ import {
 import { isSimulationModeAllowed, isSupabaseConfigured } from "@/lib/db/connection-mode";
 import { createSupabaseServerClient } from "@/lib/db/supabase-server";
 import { createChildLogger } from "@/lib/logger";
+import { classifyLoginError } from "@/lib/auth/login-error";
 
 export const runtime = "nodejs";
 
@@ -17,7 +18,9 @@ export async function POST(request: Request) {
   const reqLogger = createChildLogger({ route: "/api/auth/login", requestId });
 
   try {
-    const rawBody: unknown = await request.json();
+    let rawBody: unknown;
+    try { rawBody = await request.json(); }
+    catch { return NextResponse.json({error:{code:"VALIDATION_ERROR",message:"Data login harus berupa JSON yang valid.",requestId}},{status:422}); }
     const parsed = LoginRequestSchema.safeParse(rawBody);
 
     if (!parsed.success) {
@@ -94,18 +97,22 @@ export async function POST(request: Request) {
         password: parsed.data.password,
       });
 
-    if (signInError || !authData.user) {
+    if (signInError) {
+      const failure=classifyLoginError(signInError);
+      reqLogger.warn({authErrorCode:signInError.code,authStatus:signInError.status,authErrorName:signInError.name},"Supabase sign-in failed");
       return NextResponse.json(
         {
           error: {
-            code: "INVALID_CREDENTIALS",
-            message: "Email atau kata sandi tidak cocok. Periksa kembali kredensial Anda.",
+            code: failure.code,
+            message: failure.message,
             requestId,
           },
         },
-        { status: 401 },
+        { status: failure.status, headers: { "Cache-Control":"no-store" } },
       );
     }
+
+    if (!authData.user) return NextResponse.json({error:{code:"AUTH_SERVICE_UNAVAILABLE",message:"Respons autentikasi belum lengkap. Coba masuk kembali.",requestId}},{status:503,headers:{"Cache-Control":"no-store"}});
 
     const { data: profile, error: profileError } = await supabase
       .from("user_profiles")
@@ -113,8 +120,14 @@ export async function POST(request: Request) {
       .eq("id", authData.user.id)
       .maybeSingle();
 
-    if (profileError || !profile || !profile.is_active) {
-      await supabase.auth.signOut();
+    if (profileError) {
+      await supabase.auth.signOut({scope:"local"});
+      reqLogger.warn({profileErrorCode:profileError.code},"Analyst profile lookup failed");
+      return NextResponse.json({error:{code:"PROFILE_LOOKUP_FAILED",message:"Sesi terverifikasi, tetapi profil analis belum dapat diperiksa. Coba lagi atau hubungi Admin SOC.",requestId}},{status:503,headers:{"Cache-Control":"no-store"}});
+    }
+
+    if (!profile || !profile.is_active) {
+      await supabase.auth.signOut({scope:"local"});
       return NextResponse.json(
         {
           error: {
@@ -134,7 +147,7 @@ export async function POST(request: Request) {
         role: profile.role,
         requestId,
       },
-      { status: 200 },
+      { status: 200, headers: { "Cache-Control":"no-store" } },
     );
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : "Unknown error";
