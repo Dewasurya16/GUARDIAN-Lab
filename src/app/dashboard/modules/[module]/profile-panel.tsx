@@ -17,7 +17,7 @@ function Tally({ label, items, empty }: { label: string; items: ProfileTally[]; 
 
 /** Profile of the target built from the graph, with the hand-over to the printable PDF report. */
 export function ProfilePanel({ report }: { report: IdentityReport }) {
-  const profile = useMemo(() => buildIdentityProfile(report), [report]);
+  const profile = useMemo(() => buildIdentityProfile(report, { includeRiskIndices: report.kind !== "username" }), [report]);
   const [error, setError] = useState<string | null>(null);
   const botRiskKnown = hasBotRiskEvidence(profile.trust);
   function openReport() {

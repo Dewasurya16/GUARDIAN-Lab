@@ -194,7 +194,7 @@ function RelationMap({ report }: { report: IdentityReport }) {
 
 export function IdentityReportDocument({ report: original, trust, analyst }: { report: IdentityReport; trust: TrustAssessment | null; analyst: string }) {
   const report = prepareIdentityReportForPrint(original);
-  const profile = buildIdentityProfile({ ...report, trust: trust ?? undefined });
+  const profile = buildIdentityProfile({ ...report, trust: trust ?? undefined }, { includeRiskIndices: false });
   const regions = publicProfileRegions(original.nodes);
   const tone: Tone = trust ? VERDICT_TONE[trust.verdict] : "neutral";
   const stats = profile.accountStats;

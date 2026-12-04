@@ -69,7 +69,7 @@ function tally(entries: { value: string | null | undefined; source: string }[]):
 
 const ORIGIN: Record<IdentityNode["evidence"], string> = { input: "Input analis", published: "Dipublikasikan sumber", candidate: "Kandidat", metadata: "Metadata" };
 
-export function buildIdentityProfile(report: IdentityReport): IdentityProfile {
+export function buildIdentityProfile(report: IdentityReport, { includeRiskIndices = true } = {}): IdentityProfile {
   const trust = report.trust ?? null;
   const profiles = report.nodes.filter(n => n.kind === "profile");
   const accounts: ProfileAccount[] = profiles.map(p => {
@@ -112,10 +112,11 @@ export function buildIdentityProfile(report: IdentityReport): IdentityProfile {
   const categories = tally(accounts.filter(a => a.strength !== "unverified").map(a => ({ value: a.category, source: a.site })));
 
   // Key findings, strongest first. Each sentence restates data shown elsewhere in the report.
+  const risks = includeRiskIndices ? trust?.risks ?? null : null;
   const findings: IdentityProfile["findings"] = [];
   if (trust) {
-    for (const s of trust.risks?.scam.signals ?? []) if (s.points > 0) findings.push({ tone: s.points >= 60 ? "critical" : "warning", text: `${s.label}: ${s.detail}` });
-    for (const s of trust.risks?.bot.signals ?? []) findings.push({ tone: s.points >= 60 ? "critical" : "warning", text: `${s.label}: ${s.detail}` });
+    for (const s of risks?.scam.signals ?? []) if (s.points > 0) findings.push({ tone: s.points >= 60 ? "critical" : "warning", text: `${s.label}: ${s.detail}` });
+    for (const s of risks?.bot.signals ?? []) findings.push({ tone: s.points >= 60 ? "critical" : "warning", text: `${s.label}: ${s.detail}` });
     for (const a of trust.adjustments.filter(x => x.key !== "instagram_bot")) findings.push({ tone: "warning", text: `${a.label}: ${a.detail}` });
   }
   if (accountStats.corroborated) findings.push({ tone: "good", text: `${accountStats.corroborated} akun dikuatkan sumber (dipublikasikan, ditautkan, atau dikonfirmasi lintas platform).` });
@@ -132,7 +133,7 @@ export function buildIdentityProfile(report: IdentityReport): IdentityProfile {
   if (verdict === "bot_indication") recommendations.push("Perlakukan akun sebagai tidak valid: jangan dijadikan dasar verifikasi identitas.", "Periksa manual akun Instagram yang ditandai dan pastikan memang terkait target, bukan sekadar username yang sama.");
   if (verdict === "needs_review") recommendations.push("Tinjau manual sinyal risiko dan akun yang hanya cocok pada username sebelum mengambil keputusan.");
   if (verdict === "insufficient_data") recommendations.push("Tambahkan input lain (username, email, atau nomor) atau aktifkan pemeriksaan registrasi dan penyedia berbayar untuk memperluas bukti.");
-  if (verdict === "valid") recommendations.push(hasBotRiskEvidence(trust) ? "Tidak ditemukan indikasi bot atau scam pada sumber yang diperiksa; tetap verifikasi langsung untuk transaksi bernilai tinggi." : "Risiko bot belum dapat dinilai; tetap verifikasi langsung untuk transaksi bernilai tinggi.");
+  if (verdict === "valid") recommendations.push(!includeRiskIndices ? "Tetap verifikasi langsung untuk transaksi bernilai tinggi." : hasBotRiskEvidence(trust) ? "Tidak ditemukan indikasi bot atau scam pada sumber yang diperiksa; tetap verifikasi langsung untuk transaksi bernilai tinggi." : "Risiko bot belum dapat dinilai; tetap verifikasi langsung untuk transaksi bernilai tinggi.");
   if (accountStats.username_only > accountStats.corroborated) recommendations.push("Sebagian besar akun belum dikuatkan sumber; konfirmasi kepemilikan lewat tautan silang atau kontak yang dipublikasikan.");
   if (phones.length) recommendations.push("Laporan penipuan nomor telepon tidak dapat diperiksa otomatis; cek manual di cekrekening.id.");
 
@@ -140,11 +141,11 @@ export function buildIdentityProfile(report: IdentityReport): IdentityProfile {
   const parts = [`${subject} terhubung ke ${accountStats.total} akun (${accountStats.corroborated} dikuatkan sumber), ${emails.length} email, dan ${phones.length} nomor telepon`];
   if (names.length) parts.push(`nama yang paling sering muncul adalah ${names[0]!.value}`);
   if (trust) parts.push(trust.score === null ? `penilaian: ${trust.label.toLowerCase()}` : `skor verifikasi ${trust.score}/100 dengan klasifikasi "${trust.label}"`);
-  if (trust?.risks) parts.push(`risiko scam ${trust.risks.scam.level} (${trust.risks.scam.score}/100) dan risiko bot ${hasBotRiskEvidence(trust) ? `${trust.risks.bot.level} (${trust.risks.bot.score}/100)` : "belum dapat dinilai"}`);
+  if (risks) parts.push(`risiko scam ${risks.scam.level} (${risks.scam.score}/100) dan risiko bot ${hasBotRiskEvidence(trust) ? `${risks.bot.level} (${risks.bot.score}/100)` : "belum dapat dinilai"}`);
 
   return { kind: report.kind, target: report.target, checkedAt: report.checkedAt, headline: `${parts.join("; ")}.`,
     names, usernames, locations, organizations, emails, phones, bios, accounts, accountStats, categories, registeredPlatforms, places, reports: hits,
-    trust, risks: trust?.risks ?? null, findings, recommendations, sources: { ok: report.sources.filter(s => s.status === "ok").length, total: report.sources.length } };
+    trust, risks, findings, recommendations, sources: { ok: report.sources.filter(s => s.status === "ok").length, total: report.sources.length } };
 }
 
 /** sessionStorage key that hands the current report to the printable profile page (/report/identity). */
