@@ -2,6 +2,7 @@ import { z } from "zod";
 import { isSameOrigin } from "@/lib/http/same-origin";
 import { getCurrentAnalystSession } from "@/lib/auth/session";
 import { runAssistant } from "@/lib/assistant/engine";
+import { aiveneDecide, decideEndSession } from "@/lib/assistant/decisions";
 import { assistantMemory } from "@/lib/assistant/memory";
 import { confirmTool } from "@/lib/mcp/policy";
 import { connectGuardianMcp, findTool, type McpHost } from "@/lib/mcp/server";
@@ -54,7 +55,8 @@ export async function POST(request: Request) {
   if (event === "message" && process.env.ASSISTANT_SERVER_TOOLS !== "false") try { mcp = await connectGuardianMcp(ctx); } catch { mcp = undefined; }
   try {
     const grounded = (name: string) => findTool(name)?.grounded as Record<string, never> | undefined;
-    return Response.json(await runAssistant(message, history, { memory: assistantMemory(), userId: key, mcp, grounded }, context, { greet: event === "start" }), { headers: noStore });
+    const decideEnd = process.env.AI_AIVENE?.trim() ? (utterance: string) => decideEndSession(aiveneDecide(), utterance) : undefined;
+    return Response.json(await runAssistant(message, history, { memory: assistantMemory(), userId: key, mcp, grounded, decideEnd }, context, { greet: event === "start" }), { headers: noStore });
   } catch {
     return Response.json({ error: "AI Assistant gagal memproses permintaan." }, { status: 500, headers: noStore });
   } finally {

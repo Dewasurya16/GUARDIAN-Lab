@@ -5,7 +5,10 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ASSISTANT_PERSONA } from "@/features/assistant/persona";
 import { COMMAND_PREFIX, dictationCommand, formatDictation } from "@/features/assistant/spoken";
+import { createAnnouncementQueue } from "./announcements";
+import { classifyConfirmation, DICTATION_COMMAND_HINT } from "./confirmation";
 import { adjacentField, dictateInto, editField, fieldInfo, fillField, findField, focusField, isEligibleField, pressControl, pressRun, snapshotPage, type FieldInfo } from "./page-awareness";
+import { askDecision, canCaptureAudio, createServerRecognition, prefetchSpeech, speakWithServer, voiceConfigCache } from "./server-voice";
 
 interface Result { id: string; title: string; href: string; description: string }
 interface Action { type: "open" | "fill"; href: string; title: string; fields: { label: string; value: string }[] }
@@ -26,7 +29,8 @@ interface RecognitionEvent { results: ArrayLike<ArrayLike<{ transcript: string }
 interface Recognition { lang: string; interimResults: boolean; continuous: boolean; maxAlternatives: number;
   start(): void; abort(): void;
   onstart: (() => void) | null;
-  onresult: ((e: RecognitionEvent) => void) | null; onend: (() => void) | null; onerror: ((e: { error: string }) => void) | null }
+  onresult: ((e: RecognitionEvent) => void) | null; onend: (() => void) | null; onerror: ((e: { error: string }) => void) | null;
+  onaudioend?: (() => void) | null }
 type RecognitionCtor = new () => Recognition;
 const recognitionCtor = (): RecognitionCtor | null => typeof window === "undefined" ? null
   : ((window as unknown as { SpeechRecognition?: RecognitionCtor }).SpeechRecognition
@@ -35,8 +39,6 @@ const recognitionCtor = (): RecognitionCtor | null => typeof window === "undefin
 const VOICE_KEY = "guardian-voice-on", HISTORY_KEY = "guardian-voice-history", ARRIVE_KEY = "guardian-voice-arrive";
 const read = (key: string) => { try { return sessionStorage.getItem(key); } catch { return null; } };
 const write = (key: string, value: string | null) => { try { if (value === null) sessionStorage.removeItem(key); else sessionStorage.setItem(key, value); } catch { /* storage unavailable */ } };
-const YES = /^(ya|iya|yes|oke|ok|lanjut|lanjutkan|jalankan|tekan|benar|betul|silakan|boleh)\b/i;
-const NO = /^(tidak|jangan|batal|batalkan|stop|cancel|bukan|nanti)\b/i;
 const STOP = /\b(matikan|nonaktifkan|tutup|hentikan)\s+(asisten|mikrofon|suara)\b|^(berhenti|selesai)$/i;
 const REPEAT = /^(ulangi|apa tadi|coba ulangi)\b/i;
 const PICK_FIELD = /^(?:pilih|fokus(?: ke)?|pindah ke|dikte(?: ke)?|ketik(?: di)?)\s+(?:kolom|isian)\s+(.+)$/i;
@@ -80,8 +82,32 @@ export function AiAssistant({ signedIn }: { signedIn: boolean }) {
   const lastReply = useRef("");
   const linkRef = useRef<ResultLink | null>(null);
   const handleRef = useRef<(utterance: string) => Promise<void>>(async () => {});
+  /** "Proses selesai" and job results wait here; they are spoken only when the assistant is about to listen. */
+  const announcements = useRef(createAnnouncementQueue());
+  /** Server voice (Aivene TTS + transcription) is configured; `serverListen` drops to false for the session if transcription fails. */
+  const serverVoice = useRef(false);
+  const serverListen = useRef(false);
+  const voiceConfig = useRef(voiceConfigCache());
+  /**
+   * Ask (or recall) whether the server voice is on. Never blocks a turn: until the answer is known the browser
+   * engines are used, a failed lookup is retried at the next turn, and the server voice takes over once it says yes.
+   */
+  const loadVoiceConfig = useCallback(async () => {
+    const on = await voiceConfig.current.get();
+    if (on && !serverVoice.current) { serverVoice.current = true; serverListen.current = true; }
+    if (on && canCaptureAudio()) setSupported(true);
+    return on;
+  }, []);
 
   useEffect(() => { setSupported(!!recognitionCtor()); }, []);
+  useEffect(() => { if (signedIn) void loadVoiceConfig(); }, [signedIn, loadVoiceConfig]);
+  /** Server transcription when available, else the browser's recognizer. */
+  const canListen = () => (serverListen.current && canCaptureAudio()) || !!recognitionCtor();
+  const makeRecognition = (): Recognition | null => {
+    if (serverListen.current && canCaptureAudio()) return createServerRecognition();
+    const Ctor = recognitionCtor();
+    return Ctor ? new Ctor() : null;
+  };
   const remember = (turn: Turn) => { history.current = [...history.current, turn].slice(-12); write(HISTORY_KEY, JSON.stringify(history.current)); };
   const setPendingAction = (next: Pending | null) => { pendingRef.current = next; setPending(next); };
   const setDictation = (field: FieldInfo | null) => { dictationRef.current = field; setDictationState(field); };
@@ -101,6 +127,21 @@ export function AiAssistant({ signedIn }: { signedIn: boolean }) {
     cancelListening();
     cancelSpeech.current?.();
     setSaid(message); lastReply.current = message;
+    if (!serverVoice.current) { speakInBrowser(message, resolve); return; }
+    // Server voice (TTS model). The text is already on screen while the audio is prepared.
+    const controller = new AbortController();
+    const cancel = () => { if (cancelSpeech.current === cancel) cancelSpeech.current = null; controller.abort(); };
+    cancelSpeech.current = cancel;
+    setStatus("thinking");
+    void speakWithServer(message, controller.signal, { onStart: () => { if (cancelSpeech.current === cancel) setStatus("speaking"); } }).then(rest => {
+      if (cancelSpeech.current !== cancel) { resolve(); return; } // cancelled
+      cancelSpeech.current = null;
+      if (rest) speakInBrowser(rest, resolve); else resolve(); // what the server voice could not say
+    });
+  }), [cancelListening]);
+
+  /** The browser's own voice (speechSynthesis): the fallback when the server voice is off or fails. */
+  const speakInBrowser = (message: string, resolve: () => void) => {
     const synth = window.speechSynthesis;
     if (!synth || typeof SpeechSynthesisUtterance === "undefined") { resolve(); return; }
 
@@ -132,25 +173,35 @@ export function AiAssistant({ signedIn }: { signedIn: boolean }) {
     utterance.onerror = finish;
     setStatus("starting");
     try { synth.speak(utterance); } catch { finish(); }
-  }), [cancelListening]);
+  };
 
   const stop = useCallback((message?: string) => {
     const stoppedSession = ++session.current;
     active.current = false; write(VOICE_KEY, null); setPendingAction(null); setDictation(null);
+    announcements.current.clear();
     cancelListening();
     if (message) void speak(message).then(() => { if (session.current === stoppedSession) setStatus("off"); });
     else { cancelSpeech.current?.(); setStatus("off"); }
   }, [cancelListening, speak]);
 
   const listen = useCallback(() => {
-    const Ctor = recognitionCtor();
-    if (!Ctor || !active.current || recognition.current || cancelSpeech.current) return;
+    if (!serverVoice.current) void loadVoiceConfig();
+    if (!canListen() || !active.current || recognition.current || cancelSpeech.current) return;
     if (listenRetry.current !== null) {
       window.clearTimeout(listenRetry.current);
       listenRetry.current = null;
     }
+    // A finished run or job is announced here, between turns, never over a reply or the user's words.
+    const queued = announcements.current.next(session.current);
+    if (queued) {
+      const turn = session.current;
+      setNotice(null);
+      void speak(queued).then(() => { if (session.current === turn) listen(); });
+      return;
+    }
     const fail = (message: string) => { stop(); setNotice(message); };
-    const r = new Ctor();
+    const r = makeRecognition();
+    if (!r) return;
     r.lang = "id-ID"; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
     let heardSpeech = false;
     const retry = (message: string, delay = 300) => {
@@ -160,6 +211,8 @@ export function AiAssistant({ signedIn }: { signedIn: boolean }) {
       listenRetry.current = window.setTimeout(listen, delay);
     };
     r.onstart = () => { if (recognition.current === r) setStatus("listening"); };
+    // Server transcription: the user stopped talking and the recording is being transcribed.
+    r.onaudioend = () => { if (recognition.current === r && serverListen.current) setStatus("thinking"); };
     r.onresult = event => {
       if (recognition.current !== r) return;
       const results = Array.from(event.results);
@@ -177,6 +230,12 @@ export function AiAssistant({ signedIn }: { signedIn: boolean }) {
     r.onerror = e => {
       if (recognition.current !== r) return;
       if (e.error === "no-speech") { retry("Belum ada ucapan terdeteksi. Silakan bicara lagi."); return; }
+      if (e.error === "server-unavailable") {
+        serverListen.current = false;
+        if (recognitionCtor()) retry("Layanan transkripsi tidak tersedia; beralih ke pengenalan suara browser. Silakan ulangi.");
+        else fail("Layanan transkripsi tidak tersedia. Coba lagi nanti.");
+        return;
+      }
       if (e.error === "network") {
         if (++networkFailures.current === 1) retry("Layanan pengenalan suara terputus. Mencoba menyambung kembali…", 1000);
         else fail("Layanan pengenalan suara tidak dapat dihubungi. Periksa koneksi internet lalu aktifkan mikrofon lagi.");
@@ -196,7 +255,7 @@ export function AiAssistant({ signedIn }: { signedIn: boolean }) {
     setStatus("starting");
     try { r.start(); }
     catch { fail("Mikrofon tidak dapat dimulai. Tekan tombol mikrofon untuk mencoba lagi."); }
-  }, [cancelListening, stop]);
+  }, [cancelListening, stop, speak, loadVoiceConfig]);
 
   const navigate = useCallback((href: string, announce: string) => {
     if (href.startsWith("/#") && window.location.pathname === "/") { document.getElementById(href.slice(2))?.scrollIntoView({ behavior: "smooth" }); return false; }
@@ -257,10 +316,11 @@ export function AiAssistant({ signedIn }: { signedIn: boolean }) {
       const message = body.spoken ?? "Proses selesai.";
       remember({ role: "assistant", text: message });
       if (!active.current) { setNotice(message); return; }
-      await say(`${message}${body.href ? " Ucapkan buka hasil untuk melihat detailnya." : ""}`);
+      // Not tied to a page: still announced after the user moved on, at the next pause.
+      announcements.current.add({ message: `${message}${body.href ? " Ucapkan buka hasil untuk melihat detailnya." : ""}` });
     };
     setTimeout(() => void poll(), 4000);
-  }, [say]);
+  }, []);
 
   /** Apply a server-tool outcome; returns extra text to append to the reply. */
   const applyTool = useCallback((tool: NonNullable<Reply["tool"]>): string => {
@@ -274,6 +334,14 @@ export function AiAssistant({ signedIn }: { signedIn: boolean }) {
   const dictate = useCallback(async (utterance: string, field: FieldInfo): Promise<boolean> => {
     if (COMMAND_PREFIX.test(utterance) || RUN_ALONE.test(utterance.trim())) return false;
     const command = dictationCommand(utterance);
+    if (!command && DICTATION_COMMAND_HINT.test(utterance)) {
+      // "buka halaman insiden" while a field is active: a command or text? The decision model says; unsure → type it.
+      const turn = session.current;
+      setStatus("thinking");
+      const kind = await askDecision({ kind: "dictation", utterance, field: field.label });
+      if (session.current !== turn) return true;
+      if (kind === "command") return false;
+    }
     remember({ role: "user", text: command ? `(perintah dikte: ${command})` : `(mendikte ke kolom ${field.label})` });
     if (command === "done") { setDictation(null); (document.activeElement as HTMLElement | null)?.blur?.(); await say("Dikte selesai."); return true; }
     if (command === "next" || command === "previous") {
@@ -298,9 +366,18 @@ export function AiAssistant({ signedIn }: { signedIn: boolean }) {
     if (STOP.test(raw)) { stop("Asisten suara dimatikan."); return; }
     if (REPEAT.test(raw) && lastReply.current) { await say(lastReply.current); return; }
 
-    // Spoken confirmation for runs and non-UI buttons.
+    // Spoken confirmation for runs and non-UI buttons: clear phrases locally, anything else by the decision model.
     const waiting = pendingRef.current;
-    if (waiting && YES.test(raw)) {
+    let verdict = waiting ? classifyConfirmation(raw) : null;
+    if (waiting && verdict === "ask-d1") {
+      setStatus("thinking");
+      const decision = await askDecision({ kind: "confirm", utterance: raw, action: waiting.label });
+      if (session.current !== turn) return;
+      if (decision === "approve") verdict = "yes";
+      else if (decision === "reject") verdict = "no";
+      else if (decision === "unsure") { remember({ role: "user", text: raw }); await say(`Maaf, saya belum yakin. ${waiting.label}: lanjutkan? Katakan ya atau batal.`); return; }
+    }
+    if (waiting && verdict === "yes") {
       setPendingAction(null); remember({ role: "user", text: raw });
       if (waiting.kind === "control") { const kind = pressControl(waiting.id); await say(kind ? `${waiting.label} ditekan.` : "Tombol itu tidak lagi tersedia."); return; }
       if (waiting.kind === "tool") {
@@ -314,13 +391,13 @@ export function AiAssistant({ signedIn }: { signedIn: boolean }) {
       if (!pressed.started) { await say("Tombol belum dapat ditekan. Periksa apakah semua kolom wajib sudah terisi."); return; }
       setDictation(null);
       await say(`Menjalankan ${waiting.label}. Saya kabari saat selesai.`);
-      void pressed.done.then(async outcome => {
-        if (session.current !== turn) return;
-        await say(outcome === "finished" ? "Proses selesai. Ucapkan bacakan hasil untuk ringkasannya." : "Proses masih berjalan lebih dari lima menit. Periksa halaman untuk status terbaru.");
+      // Tied to this page's session: dropped if the user has left the page by the time it is due.
+      void pressed.done.then(outcome => {
+        announcements.current.add({ session: turn, message: outcome === "finished" ? "Proses selesai. Ucapkan bacakan hasil untuk ringkasannya." : "Proses masih berjalan lebih dari lima menit. Periksa halaman untuk status terbaru." });
       });
       return;
     }
-    if (waiting && NO.test(raw)) { setPendingAction(null); remember({ role: "user", text: raw }); await say("Baik, dibatalkan."); return; }
+    if (waiting && verdict === "no") { setPendingAction(null); remember({ role: "user", text: raw }); await say("Baik, dibatalkan."); return; }
     if (waiting) setPendingAction(null);
 
     // Local, instant commands.
@@ -353,10 +430,18 @@ export function AiAssistant({ signedIn }: { signedIn: boolean }) {
     else if (body.press?.confirm) { setPendingAction({ kind: "control", id: body.press.id, label: body.press.label }); reply += ` Katakan ya untuk menekan ${body.press.label}, atau batal.`; }
     else if (body.press && !pressControl(body.press.id)) reply = "Tombol itu tidak dapat ditekan sekarang.";
     remember({ role: "assistant", text: reply });
+    // Act first: a page change does not wait for the reply to be spoken. The reply stays on screen and the new
+    // page announces itself (its audio is requested now, while the page loads).
+    const go = body.action
+      ? { href: body.action.href, announce: body.action.type === "fill" ? `Halaman ${body.action.title} terbuka dan kolom sudah terisi. Ucapkan jalankan untuk memulai.` : `Halaman ${body.action.title} terbuka.` }
+      : body.results?.length === 1 && !body.run && !filled.length && !body.press && !body.focus ? { href: body.results[0]!.href, announce: `Halaman ${body.results[0]!.title} terbuka.` } : null;
+    if (go) {
+      if (serverVoice.current) prefetchSpeech(go.announce);
+      setSaid(reply); lastReply.current = reply;
+      if (navigate(go.href, go.announce)) return;
+    }
     await speak(reply);
     if (session.current !== turn) return;
-    if (body.action) { if (navigate(body.action.href, body.action.type === "fill" ? `Halaman ${body.action.title} terbuka dan kolom sudah terisi. Ucapkan jalankan untuk memulai.` : `Halaman ${body.action.title} terbuka.`)) return; }
-    else if (body.results?.length === 1 && !body.run && !filled.length && !body.press && !body.focus) { if (navigate(body.results[0]!.href, `Halaman ${body.results[0]!.title} terbuka.`)) return; }
     listen();
   }, [speak, say, listen, stop, navigate, ask, dictate, memoryOpen, loadMemory, router, applyTool]);
   useEffect(() => { handleRef.current = handle; }, [handle]);
@@ -364,7 +449,9 @@ export function AiAssistant({ signedIn }: { signedIn: boolean }) {
   const start = useCallback(async (greeting?: string, resumed = false) => {
     if (!signedIn) { setShowLogin(true); return; }
     if (!window.isSecureContext) { setNotice("Mikrofon memerlukan HTTPS atau localhost. Buka aplikasi melalui salah satu alamat tersebut."); return; }
-    if (!recognitionCtor()) { setSupported(false); return; }
+    serverListen.current = serverVoice.current; // a new session tries server transcription again
+    void loadVoiceConfig();
+    if (!canListen()) { setSupported(false); return; }
     const turn = ++session.current;
     cancelListening();
     cancelSpeech.current?.();
@@ -386,15 +473,15 @@ export function AiAssistant({ signedIn }: { signedIn: boolean }) {
     // A field that already has the cursor becomes the dictation target.
     if (isEligibleField(document.activeElement)) setDictation(fieldInfo(document.activeElement));
     await say(hello);
-  }, [signedIn, cancelListening, say, ask]);
+  }, [signedIn, cancelListening, say, ask, loadVoiceConfig]);
 
   // Continue the voice session after a navigation started by the assistant.
   useEffect(() => {
-    if (!signedIn || read(VOICE_KEY) !== "1" || !recognitionCtor()) return;
+    if (!signedIn || read(VOICE_KEY) !== "1" || !canListen()) return;
     const arrive = read(ARRIVE_KEY); write(ARRIVE_KEY, null);
     const timer = setTimeout(() => {
       if (read(VOICE_KEY) === "1") void start(arrive ?? undefined, true);
-    }, 700);
+    }, 400);
     return () => clearTimeout(timer);
   }, [signedIn, pathname, start]);
   useEffect(() => () => {
@@ -433,7 +520,7 @@ export function AiAssistant({ signedIn }: { signedIn: boolean }) {
           {facts?.length ? <button type="button" onClick={() => void clearMemory()} className="mt-1 text-rose-300 hover:text-rose-200">Hapus semua memori</button> : null}
         </div> : null}
       </div> : null}
-      {on ? <p className="mt-3 text-[11px] leading-snug text-slate-500">Contoh: &quot;pilih kolom username&quot; lalu ucapkan isinya, &quot;periksa domain contoh titik com lalu jalankan&quot;, &quot;buka tab riwayat&quot;, &quot;gulir ke bawah&quot;, &quot;bacakan hasil&quot;, &quot;sampai jumpa&quot;. Ucapan dan isi halaman dikirim ke layanan AI Aivene.</p> : null}
+      {on ? <p className="mt-3 text-[11px] leading-snug text-slate-500">Contoh: &quot;pilih kolom username&quot; lalu ucapkan isinya, &quot;periksa domain contoh titik com lalu jalankan&quot;, &quot;buka tab riwayat&quot;, &quot;gulir ke bawah&quot;, &quot;bacakan hasil&quot;, &quot;sampai jumpa&quot;. Ucapan, rekaman suara, dan isi halaman dikirim ke layanan AI Aivene.</p> : null}
     </section> : null}
     <button type="button" onClick={() => on ? stop() : void start()} aria-pressed={on} aria-label={on ? "Matikan asisten suara" : "Aktifkan asisten suara"}
       className={`relative inline-flex size-16 items-center justify-center rounded-full border-2 text-2xl shadow-lg backdrop-blur transition ${status === "listening" ? "border-rose-400 bg-rose-500/20 text-rose-100 shadow-rose-500/30" : "border-teal-400/60 bg-[#0b1220]/95 text-teal-200 shadow-teal-500/20 hover:border-teal-300"}`}>

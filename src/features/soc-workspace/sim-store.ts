@@ -7,6 +7,7 @@ import {
   ApprovalNotFoundError,
   CreateIncidentInputSchema,
   DecideApprovalInputSchema,
+  OPEN_INCIDENT_STATUSES,
   ValidationDomainError,
   type ApprovalRecord,
   type AuditLogFilters,
@@ -234,12 +235,7 @@ export function createSimulationRepository(
 
     async getOverviewMetrics(): Promise<OverviewMetrics> {
       const state = readPersistedState(storeFilePath);
-      const openStatuses = new Set([
-        "open",
-        "triaging",
-        "investigating",
-        "awaiting_approval",
-      ]);
+      const openStatuses = new Set<string>(OPEN_INCIDENT_STATUSES);
 
       return {
         openIncidents: state.incidents.filter((i) => openStatuses.has(i.status)).length,

@@ -1,4 +1,8 @@
 export const telegramFeatures = [
+  {id:"overview",label:"Ringkasan SOC",path:"/dashboard",group:"soc"},
+  {id:"incidents",label:"Insiden Keamanan",path:"/dashboard/incidents",group:"soc"},
+  {id:"approvals",label:"Persetujuan HITL",path:"/dashboard/approvals",group:"soc"},
+  {id:"audit",label:"Log Audit",path:"/dashboard/audit-logs",group:"soc"},
   {id:"osint",label:"OSINT Domain, IP, URL",path:"/dashboard/modules/osint",group:"osint"},
   {id:"osint_identity",label:"OSINT Akun Media Sosial, Email, Nomor Telepon",path:"/dashboard/modules/osint",group:"osint"},
   {id:"phishing",label:"Phishing & Email",path:"/dashboard/modules/phishing",group:null},
@@ -8,7 +12,16 @@ export const telegramFeatures = [
 ] as const;
 export type FeatureId=typeof telegramFeatures[number]["id"];
 /** Main-menu entries that open a submenu instead of a single feature. */
-export const featureGroups={osint:{label:"Threat OSINT & Graph",prompt:"Pilih jenis OSINT:"}} as const;
+export const featureGroups={
+  soc:{label:"Pusat Komando SOC",prompt:"Pusat Komando SOC (hanya baca). Pilih menu:"},
+  osint:{label:"Threat OSINT & Graph",prompt:"Pilih jenis OSINT:"},
+} as const;
+/** SOC workspace reads: they run as soon as the button is pressed, without asking for input. */
+export const instantFeatures=["overview","incidents","approvals","audit"] as const satisfies readonly FeatureId[];
+export type InstantFeatureId=typeof instantFeatures[number];
+export const isInstant=(id:FeatureId):id is InstantFeatureId=>(instantFeatures as readonly string[]).includes(id);
+/** An incident code such as INC-2026-001 anywhere in a message. */
+export const incidentCode=/\b[A-Z]{2,5}-\d{4}-\d{1,6}\b/i;
 
 export function appOrigin():string {
   const url=new URL(process.env.TELEGRAM_APP_URL||"");
@@ -16,7 +29,7 @@ export function appOrigin():string {
   return url.origin;
 }
 
-export const featurePrompts:Record<FeatureId,string>={
+export const featurePrompts:Record<Exclude<FeatureId,InstantFeatureId>,string>={
   osint:"Kirim domain, IP, atau URL, misalnya example.com, 8.8.8.8, atau https://example.com/login.",
   osint_identity:["Kirim username saja, atau gabungkan dengan email dan/atau nomor telepon (maks. satu dari tiap jenis).",
     "Pisahkan dengan koma atau baris baru. Contoh:","johndoe","johndoe, john@mail.com","johndoe, john@mail.com, +6281234567890","",

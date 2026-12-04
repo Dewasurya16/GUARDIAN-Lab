@@ -25,7 +25,13 @@ USERNAME_CATEGORIES = ["social", "dev", "creator", "community"]
 EMAIL_CATEGORIES = ["community", "creator", "crm", "dev", "entertainment", "fitness", "gaming", "hosting", "jobs", "learning",
                     "music", "news", "other", "shopping", "social", "sports", "travel"]
 BLOCKED_CATEGORIES = {"adult", "dating", "women_health", "political"}
-TIMEOUT = int(os.environ.get("USER_SCANNER_TIMEOUT", "150"))
+# Below the web route's gathering deadline (285 s budget − 50 s reserve = 235 s); the email scan starts at the
+# beginning of a combined search and runs alongside the username engines, which slows it down.
+TIMEOUT = int(os.environ.get("USER_SCANNER_TIMEOUT", "200"))
+# Email scans hit ~200 platforms one request each; at the default concurrency (25) and a 12 s request
+# timeout, unreachable sites push a scan past TIMEOUT (measured ~194 s), and the JSON is only written at
+# the end, so the whole result was lost. Concurrency 60 with an 8 s timeout finishes in ~125 s, same hits.
+EMAIL_SPEED = ["-t", "8", "-C", "60"]
 
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}")
 PHONE_RE = re.compile(r"\+?\d[\d\s().-]{6,20}\d")
@@ -139,7 +145,7 @@ def main():
         command = [sys.executable, "-m", "user_scanner", "-u" if kind == "username" else "-e", target,
                    "-c", *categories, "--no-nsfw", "--cross-scan", "--cross-sweep", "0",
                    "--cross-links", "verified", "--cross-emails", "verified", "--cross-depth", "1",
-                   "-t", "12", "-f", "json", "-o", out]
+                   *(EMAIL_SPEED if kind == "email" else ["-t", "12"]), "-f", "json", "-o", out]
         env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1", "NO_COLOR": "1"}
         try:
             subprocess.run(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,

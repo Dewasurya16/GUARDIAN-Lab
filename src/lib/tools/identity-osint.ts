@@ -55,6 +55,11 @@ interface LookupOptions extends MaigretOptions, Pick<ContactLookupOptions, "fetc
  */
 export async function lookupIdentity(input: z.input<typeof IdentityRequestSchema>, options: LookupOptions = {}): Promise<IdentityReport> {
   const parsed = IdentityRequestSchema.parse(input);
+  // user-scanner on the extra email takes minutes: start it now, alongside the primary lookup, and merge it
+  // below. Run after the primary lookup, the two scans together exceed the request budget.
+  const extraEmail = parsed.email?.toLowerCase();
+  const emailScan = extraEmail && !isInternalEmailDomain(extraEmail.split("@")[1]!, options.internalDomains)
+    ? startUserScanner("email", extraEmail, options.userScanner) : undefined;
   const report = await lookupSingle(parsed, options);
   if (!parsed.email && !parsed.phone) return report;
   const inputs: NonNullable<IdentityReport["combined"]>["inputs"] = [];
@@ -67,7 +72,7 @@ export async function lookupIdentity(input: z.input<typeof IdentityRequestSchema
     inputs.push({ kind: "email", value: email, nodeId: id });
     if (isInternalEmailDomain(email.split("@")[1]!, options.internalDomains)) report.sources.push({ name: "Email tambahan", status: "blocked", message: "Email domain internal tidak dikirim ke layanan publik." });
     else tasks.push(expandEmail(report, id, email, contactOptions), checkRegistrations(report, id, { kind: "email", value: email }, options.registrations).then(() => ({ sources: [], searches: [] })),
-      runUserScanner(report, id, "email", email, options.userScanner).then(() => ({ sources: [], searches: [] })));
+      runUserScanner(report, id, "email", email, options.userScanner, emailScan).then(() => ({ sources: [], searches: [] })));
   }
   if (parsed.phone) {
     const meta = phoneMetadata(parsed.phone, options.defaultCountry);

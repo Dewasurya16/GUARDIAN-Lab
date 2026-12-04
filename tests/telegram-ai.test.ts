@@ -41,6 +41,15 @@ describe("Telegram Aivene chatbot",()=>{
     expect(JSON.stringify(output)).not.toContain("private provider detail");
     expect(fetchMock).toHaveBeenCalledOnce();
   });
+  it("lets the model pick a SOC menu",async()=>{
+    fetchMock.mockResolvedValueOnce(completion({feature:"incidents",reply:"Saya tampilkan insiden terbaru."}));
+    expect(await routeTelegramMessage("ada insiden apa saja?")).toMatchObject({feature:"incidents",ai:true});
+  });
+  it.each([["tampilkan insiden yang masih terbuka","incidents"],["ada persetujuan HITL yang menunggu?","approvals"],["lihat log audit terbaru","audit"],
+    ["ringkasan SOC hari ini","overview"],["audit konfigurasi ssh server","hardening"],["periksa file malware","malware"]])("falls back to the %s menu by keyword",async(text,feature)=>{
+    fetchMock.mockResolvedValueOnce(Response.json({error:{message:"busy"}},{status:429}));
+    expect(await routeTelegramMessage(text)).toMatchObject({feature,ai:false});
+  });
   it("rejects unsupported AI output instead of running an arbitrary feature",async()=>{
     fetchMock.mockResolvedValueOnce(completion({feature:"delete-account",reply:"done"}));
     expect(await routeTelegramMessage("halo")).toMatchObject({feature:null,ai:false});

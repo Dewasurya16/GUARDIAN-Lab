@@ -100,6 +100,9 @@ export interface OverviewMetrics {
   isSimulationMode: boolean;
 }
 
+/** Statuses the dashboard counts as "Insiden Terbuka" (not yet contained or closed). One definition for every reader. */
+export const OPEN_INCIDENT_STATUSES = ["open", "triaging", "investigating", "awaiting_approval"] as const;
+
 export interface IncidentListFilters {
   status?: IncidentStatus;
   classification?: DataClassification;

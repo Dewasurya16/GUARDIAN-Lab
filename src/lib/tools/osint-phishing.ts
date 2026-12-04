@@ -109,12 +109,23 @@ const DEFAULT_DNS_RESOLVER: OsintDnsResolverPort = {
   resolveTxt: (hostname) => dns.resolveTxt(hostname),
 };
 
-const DEFAULT_RDAP_CLIENT: OsintRdapClientPort = {
+/** rdap.org sits behind Cloudflare, which answers 403 to the default "node" User-Agent. */
+const RDAP_USER_AGENT = "GUARDIAN-Lab/1.0 (passive OSINT; RDAP lookup)";
+
+/** The registrar entity's vCard "fn" (formatted name), e.g. "MarkMonitor Inc.". */
+function registrarName(entities: Array<{ roles?: string[]; vcardArray?: unknown[] }> | undefined): string | undefined {
+  const card = entities?.find(entity => entity.roles?.includes("registrar"))?.vcardArray?.[1];
+  if (!Array.isArray(card)) return undefined;
+  const fn = card.find((field): field is unknown[] => Array.isArray(field) && field[0] === "fn")?.[3];
+  return typeof fn === "string" && fn.trim() ? fn.trim().slice(0, 200) : undefined;
+}
+
+export const DEFAULT_RDAP_CLIENT: OsintRdapClientPort = {
   async lookupDomain(domain: string): Promise<RdapSummary | null> {
     const response = await fetch(
       `https://rdap.org/domain/${encodeURIComponent(domain)}`,
       {
-        headers: { accept: "application/rdap+json" },
+        headers: { accept: "application/rdap+json", "user-agent": RDAP_USER_AGENT },
         signal: AbortSignal.timeout(6_000),
       },
     );
@@ -139,6 +150,7 @@ const DEFAULT_RDAP_CLIENT: OsintRdapClientPort = {
 
     return {
       handle: body.handle,
+      registrar: registrarName(body.entities),
       registrationDate: registrationEvent?.eventDate,
       expirationDate: expirationEvent?.eventDate,
       statuses: Array.isArray(body.status) ? body.status : [],
@@ -374,11 +386,17 @@ export async function analyzeOsintPhishing(
   let dnsStatus: NonNullable<OsintPhishingResult["lookupStatus"]>["dns"] = "skipped";
 
   if (dnsTarget && !intel.isIp && !deps.skipNetwork) {
+    // NXDOMAIN (ENOTFOUND) and "no such record" (ENODATA) are answers, not failed lookups.
+    const answered = <T,>(lookup: () => Promise<T[]>) => () => lookup().catch((error: unknown) => {
+      const code = (error as { code?: unknown } | null)?.code;
+      if (code === "ENOTFOUND" || code === "ENODATA") return [] as T[];
+      throw error;
+    });
     const [a, aaaa, mx, txtRaw] = await Promise.allSettled([
-      boundedLookup(() => dnsResolver.resolveA(dnsTarget), deps.dnsTimeoutMs ?? 6_000),
-      boundedLookup(() => dnsResolver.resolveAAAA(dnsTarget), deps.dnsTimeoutMs ?? 6_000),
-      boundedLookup(() => dnsResolver.resolveMx(dnsTarget), deps.dnsTimeoutMs ?? 6_000),
-      boundedLookup(() => dnsResolver.resolveTxt(dnsTarget), deps.dnsTimeoutMs ?? 6_000),
+      boundedLookup(answered(() => dnsResolver.resolveA(dnsTarget)), deps.dnsTimeoutMs ?? 6_000),
+      boundedLookup(answered(() => dnsResolver.resolveAAAA(dnsTarget)), deps.dnsTimeoutMs ?? 6_000),
+      boundedLookup(answered(() => dnsResolver.resolveMx(dnsTarget)), deps.dnsTimeoutMs ?? 6_000),
+      boundedLookup(answered(() => dnsResolver.resolveTxt(dnsTarget)), deps.dnsTimeoutMs ?? 6_000),
     ]);
 
     dnsSummary = {

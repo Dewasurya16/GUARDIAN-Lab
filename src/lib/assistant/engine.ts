@@ -3,7 +3,7 @@ import { z } from "zod";
 import { ASSISTANT_FEATURES, ASSISTANT_PAGES, CONTROL_DENY_LABEL, PREFILL_FLAG, type AssistantFeature, type AssistantField } from "@/features/assistant/catalog";
 import { ASSISTANT_PERSONA } from "@/features/assistant/persona";
 import { spokenToSymbols } from "@/features/assistant/spoken";
-import { createAiveneResponse, type ResponsesFunctionTool, type ResponsesRequest } from "@/lib/ai/aivene";
+import { assistantModels, createAiveneResponse, type ResponsesFunctionTool, type ResponsesRequest } from "@/lib/ai/aivene";
 import { cleanFact, type AssistantMemoryStore, type MemoryFact } from "@/lib/assistant/memory";
 import { detectSensitiveIndicators } from "@/lib/ai/hybrid-router";
 import { normalizeIndicator } from "@/lib/tools/apt-indicator";
@@ -44,6 +44,8 @@ export interface HistoryTurn { role: "user" | "assistant"; text: string }
 
 const allTargets = [...ASSISTANT_PAGES.map(p => ({ ...p, type: "page" as const })), ...ASSISTANT_FEATURES.map(f => ({ ...f, type: "feature" as const }))];
 const toResult = (t: (typeof allTargets)[number]): AssistantResult => ({ id: t.id, title: t.title, href: t.href, description: t.description, type: t.type });
+/** Where "open" goes: a feature that shares its page with another opens in its own mode (OSINT akun → ?mode=identity). */
+const openHref = (t: (typeof allTargets)[number]) => ("extraQuery" in t && t.extraQuery ? `${t.href}?${new URLSearchParams(t.extraQuery)}` : t.href);
 
 /** Speech-to-text writes "contoh titik com", "nama et gmail titik com", "garis bawah". Turn those into symbols. */
 export function normalizeSpoken(raw: string): string {
@@ -162,6 +164,27 @@ function validatePageValue(field: PageContext["fields"][number], raw: string, me
   return kind === "phone" ? value : valid;
 }
 
+/** Every distinct value in the user's words (a domain inside an email or URL is not counted again). */
+function spokenValues(text: string): { kind: AssistantField["kind"]; value: string }[] {
+  const out: { kind: AssistantField["kind"]; value: string }[] = [];
+  for (const [kind, pattern] of PATTERNS) for (const match of text.match(pattern) ?? []) {
+    if (!out.some(v => v.value.includes(match)) && validateField(kind, match)) out.push({ kind, value: match });
+  }
+  return out;
+}
+/** Words in a text field's label that say which kind of value it takes. */
+const FIELD_HINT: Partial<Record<AssistantField["kind"], RegExp>> = {
+  email: /\bemail\b|surel/i, phone: /telepon|ponsel|\bhp\b|whatsapp|nomor/i, sha256: /hash|sha/i,
+  url: /\burl\b|tautan|link|situs|domain/i, domain_ip_url: /domain|\bip\b|\burl\b|situs|target|host/i,
+};
+function fitsField(field: PageContext["fields"][number], kind: AssistantField["kind"]): boolean {
+  const type = field.type.toLowerCase();
+  if (type === "email") return kind === "email";
+  if (type === "url") return kind === "url" || kind === "domain_ip_url";
+  if (type === "tel") return kind === "phone";
+  return ["text", "search", "textarea"].includes(type) && !!FIELD_HINT[kind]?.test(field.label);
+}
+
 
 // ---------------------------------------------------------------------------------------------
 // Responses API agent: personality + memory in the instructions, actions as function tools.
@@ -220,6 +243,8 @@ const words = (v: string) => v.toLowerCase().normalize("NFKD").replace(/[^\p{L}\
 const MEMORY_CUE = /\b(ingat|ingatlah|ingatkan|catat|simpan|hafalkan|nama saya|panggil saya|saya (?:suka|lebih suka|biasa|sering|fokus|bekerja|kerja|di tim|di bagian|di divisi|analis))\b/i;
 const FORGET_CUE = /\b(lupakan|lupa|hapus|buang|forget|hilangkan)\b/i;
 const RUN_CUE = /\b(jalankan|mulai|mulaikan|eksekusi|run|start|scan sekarang|proses sekarang)\b/i;
+const FILL_CUE = /\b(isi|isikan|masukkan|ketik|tulis|periksa|cek|check|jalankan|analisis|analisa|scan|pindai|telusuri|selidiki|lacak)\b/i;
+const OPEN_CUE = /\b(buka|bukakan|bukalah|tampilkan|pindah ke|ke halaman|masuk ke|lihat halaman|menuju)\b/i;
 const END_CUE =/\b(sampai jumpa|dadah|bye|selamat tinggal|cukup|tutup|matikan|berhenti|selesai|sudah dulu|udah dulu|pamit|stop)\b/i;
 
 /** A memory must be grounded in what the user said this turn (not page text or OSINT results). */
@@ -234,7 +259,7 @@ function instructions(canary: string, boundary: string, greet: boolean): string 
   const p = ASSISTANT_PERSONA;
   return [
     `Anda adalah ${p.name}, ${p.role}. Kepribadian: ${p.traits.join("; ")}.`,
-    "Pengguna HANYA berbicara lewat mikrofon dan mendengar balasan Anda dibacakan. Selalu balas dengan teks Bahasa Indonesia yang natural untuk diucapkan, maksimal 2 kalimat pendek, tanpa markdown, emoji, atau daftar. Selalu tulis teks balasan meskipun Anda memanggil tool.",
+    "Pengguna HANYA berbicara lewat mikrofon dan mendengar balasan Anda dibacakan. Selalu berbahasa Indonesia sehari-hari yang sopan, juga bila pengguna menyelipkan kata bahasa Inggris; istilah teknis (domain, URL, hash, phishing) boleh tetap. Balas dengan SATU kalimat pendek (sekitar 12 kata) yang natural diucapkan; dua kalimat hanya bila membacakan hasil. Tanpa markdown, emoji, atau daftar. Langsung bertindak lewat tool, jangan berbasa-basi atau mengulang permintaan. Selalu tulis teks balasan meskipun Anda memanggil tool.",
     "MEMORI: Anda punya memori jangka pendek (percakapan sesi ini) dan memori jangka panjang (fakta tentang pengguna di blok MEMORY). Gunakan untuk menyapa dengan nama dan menyesuaikan saran. Panggil remember bila pengguna menyebut fakta tentang dirinya atau meminta diingat, forget bila diminta melupakan. Jika ditanya apa yang Anda ingat, sebutkan isi MEMORY.",
     "KESADARAN: Anda menerima snapshot halaman yang sedang dibuka (path, judul, heading, kolom beserta nilainya, tombol jalankan (actions), tombol/tab lain (controls), kolom yang sedang didikte (focus), cuplikan hasil). Pakai itu untuk menjawab saya di mana, kolom apa saja, tombol apa saja, dan bacakan hasil. Jangan mengklaim hasil yang tidak ada di snapshot.",
     "AKSI (tool): navigate, open_feature (fitur di halaman lain + isian), fill_fields (kolom halaman ini), run_feature (tombol analisis di actions; aplikasi meminta konfirmasi ya/batal), press_control (tab/tombol lain di controls, mis. pindah tab, buka panel, unduh laporan), focus_field (mulai dikte ke satu kolom), show_results, remember, forget, end_session (pengguna berpamitan atau meminta berhenti).",
@@ -260,6 +285,8 @@ export interface AssistantDeps {
   respond?: (request: ResponsesRequest) => Promise<{ text: string; calls: { name: string; arguments: string }[] }>;
   memory?: AssistantMemoryStore;
   userId?: string;
+  /** Decision model: does this utterance end the session? Asked only when the agent called end_session and END_CUE missed. */
+  decideEnd?: (utterance: string) => Promise<boolean>;
 }
 export interface AssistantOptions { greet?: boolean }
 
@@ -277,12 +304,68 @@ function spokenSummary(r: Pick<AssistantResponse, "action" | "pageFill" | "run" 
   return parts.join(" ") || "Baik.";
 }
 
+// ---------------------------------------------------------------------------------------------
+// Instant commands: a plain "buka <halaman/tab>" is answered here, without the agent model (0 s instead of 2–16 s).
+// Anything with a value, a second step, a question, or more than one possible target goes to the model.
+// ---------------------------------------------------------------------------------------------
+
+const plain = (v: string) => v.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+const INSTANT_VERB = /^(?:(?:tolong|coba|ayo|nara)\s+)*(?:buka|bukakan|bukalah|tampilkan|pindah ke|masuk ke|menuju|ke|klik|tekan)\s+(.+)$/;
+const INSTANT_TAIL = /(?:\s+(?:dong|ya|yah|sekarang|nara|saja|aja|deh|sih|dulu|tolong))+$/;
+const INSTANT_STOP = /\b(isi|periksa|cek|check|jalankan|cari|analisis|analisa|scan|pindai|telusuri|selidiki|lacak|lalu|kemudian|terus|setelah|ingat|lupakan|hapus|apa|kenapa|mengapa|bagaimana|berapa|siapa|kapan)\b/;
+const PLACE_WORD = /^(?:halaman|menu|fitur|modul|bagian)\s+/, TAB_WORD = /^(?:tab|panel)\s+/;
+const FILLER = new Set(["dan", "di", "yang", "untuk", "nya"]);
+const contentWords = (v: string) => v.split(" ").filter(w => w.length > 1 && !FILLER.has(w));
+
+/** The one catalog target the phrase names: its title, its title without the last word, a keyword, or all of its words. */
+function namedTarget(phrase: string) {
+  const exact = allTargets.filter(t => {
+    const title = plain(t.title), w = title.split(" ");
+    return phrase === title || (w.length >= 3 && phrase === w.slice(0, -1).join(" ")) || t.keywords.some(k => plain(k) === phrase);
+  });
+  if (exact.length) return exact.length === 1 ? exact[0]! : null;
+  const said = contentWords(phrase);
+  if (!said.length) return null;
+  const all = allTargets.filter(t => { const vocab = new Set(plain(`${t.title} ${t.keywords.join(" ")}`).split(" ")); return said.every(w => vocab.has(w)); });
+  return all.length === 1 ? all[0]! : null;
+}
+
+/** The one tab/panel on this page the phrase names (exact label, or every word of it). Only kind=ui controls. */
+function namedControl(phrase: string, context: PageContext | null, loose: boolean) {
+  const controls = (context?.controls ?? []).filter(c => c.kind === "ui" && !CONTROL_DENY_LABEL.test(c.label));
+  const exact = controls.filter(c => plain(c.label) === phrase);
+  if (exact.length || !loose) return exact.length === 1 ? exact[0]! : null;
+  const said = contentWords(phrase);
+  const all = said.length ? controls.filter(c => { const vocab = new Set(plain(c.label).split(" ")); return said.every(w => vocab.has(w)); }) : [];
+  return all.length === 1 ? all[0]! : null;
+}
+
+export function instantCommand(message: string, context: PageContext | null): AssistantResponse | null {
+  if (PATTERNS.some(([, pattern]) => message.match(pattern))) return null; // a value to fill: the model opens and fills
+  const text = plain(message);
+  let phrase = INSTANT_VERB.exec(text)?.[1]?.replace(INSTANT_TAIL, "").trim();
+  if (!phrase || INSTANT_STOP.test(phrase)) return null;
+  const none = { results: [], pageFill: null, run: null, focus: null, ai: false };
+  const tab = TAB_WORD.test(phrase), place = PLACE_WORD.test(phrase);
+  phrase = phrase.replace(TAB_WORD, "").replace(PLACE_WORD, "");
+  // A tab on the current page beats a page with the same word ("buka riwayat" on Persetujuan), unless "halaman" was said.
+  const control = place ? null : namedControl(phrase, context, tab);
+  if (control) return { ...none, reply: `Saya buka ${control.label}.`, action: null, press: { id: control.id, label: control.label, confirm: false } };
+  if (tab) return null;
+  const target = namedTarget(phrase);
+  if (!target) return null;
+  const href = openHref(target);
+  if (href === context?.path) return { ...none, reply: `${target.title} sudah terbuka.`, action: null, press: null };
+  return { ...none, reply: `Saya buka ${target.title}.`, action: { type: "open", href, title: target.title, fields: [] }, press: null };
+}
+
 export async function runAssistant(rawMessage: string, history: HistoryTurn[] = [], deps: AssistantDeps = {}, pageContext?: PageContext, options: AssistantOptions = {}): Promise<AssistantResponse> {
   const greet = !!options.greet;
   const message = greet ? "" : normalizeSpoken(rawMessage).slice(0, 800);
   if (!message && !greet) return { reply: "Silakan ucapkan apa yang ingin dilakukan.", results: [], action: null, ai: false };
   if (!greet && assessInjection(message).blocked) return { reply: "Perintah ini terdeteksi mencoba mengubah instruksi asisten, jadi tidak diproses. Ucapkan pertanyaan atau fitur yang ingin dijalankan.", results: [], action: null, ai: false, flagged: true };
   const { context, redacted } = sanitizeContext(pageContext);
+  if (!greet) { const instant = instantCommand(message, context); if (instant) return instant; }
   const memoryStore = deps.userId ? deps.memory ?? null : null;
   let facts: MemoryFact[] = [];
   if (memoryStore) try { facts = await memoryStore.list(deps.userId!); } catch { facts = []; }
@@ -301,10 +384,22 @@ export async function runAssistant(rawMessage: string, history: HistoryTurn[] = 
     .map(t => ({ type: "function", name: t.name, description: t.description.slice(0, 600), strict: false, parameters: t.inputSchema }));
   const request: ResponsesRequest = { instructions: instructions(canary, boundary, greet), input: [{ role: "user", content: input }], tools: greet ? undefined : serverTools.length
     // Aivene rejects mixing strict and non-strict tools; arguments are validated with zod on the server either way.
-    ? [...ASSISTANT_TOOLS.map(t => ({ ...t, strict: false })), ...serverTools] : ASSISTANT_TOOLS, temperature: 0.5, maxOutputTokens: 600 };
+    ? [...ASSISTANT_TOOLS.map(t => ({ ...t, strict: false })), ...serverTools] : ASSISTANT_TOOLS, temperature: 0.5,
+    // The agent model (qwen3.7-flash) thinks before its tool calls: usually 100–900 reasoning tokens (2–8 s), so 600 could
+    // cut it short. Its own default effort keeps tool calls accurate; "none" (no thinking) often skipped them.
+    maxOutputTokens: 1500,
+    // A greeting needs no tools: without thinking it takes ~1 s instead of 10–18 s (and never runs out of tokens).
+    ...(greet ? { reasoning: "none" as const } : {}) };
+  const call = async (r: ResponsesRequest, timeoutMs: number) => {
+    if (deps.respond) return deps.respond(r);
+    const res = await createAiveneResponse(r, { signal: AbortSignal.timeout(timeoutMs), model: assistantModels().agent });
+    apiKey = res.apiKey; return res;
+  };
   try {
-    if (deps.respond) output = await deps.respond(request);
-    else { const r = await createAiveneResponse(request, { signal: AbortSignal.timeout(25000) }); apiKey = r.apiKey; output = r; }
+    // Thinking sometimes runs past the token cap or the time limit; one quick retry without thinking still gives an answer.
+    // Typical turns take 2–4 s; past 12 s the quick retry (~1 s) answers sooner than waiting longer.
+    try { output = await call(request, greet ? 25_000 : 12_000); }
+    catch (error) { if (greet) throw error; output = await call({ ...request, reasoning: "none" }, 9_000); }
   } catch {
     if (greet) return { reply: ASSISTANT_PERSONA.fallbackGreeting, results: [], action: null, ai: false };
     const local = fallbackRoute(message); return { ...local, reply: `Asisten AI sementara tidak tersedia; memakai pencarian lokal. ${local.reply}` };
@@ -344,7 +439,16 @@ export async function runAssistant(rawMessage: string, history: HistoryTurn[] = 
     action = { type: shown.length ? "fill" : "open", href: shown.length ? buildFillHref(feature, values) : feature.href, title: feature.title, fields: shown };
   } else {
     const target = known(calls.navigate?.[0]?.target);
-    if (target) action = { type: "open", href: target.href, title: target.title, fields: [] };
+    if (target) action = { type: "open", href: openHref(target), title: target.title, fields: [] };
+  }
+  // The agent model sometimes says "saya buka …" without calling navigate. When the user clearly asked to open a page
+  // and the reply names exactly one page that the user's own words also point to, open that page.
+  if (!action && !greet && !output.calls.length && checked.text && OPEN_CUE.test(message)) {
+    const reply = checked.text.toLowerCase(), asked = new Set(localSearch(message).map(r => r.id));
+    // Titles are often shortened in speech: "Web Security" for "Web Security Scan".
+    const names = (title: string) => { const w = title.toLowerCase().split(/\s+/); return w.length >= 3 ? [w.join(" "), w.slice(0, -1).join(" ")] : [w.join(" ")]; };
+    const named = allTargets.filter(t => asked.has(t.id) && names(t.title).some(n => reply.includes(n)));
+    if (named.length === 1 && named[0]!.href !== context?.path) action = { type: "open", href: named[0]!.href, title: named[0]!.title, fields: [] };
   }
 
   // Page-level fill and run only refer to ids that exist in the snapshot.
@@ -357,7 +461,15 @@ export async function runAssistant(rawMessage: string, history: HistoryTurn[] = 
       if (field && valid !== null && !fields.some(f => f.id === id)) fields.push({ id, label: field.label, value: valid });
     }
     if (fields.length) pageFill = { fields };
-    let button = context.actions.find(a => a.id === calls.run_feature?.[0]?.button_id && !a.disabled);
+    // The model sometimes says "saya isi …" without calling fill_fields. When the user asked to fill or check and said
+    // exactly one value that fits exactly one field on this page, fill it (validated like a model fill).
+    if (!pageFill && !action && FILL_CUE.test(message)) {
+      const values = spokenValues(message);
+      const fitting = values.length === 1 ? context.fields.filter(f => fitsField(f, values[0]!.kind)) : [];
+      const valid = fitting.length === 1 ? validatePageValue(fitting[0]!, values[0]!.value, message) : null;
+      if (valid !== null) pageFill = { fields: [{ id: fitting[0]!.id, label: fitting[0]!.label, value: valid }] };
+    }
+    let button =context.actions.find(a => a.id === calls.run_feature?.[0]?.button_id && !a.disabled);
     // The model sometimes says "saya jalankan" without calling run_feature. If the user clearly asked to run and
     // there is exactly one enabled run button, propose it — the client still requires a spoken "ya".
     const enabled = context.actions.filter(a => !a.disabled);
@@ -390,7 +502,8 @@ export async function runAssistant(rawMessage: string, history: HistoryTurn[] = 
     } catch { /* memory unavailable: keep the conversation going */ }
     if (saved.length || forgotten) memory = { saved, forgotten };
   }
-  const end = !!calls.end_session && END_CUE.test(message);
+  // Known goodbye phrases end at once; anything else the agent took as a goodbye is checked by the decision model.
+  const end = !!calls.end_session && (END_CUE.test(message) || (await deps.decideEnd?.(message).catch(() => false)) === true);
 
   const partial = { results, action, pageFill, run, memory, end, press, focus };
   const reply = checked.text || spokenSummary(partial);

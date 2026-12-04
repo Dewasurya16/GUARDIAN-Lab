@@ -6,6 +6,7 @@ import {
   ApprovalNotFoundError,
   CreateIncidentInputSchema,
   DecideApprovalInputSchema,
+  OPEN_INCIDENT_STATUSES,
   ValidationDomainError,
   type ApprovalRecord,
   type AuditLogFilters,
@@ -91,7 +92,7 @@ function createSupabaseLiveRepository(getClient: () => Promise<Awaited<ReturnTyp
 
     async getOverviewMetrics(): Promise<OverviewMetrics> {
       const supabase = await getClient();
-      const openStatuses = ["open", "triaging", "investigating", "awaiting_approval"] as const;
+      const openStatuses = OPEN_INCIDENT_STATUSES;
 
       const [openRes, criticalRes, pendingRes, auditRes] = await Promise.all([
         supabase

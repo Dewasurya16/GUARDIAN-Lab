@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  DEFAULT_RDAP_CLIENT,
   OsintPhishingResultSchema,
   analyzeOsintPhishing,
   detectTyposquatting,
@@ -25,6 +26,30 @@ describe("OSINT & Phishing Tool (src/lib/tools/osint-phishing.ts)", () => {
     });
     expect(result.lookupStatus?.dns).toBe(failedCount === 4 ? "error" : failedCount ? "partial" : "empty");
     expect(result.dns.a).toEqual([]);
+  });
+  it("treats a domain that does not exist as empty DNS, not as a failed lookup", async () => {
+    const answer = (code: string) => vi.fn(async () => { throw Object.assign(new Error(code), { code }); });
+    const gone = await analyzeOsintPhishing({ target: "cdglobalclouds.com", includeRdap: false }, {
+      dnsResolver: { resolveA: answer("ENOTFOUND"), resolveAAAA: answer("ENOTFOUND"), resolveMx: answer("ENOTFOUND"), resolveTxt: answer("ENODATA") },
+    });
+    expect(gone.lookupStatus?.dns).toBe("empty");
+    const timedOut = await analyzeOsintPhishing({ target: "cdglobalclouds.com", includeRdap: false }, {
+      dnsResolver: { resolveA: answer("ENOTFOUND"), resolveAAAA: answer("ENOTFOUND"), resolveMx: answer("ENOTFOUND"), resolveTxt: answer("ETIMEOUT") },
+    });
+    expect(timedOut.lookupStatus?.dns).toBe("partial");
+  });
+  it("asks RDAP with an identifying User-Agent and reads the registrar name", async () => {
+    const fetchMock = vi.fn(async () => Response.json({ handle: "2336799_DOMAIN_COM-VRSN", status: ["client delete prohibited"],
+      events: [{ eventAction: "registration", eventDate: "1995-08-14T04:00:00Z" }, { eventAction: "expiration", eventDate: "2027-08-13T04:00:00Z" }],
+      entities: [{ roles: ["registrar"], vcardArray: ["vcard", [["version", {}, "text", "4.0"], ["fn", {}, "text", "RESERVED-Internet Assigned Numbers Authority"]]] }] }));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const summary = await DEFAULT_RDAP_CLIENT.lookupDomain("example.com");
+      expect(summary).toMatchObject({ registrar: "RESERVED-Internet Assigned Numbers Authority", registrationDate: "1995-08-14T04:00:00Z" });
+      const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+      // rdap.org (Cloudflare) answers 403 to the default "node" User-Agent.
+      expect(new Headers(init.headers).get("user-agent")).toMatch(/^GUARDIAN-Lab\//);
+    } finally { vi.unstubAllGlobals(); }
   });
   it("extracts eTLD+1 and subdomain using tldts", () => {
     const intel = extractDomainIntelligence("https://auth.login.example.co.id/signin?next=1");

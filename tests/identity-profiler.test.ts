@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { profileIdentityWithAi, validateIdentityProfile } from "@/lib/ai/identity-profiler";
+import { AI_INSTRUCTION_TOKENS, AI_MAX_OUTPUT_TOKENS, AI_PROMPT_CHAR_BUDGET, GROQ_FREE_TPM, profileIdentityWithAi, validateIdentityProfile } from "@/lib/ai/identity-profiler";
 import type { HybridRouterConfig, ModelTarget } from "@/lib/ai/hybrid-router";
 import type { IdentityReport, IdentityAiReport } from "@/features/identity-osint/types";
 import { summarizeAccountActivity } from "@/lib/tools/account-activity";
@@ -111,6 +111,37 @@ describe("evidence-grounded identity AI",()=>{
     expect(ai.status).toBe("completed");expect(ai.profile?.consolidations?.[0]?.decision).toBe("same_account");
     expect(ai.evidence.map(e=>e.engine)).toEqual(["Maigret","Sherlock"]);
     expect(synthesize.mock.calls[0]?.length).toBe(4);
+  });
+  it("asks Groq for no more than its per-minute token cap: prompt + instructions + answer budget",()=>{
+    // Groq refuses with 413 when prompt tokens plus max_tokens exceed the cap (measured: "Requested 10310").
+    const promptTokens=Math.ceil(AI_PROMPT_CHAR_BUDGET/3.8)+AI_INSTRUCTION_TOKENS;
+    expect(promptTokens+AI_MAX_OUTPUT_TOKENS).toBeLessThanOrEqual(GROQ_FREE_TPM);
+    expect(AI_MAX_OUTPUT_TOKENS).toBeGreaterThanOrEqual(2500);
+  });
+  it("keeps a large combined search under the free-tier token budget, dropping the lowest-priority candidates first",async()=>{
+    // A measured combined search (12 candidates, 26 edges, 16 sources) sent ~21,000 characters: right at
+    // Groq's 8,000 tokens-per-minute cap once instructions and schema are added, so Groq refused it (413).
+    const input=report();input.nodes=[input.nodes[0]!];input.checks=[];
+    const long="x".repeat(200);
+    for(let i=0;i<12;i++){
+      const url=`https://site${i}.example.com/users/octocat-public-profile-${i}`;
+      input.nodes.push({id:`p${i}`,label:`Site ${i}`,kind:"profile",evidence:"candidate",source:"Maigret + Sherlock",detail:long,url,
+        contributors:[{engine:"Maigret",site:`Site ${i}`,url,originalNodeId:`maigret-${i}`},{engine:"Sherlock",site:`Site ${i}`,url,originalNodeId:`sherlock-${i}`}]});
+      input.checks.push({engine:"Maigret",site:`Site ${i}`,url,status:"Claimed"},{engine:"Sherlock",site:`Site ${i}`,url,status:"Claimed"},{engine:"Sherlock",site:`Site ${i} mirror`,url,status:"Unknown"});
+      input.edges.push({from:"target",to:`p${i}`,label:`username sama (Maigret + Sherlock) ${long}`,evidence:"candidate",sourceUrl:url,checkedAt:"2026-12-05T00:00:00.000Z"},
+        {from:"email",to:`p${i}`,label:`akun ditemukan dari email (user-scanner) ${long}`,evidence:"candidate",sourceUrl:url,checkedAt:"2026-12-05T00:00:00.000Z"});
+    }
+    input.sources=Array.from({length:16},(_,i)=>({name:`Sumber ${i}`,status:"limited" as const,message:`Cakupan dan keterbatasan sumber ${i}: ${"y".repeat(220)}`}));
+    const full=JSON.stringify({sources:input.sources,edges:input.edges,checks:input.checks}).length;
+    expect(full).toBeGreaterThan(AI_PROMPT_CHAR_BUDGET);
+    const synthesize=vi.fn(async(_target:ModelTarget,evidence:IdentityAiReport["evidence"])=>({...structuredClone(profile),evidenceIds:[evidence[0]!.id],observations:[],reviews:[]}));
+    const ai=await profileIdentityWithAi(input,{config,fetchImpl:unavailable,synthesize});
+    const [,sentEvidence,,sentGraph]=synthesize.mock.calls[0] as unknown as [ModelTarget,IdentityAiReport["evidence"],AbortSignal,object];
+    expect(JSON.stringify({evidence:sentEvidence,graph:sentGraph}).length).toBeLessThanOrEqual(AI_PROMPT_CHAR_BUDGET);
+    expect(sentEvidence.some(e=>e.nodeId==="p0")).toBe(true);
+    expect(ai.status).toBe("completed");
+    expect(new Set(ai.evidence.map(e=>e.nodeId)).size).toBe(12);
+    expect(ai.message).toMatch(/kandidat/);
   });
   it("does not endorse AI consolidation without two matching positive account observations",()=>{
     const refs=[{id:"m",nodeId:"one",sourceUrl:"https://github.com/example",observation:"m",engine:"Maigret",status:"Claimed"},{id:"s",nodeId:"one",sourceUrl:"https://github.com/different",observation:"s",engine:"Sherlock",status:"Claimed"}];

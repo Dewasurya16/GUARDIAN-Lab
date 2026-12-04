@@ -1,10 +1,11 @@
 # GuardianLabBot
 
-Bot Telegram menyediakan menu seluruh halaman GUARDIAN Lab melalui tombol Web App:
-ringkasan SOC, insiden, persetujuan HITL, audit, OSINT/graph, phishing/email,
-malware/file, web security, OS hardening, dan network anomaly.
-Seluruh formulir, upload, scan, hasil dan tindakan tersedia dalam halaman aplikasi
-yang dibuka di Telegram, dengan login dan pemeriksaan hak akses aplikasi yang sama.
+Bot Telegram menyediakan fitur GUARDIAN Lab sebagai balasan teks di chat: Pusat Komando SOC
+(ringkasan SOC, insiden, persetujuan HITL, log audit), OSINT/graph, phishing/email,
+malware (hash SHA-256), web security, dan OS hardening. Network anomaly tidak tersedia karena
+backend menandainya usang (`deprecated_use_os_hardening`). Upload file malware belum didukung dari chat.
+Fitur berjalan sebagai akun aplikasi yang tertaut dengan peran aplikasinya (`user_profiles.role`),
+melalui alat MCP GUARDIAN yang sama dengan asisten suara: satu kebijakan, batas laju, dan audit.
 Fitur yang masih simulasi di aplikasi tetap simulasi; bot tidak membuatnya menjadi layanan live.
 
 Pesan bebas dijawab AI Aivene menggunakan model `hosted/deepseek-v4.1-flash-1017`.
@@ -14,7 +15,23 @@ menyetujui HITL, mengunggah file dari chat, atau mengklaim hasil scan. Menu teta
 dengan pencocokan kata bila Aivene tidak tersedia. Teks percakapan dikirim ke API Aivene
 tanpa perlu login bot; kode login, kata sandi, token dan ID akun tidak disertakan oleh aplikasi
 ke dalam permintaan AI. Kunci hanya dibaca di server. Router AI modul aplikasi lain tetap terpisah.
-Ini adalah antarmuka chat + Web App; bukan implementasi semua formulir sebagai dialog teks.
+
+## Pusat Komando SOC
+
+Tombol **Pusat Komando SOC** pada menu utama membuka submenu (`menu:soc`). Semua menu hanya
+membaca dan langsung dijalankan saat tombol ditekan (tanpa input):
+
+1. **Ringkasan SOC** (`feature:overview`, alat `soc_overview`): insiden terbuka, insiden kritis,
+   dan persetujuan yang menunggu.
+2. **Insiden Keamanan** (`feature:incidents`): 5 insiden terbaru (`incidents_list`). Pesan berikutnya
+   boleh berisi kode, mis. `INC-2026-001`, untuk detail (`incidents_get`), atau kata kunci untuk mencari.
+3. **Persetujuan HITL** (`feature:approvals`, `approvals_list`): permintaan yang menunggu. Setuju/tolak
+   tetap hanya dengan klik manusia di halaman Persetujuan aplikasi; bot tidak memutuskan.
+4. **Log Audit** (`feature:audit`, `audit_logs_search`): 5 catatan terbaru, khusus Admin SOC.
+   Analis mendapat balasan "Fitur ini hanya untuk Admin SOC."
+
+AI juga dapat mengarahkan pesan seperti "ada insiden apa saja?" ke menu ini; kode insiden di pesan
+langsung membuka detailnya. Bila peran akun tidak dapat dibaca, bot memakai peran analis.
 
 ## Menu OSINT
 
