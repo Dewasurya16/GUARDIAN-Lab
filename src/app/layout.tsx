@@ -10,7 +10,7 @@ export const metadata: Metadata = {
     "Platform operasi keamanan siber hybrid dengan isolasi data lokal Ollama, orkestrator LangGraph.js, BullMQ, dan Supabase RLS.",
 };
 
-const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("guardians-theme");var m=t==="light"?"light":"dark";document.documentElement.dataset.theme=m;document.documentElement.style.colorScheme=m;}catch(e){}})();`;
+const THEME_INIT_SCRIPT = `(function(){try{var p=localStorage.getItem("guardians-theme");var pref=p==="dark"||p==="light"||p==="system"?p:"light";var sysDark=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;var m=pref==="system"?(sysDark?"dark":"light"):pref;var c=localStorage.getItem("guardians-theme-contrast")==="high"?"high":"standard";var tx=localStorage.getItem("guardians-theme-texture")==="off"?"off":"on";var r=document.documentElement;r.dataset.theme=m;r.dataset.themePref=pref;r.dataset.contrast=c;r.dataset.texture=tx;r.style.colorScheme=m;var meta=document.querySelector('meta[name="theme-color"]');if(meta){meta.setAttribute("content",m==="dark"?"#141312":"#f5f6f4");}}catch(e){}})();`;
 
 export default function RootLayout({
   children,
@@ -18,8 +18,16 @@ export default function RootLayout({
   children: ReactNode;
 }>) {
   return (
-    <html lang="id" data-theme="dark" suppressHydrationWarning>
+    <html
+      lang="id"
+      data-theme="light"
+      data-theme-pref="light"
+      data-contrast="standard"
+      data-texture="on"
+      suppressHydrationWarning
+    >
       <head>
+        <meta name="theme-color" content="#f5f6f4" />
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="min-h-screen antialiased">

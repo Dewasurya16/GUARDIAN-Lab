@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
+import { useTheme } from "@/components/theme/theme-provider";
 
 export type OsShieldVisualState =
   | "idle"
@@ -24,52 +25,52 @@ const SHIELD_PALETTE: Record<
   { core: number; wire: number; ringA: number; ringB: number; label: string; badgeClass: string }
 > = {
   idle: {
-    core: 0x0284c7,
-    wire: 0x38bdf8,
-    ringA: 0x14b8a6,
-    ringB: 0x38bdf8,
+    core: 0x6b6359,
+    wire: 0x9e3d2f,
+    ringA: 0x91877a,
+    ringB: 0x9e3d2f,
     label: "PERISAI OS SIAGA",
-    badgeClass: "border-sky-500/40 bg-sky-950/65 text-sky-200",
+    badgeClass: "border-hairline bg-tag text-ink",
   },
   scanning: {
-    core: 0x06b6d4,
-    wire: 0x5eead4,
-    ringA: 0x2dd4bf,
-    ringB: 0x38bdf8,
+    core: 0x9e3d2f,
+    wire: 0xb24f3f,
+    ringA: 0xc95f4f,
+    ringB: 0x91877a,
     label: "MEMINDAI PERTAHANAN OS...",
-    badgeClass: "border-teal-400/60 bg-teal-950/75 text-teal-200 animate-pulse",
+    badgeClass: "border-[var(--accent-tint-border)] bg-[var(--accent-tint-bg)] text-[var(--accent-tint-text)] animate-pulse",
   },
   secure: {
-    core: 0x059669,
-    wire: 0x34d399,
-    ringA: 0x10b981,
-    ringB: 0x2dd4bf,
+    core: 0x2a5639,
+    wire: 0x5c8a6c,
+    ringA: 0x98bd9f,
+    ringB: 0x6b6359,
     label: "PATUH & TERLINDUNGI",
-    badgeClass: "border-emerald-500/55 bg-emerald-950/70 text-emerald-200",
+    badgeClass: "border-[var(--status-safe-border)] bg-[var(--status-safe-bg)] text-[var(--status-safe-text)]",
   },
   warning: {
-    core: 0xd97706,
-    wire: 0xfbbf24,
-    ringA: 0xf59e0b,
-    ringB: 0x38bdf8,
+    core: 0x7a5012,
+    wire: 0xb5863d,
+    ringA: 0xdab478,
+    ringB: 0x6b6359,
     label: "PERLU PENGUATAN",
-    badgeClass: "border-amber-500/55 bg-amber-950/70 text-amber-200",
+    badgeClass: "border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] text-[var(--status-warn-text)]",
   },
   critical: {
-    core: 0xe11d48,
-    wire: 0xfb7185,
-    ringA: 0xf43f5e,
-    ringB: 0xf59e0b,
-    label: "KRITIS • CELAH TERBUKA",
-    badgeClass: "border-rose-500/60 bg-rose-950/70 text-rose-200",
+    core: 0x8c2c20,
+    wire: 0xb24f3f,
+    ringA: 0xc95f4f,
+    ringB: 0x7a5012,
+    label: "KRITIS · CELAH TERBUKA",
+    badgeClass: "border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] text-[var(--status-danger-text)]",
   },
 };
 
 const NODE_STATUS_HEX: Record<DomainNodeStatus, number> = {
-  idle: 0x38bdf8,
-  pass: 0x10b981,
-  warn: 0xf59e0b,
-  fail: 0xf43f5e,
+  idle: 0x91877a,
+  pass: 0x2a5639,
+  warn: 0x9c6b27,
+  fail: 0x9e3d2f,
 };
 
 export function OsHardeningShieldCanvas({
@@ -78,6 +79,8 @@ export function OsHardeningShieldCanvas({
   hostname = null,
   domainStatuses = ["idle", "idle", "idle", "idle", "idle", "idle"],
 }: OsHardeningShieldCanvasProps) {
+  const { theme } = useTheme();
+  const themeRef = useRef(theme);
   const hostRef = useRef<HTMLDivElement | null>(null);
   const stateRef = useRef<OsShieldVisualState>(state);
   const domainsRef = useRef<DomainNodeStatus[]>(domainStatuses);
@@ -85,6 +88,10 @@ export function OsHardeningShieldCanvas({
 
   const [paused, setPaused] = useState(false);
   const [webglReady, setWebglReady] = useState(true);
+
+  useEffect(() => {
+    themeRef.current = theme;
+  }, [theme]);
 
   useEffect(() => {
     stateRef.current = state;
@@ -145,32 +152,64 @@ export function OsHardeningShieldCanvas({
     const disposableGeos: THREE.BufferGeometry[] = [];
     const disposableMats: THREE.Material[] = [];
 
-    // Studio Lighting Rig
-    scene.add(new THREE.AmbientLight(0x94a3b8, 1.05));
-    const hemi = new THREE.HemisphereLight(0x7dd3fc, 0x0f172a, 0.9);
+    // Studio Lighting Rig — Harmonized to Light (Deep Forest Ceramic) & Dark (Raw Iron Terracotta)
+    const isLight = theme === "light";
+    const initPal = SHIELD_PALETTE[stateRef.current];
+    const initCoreHex =
+      isLight && (stateRef.current === "idle" || stateRef.current === "scanning")
+        ? 0x1e4635
+        : initPal.core;
+    const initWireHex =
+      isLight && (stateRef.current === "idle" || stateRef.current === "scanning")
+        ? 0x22543e
+        : initPal.wire;
+    const initRingAHex =
+      isLight && (stateRef.current === "idle" || stateRef.current === "scanning")
+        ? 0x5f6662
+        : initPal.ringA;
+    const initRingBHex =
+      isLight && (stateRef.current === "idle" || stateRef.current === "scanning")
+        ? 0x1e4635
+        : initPal.ringB;
+
+    scene.add(
+      new THREE.AmbientLight(isLight ? 0xdbe7df : 0x6b6359, isLight ? 0.74 : 0.9),
+    );
+    const hemi = new THREE.HemisphereLight(
+      isLight ? 0xeef5f0 : 0xebe6dc,
+      isLight ? 0x153326 : 0x141312,
+      isLight ? 0.78 : 0.95,
+    );
     scene.add(hemi);
 
-    const keyLight = new THREE.DirectionalLight(0xffffff, 2.0);
+    const keyLight = new THREE.DirectionalLight(
+      isLight ? 0xf7faf8 : 0xfaf9f6,
+      isLight ? 1.35 : 1.75,
+    );
     keyLight.position.set(5, 6, 7);
     scene.add(keyLight);
 
-    const accentLight = new THREE.PointLight(0x14b8a6, 26, 20);
+    const accentLight = new THREE.PointLight(
+      isLight ? 0x3a946e : initCoreHex,
+      isLight ? 36 : 30,
+      22,
+    );
     accentLight.position.set(-3.5, 2.2, 4.0);
     scene.add(accentLight);
 
     const fortressRig = new THREE.Group();
     scene.add(fortressRig);
 
-    // 1. Inner OS Kernel Core (Faceted Dodecahedron)
+    // 1. Inner OS Kernel Core (Sculpted Architectural Dodecahedron)
     const coreGeo = new THREE.DodecahedronGeometry(0.95, 0);
     const coreMat = new THREE.MeshPhysicalMaterial({
-      color: 0x0b172a,
-      emissive: 0x0284c7,
-      emissiveIntensity: 0.45,
-      metalness: 0.82,
-      roughness: 0.18,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.08,
+      color: isLight ? 0x1e4635 : 0x201e1c,
+      emissive: initCoreHex,
+      emissiveIntensity: isLight ? 0.24 : 0.22,
+      metalness: isLight ? 0.2 : 0.38,
+      roughness: isLight ? 0.46 : 0.58,
+      clearcoat: isLight ? 0.34 : 0.18,
+      clearcoatRoughness: isLight ? 0.36 : 0.52,
     });
     const coreMesh = new THREE.Mesh(coreGeo, coreMat);
     fortressRig.add(coreMesh);
@@ -181,9 +220,9 @@ export function OsHardeningShieldCanvas({
     const cageBaseGeo = new THREE.IcosahedronGeometry(1.42, 1);
     const cageEdgesGeo = new THREE.EdgesGeometry(cageBaseGeo);
     const cageMat = new THREE.LineBasicMaterial({
-      color: 0x38bdf8,
+      color: initWireHex,
       transparent: true,
-      opacity: 0.65,
+      opacity: isLight ? 0.78 : 0.62,
     });
     const cageMesh = new THREE.LineSegments(cageEdgesGeo, cageMat);
     fortressRig.add(cageMesh);
@@ -191,13 +230,13 @@ export function OsHardeningShieldCanvas({
     disposableMats.push(cageMat);
 
     // 3. Three Concentric Armored Defense Rings
-    const ringAGeo = new THREE.TorusGeometry(1.88, 0.024, 14, 96);
+    const ringAGeo = new THREE.TorusGeometry(1.88, 0.022, 14, 96);
     const ringAMat = new THREE.MeshStandardMaterial({
-      color: 0x14b8a6,
-      emissive: 0x14b8a6,
-      emissiveIntensity: 0.5,
-      metalness: 0.85,
-      roughness: 0.2,
+      color: initRingAHex,
+      emissive: initRingAHex,
+      emissiveIntensity: isLight ? 0.14 : 0.2,
+      metalness: isLight ? 0.32 : 0.45,
+      roughness: 0.52,
     });
     const ringA = new THREE.Mesh(ringAGeo, ringAMat);
     ringA.rotation.x = Math.PI / 2.6;
@@ -205,13 +244,13 @@ export function OsHardeningShieldCanvas({
     disposableGeos.push(ringAGeo);
     disposableMats.push(ringAMat);
 
-    const ringBGeo = new THREE.TorusGeometry(2.18, 0.016, 12, 96);
+    const ringBGeo = new THREE.TorusGeometry(2.18, 0.015, 12, 96);
     const ringBMat = new THREE.MeshStandardMaterial({
-      color: 0x38bdf8,
-      emissive: 0x0ea5e9,
-      emissiveIntensity: 0.45,
-      metalness: 0.8,
-      roughness: 0.25,
+      color: initRingBHex,
+      emissive: initRingBHex,
+      emissiveIntensity: isLight ? 0.14 : 0.18,
+      metalness: isLight ? 0.32 : 0.42,
+      roughness: 0.54,
     });
     const ringB = new THREE.Mesh(ringBGeo, ringBMat);
     ringB.rotation.y = Math.PI / 3;
@@ -222,9 +261,9 @@ export function OsHardeningShieldCanvas({
 
     const ringCGeo = new THREE.TorusGeometry(2.45, 0.01, 10, 96);
     const ringCMat = new THREE.MeshBasicMaterial({
-      color: 0x64748b,
+      color: isLight ? 0x5f6662 : 0x91877a,
       transparent: true,
-      opacity: 0.35,
+      opacity: isLight ? 0.42 : 0.32,
     });
     const ringC = new THREE.Mesh(ringCGeo, ringCMat);
     ringC.rotation.x = Math.PI / 2;
@@ -232,10 +271,10 @@ export function OsHardeningShieldCanvas({
     disposableGeos.push(ringCGeo);
     disposableMats.push(ringCMat);
 
-    // 4. Holographic Laser Scan Plane (visible during active scan)
-    const scanRingGeo = new THREE.TorusGeometry(1.62, 0.032, 12, 72);
+    // 4. Tactile Scan Plane Ring (visible during active scan)
+    const scanRingGeo = new THREE.TorusGeometry(1.62, 0.028, 12, 72);
     const scanRingMat = new THREE.MeshBasicMaterial({
-      color: 0x2dd4bf,
+      color: initWireHex,
       transparent: true,
       opacity: 0,
     });
@@ -265,17 +304,20 @@ export function OsHardeningShieldCanvas({
     for (let i = 0; i < 6; i += 1) {
       const baseAngle = (i / 6) * Math.PI * 2;
       const yOffset = (i % 2 === 0 ? 1 : -1) * 0.55;
+      const initStatus = domainsRef.current[i] ?? "idle";
+      const initNodeHex =
+        initStatus === "idle" && isLight ? 0x5f6662 : NODE_STATUS_HEX[initStatus];
       const mat = new THREE.MeshStandardMaterial({
-        color: 0x38bdf8,
-        emissive: 0x38bdf8,
-        emissiveIntensity: 0.8,
-        metalness: 0.6,
-        roughness: 0.2,
+        color: initNodeHex,
+        emissive: initNodeHex,
+        emissiveIntensity: isLight ? 0.25 : 0.45,
+        metalness: 0.35,
+        roughness: 0.45,
       });
       const haloMat = new THREE.MeshBasicMaterial({
-        color: 0x38bdf8,
+        color: initNodeHex,
         transparent: true,
-        opacity: 0.65,
+        opacity: 0.62,
       });
       disposableMats.push(mat, haloMat);
 
@@ -303,10 +345,10 @@ export function OsHardeningShieldCanvas({
     const dustGeo = new THREE.BufferGeometry();
     dustGeo.setAttribute("position", new THREE.BufferAttribute(dustPos, 3));
     const dustMat = new THREE.PointsMaterial({
-      color: 0x38bdf8,
-      size: 0.045,
+      color: isLight ? 0x5f6662 : 0x91877a,
+      size: 0.042,
       transparent: true,
-      opacity: 0.55,
+      opacity: isLight ? 0.5 : 0.48,
     });
     const dust = new THREE.Points(dustGeo, dustMat);
     scene.add(dust);
@@ -342,7 +384,9 @@ export function OsHardeningShieldCanvas({
     host.addEventListener("mouseleave", handlePointerLeave);
     window.addEventListener("resize", handleResize);
 
+    const darkBasaltCore = new THREE.Color(0x201e1c);
     const targetCore = new THREE.Color();
+    const targetAccentLight = new THREE.Color();
     const targetWire = new THREE.Color();
     const targetRingA = new THREE.Color();
     const targetRingB = new THREE.Color();
@@ -360,20 +404,37 @@ export function OsHardeningShieldCanvas({
       lastFrameTime = now;
 
       const curState = stateRef.current;
-      const pal = SHIELD_PALETTE[curState];
+      const basePal = SHIELD_PALETTE[curState];
+      const isLight = themeRef.current === "light";
+      const pal =
+        isLight && (curState === "idle" || curState === "scanning")
+          ? {
+              ...basePal,
+              core: 0x1e4635,
+              wire: 0x22543e,
+              ringA: 0x5f6662,
+              ringB: 0x1e4635,
+            }
+          : basePal;
       const isScanning = curState === "scanning";
       const speedMult = isScanning ? 2.5 : curState === "critical" ? 1.45 : 1.0;
 
       elapsed += 0.016 * speedMult;
 
       targetCore.setHex(pal.core);
+      targetAccentLight.setHex(pal.core);
+      if (isLight) {
+        targetAccentLight.offsetHSL(0, 0.06, 0.18);
+      }
       targetWire.setHex(pal.wire);
       targetRingA.setHex(pal.ringA);
       targetRingB.setHex(pal.ringB);
 
+      coreMat.color.lerp(isLight ? targetCore : darkBasaltCore, 0.06);
       coreMat.emissive.lerp(targetCore, 0.07);
-      accentLight.color.lerp(targetCore, 0.07);
+      accentLight.color.lerp(targetAccentLight, 0.07);
       cageMat.color.lerp(targetWire, 0.07);
+      scanRingMat.color.lerp(targetWire, 0.1);
       ringAMat.color.lerp(targetRingA, 0.07);
       ringAMat.emissive.lerp(targetRingA, 0.07);
       ringBMat.color.lerp(targetRingB, 0.07);
@@ -442,16 +503,16 @@ export function OsHardeningShieldCanvas({
         host.removeChild(renderer.domElement);
       }
     };
-  }, []);
+  }, [theme]);
 
   const pal = SHIELD_PALETTE[state];
 
   return (
-    <div className="cyber-shield-stage relative h-72 w-full overflow-hidden rounded-xl border border-slate-800 bg-[radial-gradient(circle_at_50%_45%,#0f223d_0%,#070d19_65%,#040710_100%)] sm:h-80">
+    <div className="cyber-shield-stage relative h-72 w-full overflow-hidden rounded-lg border border-hairline sm:h-80">
       {webglReady ? (
         <div ref={hostRef} className="h-full w-full cursor-grab active:cursor-grabbing" />
       ) : (
-        <div className="flex h-full items-center justify-center p-6 text-center text-xs text-slate-400">
+        <div className="flex h-full items-center justify-center p-6 text-center text-xs text-stone">
           Visualisasi WebGL 3D dinonaktifkan oleh browser. Audit keamanan tetap berjalan penuh.
         </div>
       )}
@@ -459,7 +520,7 @@ export function OsHardeningShieldCanvas({
       {/* Top HUD Overlay */}
       <div className="pointer-events-none absolute inset-x-3 top-3 flex items-center justify-between gap-2">
         <span
-          className={`font-mono-data inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[10px] font-bold tracking-wider uppercase backdrop-blur-md ${pal.badgeClass}`}
+          className={`font-mono-data inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[10px] font-bold tracking-wider uppercase ${pal.badgeClass}`}
         >
           <span className="h-1.5 w-1.5 rounded-full bg-current" />
           {pal.label}
@@ -470,28 +531,28 @@ export function OsHardeningShieldCanvas({
           onClick={() => setPaused((p) => !p)}
           aria-pressed={paused}
           aria-label={paused ? "Aktifkan animasi perisai 3D" : "Jeda animasi perisai 3D"}
-          className="pointer-events-auto inline-flex min-h-9 items-center rounded-md border border-slate-700/80 bg-[#060b16]/85 px-2.5 text-[10px] font-bold tracking-wider text-slate-200 uppercase backdrop-blur-md transition hover:border-teal-400 hover:text-white"
+          className="pointer-events-auto inline-flex min-h-9 items-center rounded-md border border-hairline bg-surface px-2.5 text-[10px] font-bold tracking-wider text-ink uppercase transition hover:border-terracotta hover:bg-tag"
         >
           {paused ? "3D Jeda" : "Jeda 3D"}
         </button>
       </div>
 
       {/* Bottom Telemetry Bar */}
-      <div className="pointer-events-none absolute inset-x-3 bottom-3 flex items-center justify-between gap-2 rounded-lg border border-slate-800/80 bg-[#060b16]/80 px-3 py-2 backdrop-blur-md">
+      <div className="pointer-events-none absolute inset-x-3 bottom-3 flex items-center justify-between gap-2 rounded-md border border-hairline bg-surface px-3 py-2">
         <div className="min-w-0">
-          <p className="font-mono-data truncate text-[11px] font-bold text-white">
+          <p className="font-mono-data truncate text-[11px] font-bold text-ink">
             {hostname ? hostname : "GUARDIANS 3D OS Fortress"}
           </p>
-          <p className="text-[10px] text-slate-400">
+          <p className="text-[10px] text-stone">
             6 Simpul Domain Keamanan &bull; Arahkan kursor untuk interaksi
           </p>
         </div>
         {typeof score === "number" ? (
-          <span className="font-mono-data shrink-0 rounded bg-teal-950/90 px-2.5 py-1 text-xs font-black text-teal-300 tabular-nums">
+          <span className="font-mono-data shrink-0 rounded border border-[var(--accent-tint-border)] bg-[var(--accent-tint-bg)] px-2.5 py-1 text-xs font-black text-[var(--accent-tint-text)] tabular-nums">
             {score}/100
           </span>
         ) : (
-          <span className="font-mono-data shrink-0 text-[10px] font-semibold text-teal-400 uppercase">
+          <span className="font-mono-data shrink-0 text-[10px] font-semibold text-terracotta uppercase">
             READY
           </span>
         )}

@@ -1,277 +1,275 @@
 @import "tailwindcss";
 
-:root,
-html[data-theme="dark"] {
-  --bg-obsidian: #040710;
-  --bg-panel: #0b1220;
-  --bg-panel-elevated: #111b2e;
-  --bg-sidebar: #060b16;
-  --border-tactical: #1e293b;
-  --text-on-dark: #f8fafc;
-  --text-muted-dark: #94a3b8;
-  --accent-primary: #14b8a6;
-  --accent-primary-hover: #0d9488;
-  --status-info: #38bdf8;
-  --status-warning: #f59e0b;
-  --status-danger: #ef4444;
-  --status-success: #22c55e;
-  color-scheme: dark;
+/* ============================================================================
+ * GUARDIANS Humanist / Editorial-Architectural Tactile Design System
+ * Inspired by printed monographs, warm linen paper, raw iron, and burnt clay.
+ * Zero neon, zero synthetic gradients, zero glow, hairline 1px separation only.
+ * ========================================================================== */
+
+@theme inline {
+  --color-canvas: var(--bg-base);
+  --color-surface: var(--bg-surface);
+  --color-surface-muted: var(--badge-bg);
+  --color-ink: var(--text-primary);
+  --color-stone: var(--text-secondary);
+  --color-hairline: var(--border-hairline);
+  --color-terracotta: var(--accent-primary);
+  --color-terracotta-fg: var(--accent-fg);
+  --color-terracotta-hover: var(--accent-hover);
+  --color-tag: var(--badge-bg);
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
 }
 
+/* Light Mode — Mineral Paper & Deep Forest (Editorial Minimalist) */
+:root,
 html[data-theme="light"] {
-  --bg-obsidian: #f2f7fd;
-  --bg-panel: #ffffff;
-  --bg-panel-elevated: #f7fbff;
-  --bg-sidebar: #ffffff;
-  --border-tactical: #d4e4f7;
-  --text-on-dark: #0f172a;
-  --text-muted-dark: #475569;
-  --accent-primary: #0284c7;
-  --accent-primary-hover: #0369a1;
+  --bg-base: #f5f6f4;
+  --bg-surface: #ffffff;
+  --bg-surface-subtle: #edf0ec;
+  --text-primary: #161817;
+  --text-secondary: #5f6662;
+  --border-hairline: #e0e3df;
+  --border-strong: #c4ccc6;
+  --accent-primary: #1e4635;
+  --accent-fg: #ffffff;
+  --accent-hover: #153326;
+  --accent-tint-bg: #e6ece8;
+  --accent-tint-border: #bdd0c4;
+  --accent-tint-text: #22543e;
+  --badge-bg: #e6ece8;
+  --badge-text: #1e4635;
+  --hover-neutral-bg: #ecefe9;
+
+  /* Distinct Mineral Semantic Status Tokens for Light Mode (WCAG AA >= 4.5:1) */
+  --status-safe-bg: #e4f2ea;
+  --status-safe-border: #b3d4c1;
+  --status-safe-text: #184d32;
+
+  --status-warn-bg: #fbf4e4;
+  --status-warn-border: #dfceaa;
+  --status-warn-text: #74500d;
+
+  --status-danger-bg: #fbeceb;
+  --status-danger-border: #e3beba;
+  --status-danger-text: #8f261e;
+  --status-danger-solid-bg: #8f261e;
+  --status-danger-solid-hover: #731d17;
+  --status-safe-solid-bg: #1e4635;
+  --status-safe-solid-fg: #ffffff;
+  --scrollbar-thumb: #c6cec8;
+  --scrollbar-track: #f5f6f4;
+  --table-row-hover: #f3f6f4;
+
+  --status-info-bg: #eef1ef;
+  --status-info-border: #d5dcd7;
+  --status-info-text: #38423d;
+
+  /* Legacy alias variables kept mapped so existing consumers inherit cleanly */
+  --bg-obsidian: var(--bg-base);
+  --bg-panel: var(--bg-surface);
+  --bg-panel-elevated: var(--bg-surface-subtle);
+  --bg-sidebar: var(--bg-surface);
+  --border-tactical: var(--border-hairline);
+  --text-on-dark: var(--text-primary);
+  --text-muted-dark: var(--text-secondary);
+  --status-info: var(--status-info-text);
+  --status-warning: var(--status-warn-text);
+  --status-danger: var(--status-danger-text);
+  --status-success: var(--status-safe-text);
+
   color-scheme: light;
 }
 
-html,
-body {
-  background-color: var(--bg-obsidian);
-  color: var(--text-on-dark);
-  font-family: "Segoe UI", Inter, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-  overflow-x: hidden;
-  transition: background-color 180ms ease, color 180ms ease;
+/* Dark Mode — Raw Iron / Dark Basalt / Muted Terracotta */
+html[data-theme="dark"] {
+  --bg-base: #141312;
+  --bg-surface: #201e1c;
+  --bg-surface-subtle: #1a1816;
+  --text-primary: #ebe6dc;
+  --text-secondary: #91877a;
+  --border-hairline: #33302c;
+  --border-strong: #47423c;
+  --accent-primary: #b24f3f;
+  --accent-fg: #ffffff;
+  --accent-hover: #c95f4f;
+  --accent-tint-bg: #2b1d1a;
+  --accent-tint-border: #5c362f;
+  --accent-tint-text: #e39e92;
+  --badge-bg: #2a2623;
+  --badge-text: #d5cfc4;
+
+  /* Muted Mineral Semantic Status Tokens (WCAG AA >= 4.5:1) */
+  --status-safe-bg: #1b241e;
+  --status-safe-border: #35473b;
+  --status-safe-text: #98bd9f;
+
+  --status-warn-bg: #282218;
+  --status-warn-border: #52432c;
+  --status-warn-text: #dab478;
+
+  --status-danger-bg: #2b1c1a;
+  --status-danger-border: #5c3630;
+  --status-danger-text: #e39b8f;
+  --status-danger-solid-bg: #9f3528;
+  --status-danger-solid-hover: #b84234;
+  --status-safe-solid-bg: #2f5c41;
+  --status-safe-solid-fg: #ffffff;
+  --scrollbar-thumb: #3f3a35;
+  --scrollbar-track: #141312;
+  --table-row-hover: #272421;
+
+  --status-info-bg: #2a2623;
+  --status-info-border: #433e38;
+  --status-info-text: #d5cfc4;
+
+  --bg-obsidian: var(--bg-base);
+  --bg-panel: var(--bg-surface);
+  --bg-panel-elevated: var(--bg-surface-subtle);
+  --bg-sidebar: var(--bg-surface);
+  --border-tactical: var(--border-hairline);
+  --text-on-dark: var(--text-primary);
+  --text-muted-dark: var(--text-secondary);
+  --status-info: var(--status-info-text);
+  --status-warning: var(--status-warn-text);
+  --status-danger: var(--status-danger-text);
+  --status-success: var(--status-safe-text);
+
+  color-scheme: dark;
+}
+
+/* High-Contrast Reading Mode (Preserves Core Mineral Paper & Raw Iron Palettes) */
+html[data-theme="light"][data-contrast="high"] {
+  --text-primary: #0d0f0e;
+  --text-secondary: #3b433f;
+  --border-hairline: #b8c2bb;
+  --border-strong: #87968d;
+  --accent-tint-border: #7ea38f;
+  --accent-tint-text: #153326;
+}
+
+html[data-theme="dark"][data-contrast="high"] {
+  --text-primary: #f7f3eb;
+  --text-secondary: #bdb3a5;
+  --border-hairline: #504a43;
+  --border-strong: #736a60;
+  --accent-tint-border: #8a5146;
+  --accent-tint-text: #f2b7ad;
 }
 
 /* ============================================================================
- * WCAG AA Calm Light Mode — White & Soft Light Blue (Putih Biru Muda)
+ * Base Document, Smooth Theme Switching & Editorial Typography
  * ========================================================================== */
 
-/* Base page & frosted header canvas */
-html[data-theme="light"] [class*="bg-[#040710]"] {
-  background-color: rgba(242, 247, 253, 0.94) !important;
+html,
+body {
+  background-color: var(--bg-base);
+  color: var(--text-primary);
+  font-family: "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  scrollbar-width: thin;
+  transition: background-color 220ms ease, color 220ms ease;
 }
 
-/* Sunken panels, sidebar, inputs, marquee ribbon, footer */
-html[data-theme="light"] [class*="bg-[#050a14]"],
-html[data-theme="light"] [class*="bg-[#060b16]"],
-html[data-theme="light"] [class*="bg-[#060d1b]"] {
-  background-color: #f7fbff !important;
+* {
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+  scrollbar-width: thin;
 }
 
-/* Primary elevated cards & modals — crisp pure white with gentle blue-tinted shadow */
-html[data-theme="light"] [class*="bg-[#070e1c]"],
-html[data-theme="light"] [class*="bg-[#070d19]"],
-html[data-theme="light"] [class*="bg-[#08101f]"],
-html[data-theme="light"] [class*="bg-[#0b1220]"] {
-  background-color: rgba(255, 255, 255, 0.97) !important;
-  box-shadow: 0 2px 6px rgba(14, 116, 144, 0.05), 0 8px 24px rgba(15, 23, 42, 0.04);
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
 }
 
-/* Soft light-blue stage for Dashboard 3D Sonar (zero black box in Light Mode!) */
-html[data-theme="light"] .cyber-shield-stage {
-  background: radial-gradient(
-    circle at 50% 45%,
-    #dbeafe 0%,
-    #eff6ff 58%,
-    #f8fbff 100%
-  ) !important;
-}
-html[data-theme="light"] .cyber-shield-stage canvas {
-  filter: saturate(1.25) contrast(1.08) !important;
-  opacity: 0.96 !important;
+::-webkit-scrollbar-track {
+  background: var(--scrollbar-track);
 }
 
-/* Dashboard KPI & AI insight cards — calm soft pastel tints (zero dark blocks!) */
-html[data-theme="light"] [class*="bg-[#071521]"],
-html[data-theme="light"] [class*="bg-[#08171a]"] {
-  background-color: #eef7ff !important;
-  border-color: #bae6fd !important;
+::-webkit-scrollbar-thumb {
+  background-color: var(--scrollbar-thumb);
+  border-radius: 4px;
+  border: 2px solid var(--scrollbar-track);
 }
 
-html[data-theme="light"] [class*="bg-[#160b12]"] {
-  background-color: #fff5f6 !important;
-  border-color: #fecdd3 !important;
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--text-secondary);
 }
 
-html[data-theme="light"] [class*="bg-[#17120a]"] {
-  background-color: #fffbeb !important;
-  border-color: #fde68a !important;
+/* Silky synchronized theme cross-fade applied briefly on theme toggle */
+html.theme-transitioning,
+html.theme-transitioning *,
+html.theme-transitioning *::before,
+html.theme-transitioning *::after {
+  transition:
+    background-color 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    fill 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    stroke 240ms cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
-/* Slate dark pills, tags, secondary buttons */
-html[data-theme="light"] [class*="bg-slate-900"],
-html[data-theme="light"] [class*="bg-slate-950"] {
-  background-color: #eef6ff !important;
-  color: #0f172a !important;
+/* Tactile radial curtain reveal via View Transitions API */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
 }
 
-html[data-theme="light"] [class*="bg-slate-800"],
-html[data-theme="light"] .hover\:bg-slate-800:hover,
-html[data-theme="light"] .hover\:bg-slate-800\/40:hover {
-  background-color: #e0effe !important;
+html.theme-radial-transition::view-transition-old(root) {
+  z-index: 1;
 }
 
-/* Hero & Login protective gradient scrims: calm white-to-soft-blue fade */
-html[data-theme="light"] [class*="from-[#040710]"] {
-  background-image: linear-gradient(
-    to right,
-    rgba(248, 251, 255, 0.97) 0%,
-    rgba(240, 247, 255, 0.8) 54%,
-    rgba(240, 247, 255, 0.22) 100%
-  ) !important;
+html.theme-radial-transition::view-transition-new(root) {
+  z-index: 2;
 }
 
-/* Transform WebGL dark scenes into soft white-porcelain & sky-blue 3D sculptures */
-html[data-theme="light"] canvas {
-  filter: invert(0.95) hue-rotate(190deg) saturate(1.15) brightness(1.03);
-  opacity: 0.72;
+/* Physical Material Micro-Texture: Cold-Pressed Mineral Paper & Matte Raw Iron */
+html[data-texture="on"] body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128' viewBox='0 0 128 128'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='128' height='128' filter='url(%23g)' opacity='1'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 128px 128px;
 }
 
-/* High-contrast Light Mode Typography (WCAG AA >= 4.5:1) */
-html[data-theme="light"] .text-white {
-  color: #0f172a !important;
+html[data-theme="light"][data-texture="on"] body::before {
+  opacity: 0.026;
 }
 
-html[data-theme="light"] .text-slate-100,
-html[data-theme="light"] .text-slate-200 {
-  color: #1e293b !important;
+html[data-theme="dark"][data-texture="on"] body::before {
+  opacity: 0.036;
 }
 
-html[data-theme="light"] .text-slate-300 {
-  color: #334155 !important;
+html[data-texture="off"] body::before {
+  display: none;
 }
 
-html[data-theme="light"] .text-slate-400,
-html[data-theme="light"] .text-slate-500,
-html[data-theme="light"] .text-slate-600 {
-  color: #475569 !important;
+/* Clean semi-transparent backdrop scrim for mobile drawers & modals */
+.editorial-scrim {
+  background-color: rgba(22, 24, 23, 0.42);
 }
 
-html[data-theme="light"] .hover\:text-white:hover {
-  color: #0f172a !important;
+html[data-theme="dark"] .editorial-scrim {
+  background-color: rgba(10, 9, 8, 0.72);
 }
 
-/* Calm editorial primary button: crisp soft-white in Dark Mode, deep slate in Light Mode */
-.btn-editorial-primary {
-  background-color: #f1f5f9;
-  color: #0f172a;
-  border: 1px solid rgba(226, 232, 240, 0.85);
-}
-.btn-editorial-primary:hover {
-  background-color: #ffffff;
-}
-html[data-theme="light"] .btn-editorial-primary {
-  background-color: #0f172a !important;
-  color: #ffffff !important;
-  border-color: #0f172a !important;
-}
-html[data-theme="light"] .btn-editorial-primary:hover {
-  background-color: #1e293b !important;
-}
-
-/* Primary CTA buttons: calm institutional sky blue with crisp white text */
-html[data-theme="light"] .bg-teal-500,
-html[data-theme="light"] .bg-teal-400 {
-  background-color: #0284c7 !important;
-  color: #ffffff !important;
-}
-html[data-theme="light"] .hover\:bg-teal-400:hover {
-  background-color: #0369a1 !important;
-}
-html[data-theme="light"] .bg-teal-500.text-slate-950,
-html[data-theme="light"] .bg-teal-400.text-slate-950,
-html[data-theme="light"] .bg-teal-500 .text-slate-950 {
-  color: #ffffff !important;
-}
-
-/* Soft Blue-Slate Borders */
-html[data-theme="light"] [class*="border-slate-800"],
-html[data-theme="light"] [class*="divide-slate-800"] > :not([hidden]) ~ :not([hidden]) {
-  border-color: #d4e4f7 !important;
-}
-
-html[data-theme="light"] [class*="border-slate-700"] {
-  border-color: #b8d3f2 !important;
-}
-
-/* Calm Semantic Status Surfaces & Text in Light Mode (WCAG AA) */
-html[data-theme="light"] [class*="bg-teal-950"],
-html[data-theme="light"] [class*="bg-teal-500/15"],
-html[data-theme="light"] [class*="bg-teal-500/20"],
-html[data-theme="light"] [class*="bg-cyan-950"] {
-  background-color: #e0f2fe !important;
-}
-html[data-theme="light"] .text-teal-200,
-html[data-theme="light"] .text-teal-300,
-html[data-theme="light"] .text-teal-400,
-html[data-theme="light"] .text-cyan-300 {
-  color: #0369a1 !important;
-}
-
-html[data-theme="light"] [class*="bg-sky-950"] {
-  background-color: #eff6ff !important;
-}
-html[data-theme="light"] .text-sky-200,
-html[data-theme="light"] .text-sky-300,
-html[data-theme="light"] .text-sky-400 {
-  color: #1d4ed8 !important;
-}
-
-html[data-theme="light"] [class*="bg-emerald-950"] {
-  background-color: #ecfdf5 !important;
-}
-html[data-theme="light"] .text-emerald-100,
-html[data-theme="light"] .text-emerald-200,
-html[data-theme="light"] .text-emerald-300 {
-  color: #047857 !important;
-}
-
-html[data-theme="light"] [class*="bg-amber-950"],
-html[data-theme="light"] [class*="bg-orange-950"] {
-  background-color: #fffbeb !important;
-}
-html[data-theme="light"] .text-amber-100,
-html[data-theme="light"] .text-amber-200,
-html[data-theme="light"] .text-amber-300,
-html[data-theme="light"] .text-amber-400,
-html[data-theme="light"] .text-orange-300,
-html[data-theme="light"] .text-orange-400 {
-  color: #b45309 !important;
-}
-
-html[data-theme="light"] [class*="bg-rose-950"],
-html[data-theme="light"] [class*="bg-red-950"] {
-  background-color: #fff1f2 !important;
-}
-html[data-theme="light"] .text-rose-100,
-html[data-theme="light"] .text-rose-200,
-html[data-theme="light"] .text-rose-300,
-html[data-theme="light"] .text-red-200,
-html[data-theme="light"] .text-red-300,
-html[data-theme="light"] .text-red-400 {
-  color: #be123c !important;
-}
-
-html[data-theme="light"] .text-indigo-300 {
-  color: #4338ca !important;
-}
-
-.tactical-grid-bg {
-  background-color: var(--bg-obsidian);
-  background-image:
-    radial-gradient(circle at 50% 0%, rgba(20, 184, 166, 0.12), transparent 55%),
-    linear-gradient(to right, rgba(30, 41, 59, 0.35) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(30, 41, 59, 0.35) 1px, transparent 1px);
-  background-size: 100% 100%, 40px 40px, 40px 40px;
-}
-
-html[data-theme="light"] .tactical-grid-bg {
-  background-image:
-    radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.14), transparent 55%),
-    linear-gradient(to right, rgba(148, 163, 184, 0.18) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(148, 163, 184, 0.18) 1px, transparent 1px);
+::selection {
+  background-color: var(--accent-primary);
+  color: var(--accent-fg);
 }
 
 .font-mono-data {
-  font-family: "Cascadia Code", Consolas, ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: "Cascadia Code", "JetBrains Mono", Consolas, ui-monospace, SFMono-Regular, Menlo, monospace;
   font-variant-numeric: tabular-nums;
 }
 
@@ -281,13 +279,659 @@ html[data-theme="light"] .tactical-grid-bg {
 
 h1,
 h2,
-h3 {
+h3,
+h4 {
   text-wrap: balance;
+  letter-spacing: -0.02em;
 }
 
 p {
   text-wrap: pretty;
 }
+
+/* Focus rings: crisp terracotta architectural outline */
+:is(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent-primary) !important;
+  outline-offset: 2px;
+}
+
+/* ============================================================================
+ * Editorial Semantic Button & Surface Helpers
+ * ========================================================================== */
+
+.btn-editorial-primary {
+  background-color: var(--accent-primary) !important;
+  color: var(--accent-fg) !important;
+  border: 1px solid var(--accent-primary) !important;
+}
+.btn-editorial-primary:hover:not(:disabled) {
+  background-color: var(--accent-hover) !important;
+  border-color: var(--accent-hover) !important;
+  color: var(--accent-fg) !important;
+}
+
+.btn-editorial-secondary {
+  background-color: var(--bg-surface) !important;
+  color: var(--text-primary) !important;
+  border: 1px solid var(--border-hairline) !important;
+}
+.btn-editorial-secondary:hover:not(:disabled) {
+  background-color: var(--badge-bg) !important;
+  border-color: var(--border-strong) !important;
+}
+
+/* ============================================================================
+ * Unified Architectural Material Mapping (Applies Across All Pages & Modules)
+ * Eliminates neon colors, synthetic gradients, glows, heavy shadows, and glass blur
+ * in BOTH Light Mode and Dark Mode while preserving crisp 1px hairlines.
+ * ========================================================================== */
+
+/* 1. Base & Surface Hierarchy */
+[class*="bg-[#040710]"] {
+  background-color: var(--bg-base) !important;
+}
+
+[class*="bg-[#050a14]"],
+[class*="bg-[#060b16]"],
+[class*="bg-[#060d1b]"] {
+  background-color: var(--bg-surface-subtle) !important;
+}
+
+[class*="bg-[#070d19]"],
+[class*="bg-[#070e1c]"],
+[class*="bg-[#08101f]"],
+[class*="bg-[#0b1220]"] {
+  background-color: var(--bg-surface) !important;
+}
+
+[class*="bg-[#071521]"],
+[class*="bg-[#08171a]"] {
+  background-color: var(--bg-surface) !important;
+  border-color: var(--border-hairline) !important;
+}
+
+[class*="bg-[#160b12]"] {
+  background-color: var(--status-danger-bg) !important;
+  border-color: var(--status-danger-border) !important;
+}
+
+[class*="bg-[#17120a]"] {
+  background-color: var(--status-warn-bg) !important;
+  border-color: var(--status-warn-border) !important;
+}
+
+/* Neutral tags, badges, secondary controls, table headers & inputs */
+[class*="bg-slate-900"],
+[class*="bg-slate-950"] {
+  background-color: var(--badge-bg) !important;
+  color: var(--text-primary) !important;
+}
+
+[class*="bg-slate-800"] {
+  background-color: var(--badge-bg) !important;
+}
+
+.bg-slate-500 {
+  background-color: var(--text-secondary) !important;
+}
+
+.hover\:bg-slate-800:hover,
+.hover\:bg-slate-800\/40:hover,
+.hover\:bg-slate-800\/45:hover,
+.hover\:bg-slate-800\/50:hover,
+.hover\:bg-slate-800\/60:hover,
+.hover\:bg-slate-800\/70:hover {
+  background-color: var(--badge-bg) !important;
+}
+
+/* Modal backdrops stay subtly dim without heavy glass blur */
+[class*="bg-slate-950/75"] {
+  background-color: rgba(20, 19, 18, 0.56) !important;
+}
+
+/* Hero & Login editorial readability scrims (pure matte linen/iron fade, no neon) */
+[class*="from-[#040710]"] {
+  background-image: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--bg-base) 95%, transparent) 0%,
+    color-mix(in srgb, var(--bg-base) 74%, transparent) 55%,
+    color-mix(in srgb, var(--bg-base) 26%, transparent) 100%
+  ) !important;
+}
+
+/* 2. Typography Ink & Warm Stone Hierarchy */
+.text-white,
+.text-slate-100,
+.text-slate-200 {
+  color: var(--text-primary) !important;
+}
+
+.text-slate-300 {
+  color: var(--badge-text) !important;
+}
+
+.text-slate-400,
+.text-slate-500,
+.text-slate-600 {
+  color: var(--text-secondary) !important;
+}
+
+.hover\:text-white:hover,
+.hover\:text-slate-200:hover,
+.group:hover .group-hover\:text-white {
+  color: var(--text-primary) !important;
+}
+
+::placeholder {
+  color: var(--text-secondary) !important;
+  opacity: 0.78;
+}
+
+/* 3. Subtle 1px Warm Hairline Borders & Dividers */
+[class*="border-slate-800"],
+[class*="border-slate-700"],
+[class*="border-slate-600"],
+[class*="divide-slate-800"] > :not([hidden]) ~ :not([hidden]),
+[class*="divide-slate-700"] > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--border-hairline) !important;
+}
+
+[class*="border-slate-500"] {
+  border-color: var(--border-strong) !important;
+}
+
+svg .text-slate-800 {
+  color: var(--border-hairline) !important;
+}
+
+[class*="hover:border-slate-600"]:hover,
+[class*="hover:border-slate-500"]:hover {
+  border-color: var(--border-strong) !important;
+}
+
+[class*="hover:border-teal-"]:hover,
+[class*="hover:border-sky-"]:hover,
+[class*="hover:border-cyan-"]:hover,
+[class*="focus:border-teal-"]:focus,
+[class*="focus:border-sky-"]:focus {
+  border-color: var(--accent-primary) !important;
+}
+
+/* 4. Primary Accent / CTA Mapping (Burnt Terracotta Light / Muted Terracotta Dark) */
+.bg-teal-500,
+.bg-teal-400,
+.bg-sky-500,
+.bg-sky-400,
+.bg-cyan-500,
+.bg-cyan-400 {
+  background-color: var(--accent-primary) !important;
+  color: var(--accent-fg) !important;
+}
+
+.hover\:bg-teal-400:hover,
+.hover\:bg-teal-500:hover,
+.hover\:bg-sky-400:hover,
+.hover\:bg-sky-500:hover {
+  background-color: var(--accent-hover) !important;
+  color: var(--accent-fg) !important;
+}
+
+/* Guarantee crisp white/ivory ink over solid Terracotta CTAs and active tabs */
+.bg-teal-500 *,
+.bg-teal-400 *,
+.bg-sky-500 *,
+.bg-sky-400 *,
+.btn-editorial-primary * {
+  color: var(--accent-fg) !important;
+}
+
+.bg-teal-500.text-slate-950,
+.bg-teal-400.text-slate-950,
+.bg-sky-500.text-slate-950,
+.bg-sky-400.text-slate-950,
+.bg-slate-200.text-slate-950 {
+  background-color: var(--accent-primary) !important;
+  color: var(--accent-fg) !important;
+}
+
+/* Strip any lingering neon glow box-shadows on interactive controls */
+[class*="hover:shadow-[0_0_"]:hover {
+  box-shadow: none !important;
+}
+
+button:disabled {
+  opacity: 0.54;
+}
+
+/* Tinted Accent Surfaces (Active nav items, subtle terracotta badges, progress tracks) */
+[class*="bg-teal-950"],
+[class*="bg-teal-900"],
+[class*="bg-teal-500/"],
+[class*="bg-teal-400/"],
+[class*="bg-sky-950"],
+[class*="bg-sky-900"],
+[class*="bg-sky-500/"],
+[class*="bg-cyan-950"],
+[class*="bg-cyan-500/"],
+[class*="bg-indigo-950"],
+[class*="bg-indigo-500/"] {
+  background-color: var(--accent-tint-bg) !important;
+}
+
+[class*="hover:bg-teal-900"]:hover,
+[class*="hover:bg-teal-950"]:hover,
+[class*="hover:bg-sky-900"]:hover {
+  background-color: var(--badge-bg) !important;
+}
+
+[class*="border-teal-"],
+[class*="border-sky-"],
+[class*="border-cyan-"],
+[class*="border-indigo-"] {
+  border-color: var(--accent-tint-border) !important;
+}
+
+.text-teal-100,
+.text-teal-200,
+.text-teal-300,
+.text-teal-400,
+[class*="text-teal-300/"],
+[class*="text-teal-200/"],
+.text-sky-100,
+.text-sky-200,
+.text-sky-300,
+.text-sky-400,
+[class*="text-sky-300/"],
+[class*="text-sky-200/"],
+.text-cyan-200,
+.text-cyan-300,
+.text-cyan-400,
+.text-indigo-200,
+.text-indigo-300,
+.text-indigo-400,
+.group:hover .group-hover\:text-sky-200,
+.group:hover .group-hover\:text-sky-300,
+.hover\:text-sky-200:hover,
+.hover\:text-teal-200:hover {
+  color: var(--accent-tint-text) !important;
+}
+
+.accent-teal-500 {
+  accent-color: var(--accent-primary) !important;
+}
+
+/* 5. Muted Earthy Semantic Status Surfaces & Text (Safe / Warning / Danger) */
+[class*="bg-emerald-950"],
+[class*="bg-emerald-900"],
+[class*="bg-emerald-500/"] {
+  background-color: var(--status-safe-bg) !important;
+}
+[class*="border-emerald-"] {
+  border-color: var(--status-safe-border) !important;
+}
+.text-emerald-100,
+.text-emerald-200,
+.text-emerald-300,
+.text-emerald-400,
+[class*="text-emerald-200/"],
+[class*="text-emerald-300/"] {
+  color: var(--status-safe-text) !important;
+}
+.bg-emerald-400,
+.bg-emerald-500 {
+  background-color: var(--status-safe-text) !important;
+}
+button.bg-emerald-500,
+a.bg-emerald-500,
+.bg-emerald-500.text-slate-950,
+.bg-emerald-400.text-slate-950 {
+  background-color: var(--status-safe-solid-bg) !important;
+  color: var(--status-safe-solid-fg) !important;
+}
+.hover\:bg-emerald-400:hover {
+  opacity: 0.92;
+}
+
+[class*="bg-amber-950"],
+[class*="bg-amber-900"],
+[class*="bg-amber-500/"],
+[class*="bg-orange-950"],
+[class*="bg-orange-900"],
+[class*="bg-orange-500/"] {
+  background-color: var(--status-warn-bg) !important;
+}
+[class*="border-amber-"],
+[class*="border-orange-"] {
+  border-color: var(--status-warn-border) !important;
+}
+.text-amber-100,
+.text-amber-200,
+.text-amber-300,
+.text-amber-400,
+.text-orange-200,
+.text-orange-300,
+.text-orange-400 {
+  color: var(--status-warn-text) !important;
+}
+.bg-amber-400,
+.bg-amber-500 {
+  background-color: var(--status-warn-text) !important;
+}
+
+[class*="bg-rose-950"],
+[class*="bg-rose-900"],
+[class*="bg-rose-500/"],
+[class*="bg-red-950"],
+[class*="bg-red-900"],
+[class*="bg-red-500/"] {
+  background-color: var(--status-danger-bg) !important;
+}
+[class*="border-rose-"],
+[class*="border-red-"] {
+  border-color: var(--status-danger-border) !important;
+}
+.text-rose-100,
+.text-rose-200,
+.text-rose-300,
+.text-rose-400,
+[class*="text-rose-200/"],
+.text-red-100,
+.text-red-200,
+.text-red-300,
+.text-red-400,
+[class*="text-red-100/"] {
+  color: var(--status-danger-text) !important;
+}
+.bg-rose-400,
+.bg-rose-500,
+.bg-red-500,
+.bg-red-600 {
+  background-color: var(--status-danger-solid-bg) !important;
+  color: #ffffff !important;
+}
+.hover\:bg-red-500:hover,
+.hover\:bg-rose-500:hover {
+  background-color: var(--status-danger-solid-hover) !important;
+  color: #ffffff !important;
+}
+
+/* 6. Architectural Flatness: Strip Heavy Drop Shadows, Glows & Excessive Glassmorphism */
+.shadow-2xl,
+.shadow-xl,
+.shadow-lg,
+.shadow-md,
+.shadow-sm,
+[class*="shadow-["] {
+  box-shadow: none !important;
+}
+
+.backdrop-blur-xl,
+.backdrop-blur-lg,
+.backdrop-blur-md,
+.backdrop-blur-sm,
+.backdrop-blur-xs {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* 7. Architectural Corner Precision (6px–8px ceiling; preserve tiny indicator circles) */
+.rounded-2xl,
+.rounded-xl {
+  border-radius: 8px !important;
+}
+
+.rounded-lg {
+  border-radius: 6px !important;
+}
+
+/* 8. Architectural Drafting Grid (Hairline only, zero neon radial glow) */
+.tactical-grid-bg {
+  background-color: var(--bg-base);
+  background-image:
+    linear-gradient(to right, var(--border-hairline) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--border-hairline) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+/* Architectural 3D stage background */
+.cyber-shield-stage {
+  background-color: var(--bg-surface-subtle) !important;
+}
+
+/* ============================================================================
+ * Light Mode Only: Mineral Paper & Deep Forest Tactile Elevation & Polish
+ * Strictly scoped to html[data-theme="light"] — Dark Mode remains 100% intact.
+ * ========================================================================== */
+
+/* Delicate paper-on-stone tactile lift (ultra-subtle, never heavy drop shadow) */
+html[data-theme="light"] section.bg-surface,
+html[data-theme="light"] article.bg-surface,
+html[data-theme="light"] div.rounded-lg.border.bg-surface,
+html[data-theme="light"] a.rounded-lg.border.bg-surface,
+html[data-theme="light"] [class*="bg-[#0b1220]"],
+html[data-theme="light"] [class*="bg-[#070e1c]"],
+html[data-theme="light"] [class*="bg-[#08101f]"],
+html[data-theme="light"] [class*="bg-[#070d19]"] {
+  box-shadow:
+    0 1px 2px rgba(22, 24, 23, 0.045),
+    0 4px 12px -4px rgba(22, 24, 23, 0.04) !important;
+}
+
+/* Lighter readability scrim on Hero/Login so 3D sculpture stays crisp on mineral paper */
+html[data-theme="light"] [class*="from-[#040710]"] {
+  background-image: linear-gradient(
+    to right,
+    rgba(245, 246, 244, 0.92) 0%,
+    rgba(245, 246, 244, 0.56) 52%,
+    rgba(245, 246, 244, 0.06) 100%
+  ) !important;
+}
+
+/* Crisp form inputs & selects so fields stay clearly defined on pure white cards */
+html[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]),
+html[data-theme="light"] select,
+html[data-theme="light"] textarea {
+  background-color: #ffffff !important;
+  border-color: #cfd5ce !important;
+  color: #161817 !important;
+}
+
+html[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]):hover,
+html[data-theme="light"] select:hover,
+html[data-theme="light"] textarea:hover {
+  border-color: #9fa9a2 !important;
+}
+
+html[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]):focus,
+html[data-theme="light"] select:focus,
+html[data-theme="light"] textarea:focus {
+  border-color: #1e4635 !important;
+  box-shadow: 0 0 0 3px rgba(30, 70, 53, 0.13) !important;
+}
+
+/* Badges / Tags / Chips: #E6ECE8 background + #1E4635 Deep Forest text */
+html[data-theme="light"] .bg-tag {
+  background-color: #e6ece8 !important;
+  color: #1e4635 !important;
+}
+
+/* Readable neutral charcoal-slate for body copy using text-slate-300 */
+html[data-theme="light"] .text-slate-300 {
+  color: #363c39 !important;
+}
+
+/* Recessed mineral wells & secondary neutral controls in legacy components */
+html[data-theme="light"] [class*="bg-slate-900"],
+html[data-theme="light"] [class*="bg-slate-950"] {
+  background-color: #edf0ec !important;
+  color: #161817 !important;
+}
+
+/* Keep modal overlays translucent in Light Mode (beats generic bg-slate-950 well mapping) */
+html[data-theme="light"] [class*="bg-slate-950/75"] {
+  background-color: rgba(22, 24, 23, 0.44) !important;
+}
+
+/* Neutral elements & secondary buttons hover: #ECEFE9 with #E0E3DF border */
+html[data-theme="light"] .btn-editorial-secondary:hover:not(:disabled),
+html[data-theme="light"] .hover\:bg-tag:hover,
+html[data-theme="light"] .hover\:bg-slate-800:hover,
+html[data-theme="light"] .hover\:bg-slate-800\/40:hover,
+html[data-theme="light"] .hover\:bg-slate-800\/45:hover,
+html[data-theme="light"] .hover\:bg-slate-800\/50:hover,
+html[data-theme="light"] .hover\:bg-slate-800\/60:hover,
+html[data-theme="light"] .hover\:bg-slate-800\/70:hover,
+html[data-theme="light"] [class*="hover:bg-teal-900"]:hover,
+html[data-theme="light"] [class*="hover:bg-teal-950"]:hover,
+html[data-theme="light"] [class*="hover:bg-sky-900"]:hover,
+html[data-theme="light"] button.bg-surface:hover:not(:disabled),
+html[data-theme="light"] button.bg-canvas:hover:not(:disabled),
+html[data-theme="light"] a.rounded-md.bg-surface:hover,
+html[data-theme="light"] a.rounded-md.bg-canvas:hover,
+html[data-theme="light"] a.rounded-full.bg-surface:hover,
+html[data-theme="light"] a.rounded-full.bg-canvas:hover {
+  background-color: #ecefe9 !important;
+  border-color: #e0e3df !important;
+}
+
+/* Interactive editorial cards (module cards, KPI cards, recent rows): crisp forest focus border */
+html[data-theme="light"] a.rounded-lg.border.bg-surface:hover,
+html[data-theme="light"] a.block.rounded-md.border.bg-canvas:hover,
+html[data-theme="light"] a.group.rounded-md.border.bg-canvas:hover {
+  background-color: #fafbf9 !important;
+  border-color: #1e4635 !important;
+  box-shadow:
+    0 2px 6px rgba(30, 70, 53, 0.08),
+    0 8px 18px -6px rgba(22, 24, 23, 0.06) !important;
+}
+
+/* Clean matte 3D stage surface in Light Mode */
+html[data-theme="light"] .cyber-shield-stage {
+  background-color: #eef1ed !important;
+  background-image: none !important;
+}
+
+/* Floating dialog elevation (subtle editorial lift, zero heavy shadows) */
+html[data-theme="light"] [role="dialog"] > div.bg-surface,
+html[data-theme="light"] div[role="dialog"].bg-surface {
+  box-shadow:
+    0 2px 6px rgba(22, 24, 23, 0.06),
+    0 12px 28px -8px rgba(22, 24, 23, 0.12) !important;
+}
+
+/* ============================================================================
+ * Dark Mode Studio Polish (Raw Iron & Muted Terracotta — Sculpted Precision)
+ * ========================================================================== */
+
+/* Ultra-subtle top mineral edge highlight on dark basalt cards */
+html[data-theme="dark"] section.bg-surface,
+html[data-theme="dark"] article.bg-surface,
+html[data-theme="dark"] div.rounded-lg.border.bg-surface,
+html[data-theme="dark"] a.rounded-lg.border.bg-surface,
+html[data-theme="dark"] [class*="bg-[#0b1220]"],
+html[data-theme="dark"] [class*="bg-[#070e1c]"],
+html[data-theme="dark"] [class*="bg-[#08101f]"],
+html[data-theme="dark"] [class*="bg-[#070d19]"] {
+  box-shadow: inset 0 1px 0 rgba(235, 230, 220, 0.045) !important;
+}
+
+/* Crisp dark mode inputs with clear edge separation against basalt cards */
+html[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]),
+html[data-theme="dark"] select,
+html[data-theme="dark"] textarea {
+  border-color: #423d37 !important;
+}
+
+html[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]):hover,
+html[data-theme="dark"] select:hover,
+html[data-theme="dark"] textarea:hover {
+  border-color: #5c554d !important;
+}
+
+html[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]):focus,
+html[data-theme="dark"] select:focus,
+html[data-theme="dark"] textarea:focus {
+  border-color: #b24f3f !important;
+  box-shadow: 0 0 0 3px rgba(178, 79, 63, 0.22) !important;
+}
+
+/* Warm Raw Iron readability scrim on Dark Mode Hero & Login (replaces cold blue-black) */
+html[data-theme="dark"] [class*="from-[#040710]"] {
+  background-image: linear-gradient(
+    to right,
+    rgba(20, 19, 18, 0.94) 0%,
+    rgba(20, 19, 18, 0.58) 54%,
+    rgba(20, 19, 18, 0.08) 100%
+  ) !important;
+}
+
+/* Sculpted hover highlight on interactive dark cards */
+html[data-theme="dark"] a.rounded-lg.border.bg-surface:hover,
+html[data-theme="dark"] a.block.rounded-md.border.bg-canvas:hover,
+html[data-theme="dark"] a.group.rounded-md.border.bg-canvas:hover {
+  border-color: #b24f3f !important;
+  box-shadow: inset 0 1px 0 rgba(235, 230, 220, 0.07) !important;
+}
+
+/* Warm parchment ink inside Dark Mode tags & sidebar module chips (10.1:1 contrast on #2A2623) */
+html[data-theme="dark"] .bg-tag {
+  background-color: #2a2623 !important;
+  color: var(--badge-text) !important;
+}
+
+/* Clean matte 3D stage surface & modal veil in Dark Mode */
+html[data-theme="dark"] .cyber-shield-stage {
+  background-color: #191715 !important;
+  background-image: none !important;
+}
+
+html[data-theme="dark"] [class*="bg-slate-950/75"] {
+  background-color: rgba(10, 9, 8, 0.72) !important;
+}
+
+html[data-theme="dark"] [role="dialog"] > div.bg-surface,
+html[data-theme="dark"] div[role="dialog"].bg-surface {
+  box-shadow:
+    inset 0 1px 0 rgba(235, 230, 220, 0.06),
+    0 14px 32px -8px rgba(0, 0, 0, 0.52) !important;
+}
+
+/* High-Contrast Reading Mode input & focus crispness */
+html[data-theme="light"][data-contrast="high"] input:not([type="checkbox"]):not([type="radio"]),
+html[data-theme="light"][data-contrast="high"] select,
+html[data-theme="light"][data-contrast="high"] textarea {
+  border-color: #8e9c93 !important;
+}
+
+html[data-theme="dark"][data-contrast="high"] input:not([type="checkbox"]):not([type="radio"]),
+html[data-theme="dark"][data-contrast="high"] select,
+html[data-theme="dark"][data-contrast="high"] textarea {
+  border-color: #6a6258 !important;
+}
+
+html[data-contrast="high"] :is(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline-width: 3px !important;
+}
+
+/* ============================================================================
+ * Editorial Tables & Code Block Framing (Both Light & Dark Modes)
+ * ========================================================================== */
+
+table tbody tr {
+  transition: background-color 140ms ease;
+}
+
+table tbody tr:hover {
+  background-color: var(--table-row-hover);
+}
+
+pre {
+  border-color: var(--border-hairline);
+}
+
+/* ============================================================================
+ * Motion & Loaders (Subtle, Functional, Respects prefers-reduced-motion)
+ * ========================================================================== */
 
 @keyframes scroll-beam-drop {
   0% {
@@ -313,20 +957,20 @@ p {
 }
 
 .animate-scroll-beam {
-  animation: scroll-beam-drop 1.9s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  animation: scroll-beam-drop 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
 .animate-marquee-slow {
-  animation: marquee-slide 28s linear infinite;
+  animation: marquee-slide 34s linear infinite;
 }
 
 @keyframes nav-progress-indeterminate {
   0% {
-    width: 12%;
+    width: 14%;
     transform: translateX(-20%);
   }
   50% {
-    width: 58%;
+    width: 56%;
     transform: translateX(45%);
   }
   100% {
@@ -343,10 +987,6 @@ p {
   width: 100%;
   transition: width 180ms ease-out, opacity 260ms ease-out;
 }
-
-/* ============================================================================
- * Hardware-Accelerated 3D Action & Panel Loaders (Zero WebGL Overhead)
- * ========================================================================== */
 
 @keyframes loader3d-ring-x {
   0% {
@@ -393,35 +1033,43 @@ p {
 }
 
 .loader3d-ring-1 {
-  animation: loader3d-ring-x 1.15s linear infinite;
+  animation: loader3d-ring-x 1.3s linear infinite;
 }
 
 .loader3d-ring-2 {
-  animation: loader3d-ring-y 1.45s linear infinite;
+  animation: loader3d-ring-y 1.65s linear infinite;
 }
 
 .loader3d-ring-3 {
-  animation: loader3d-ring-z 1.85s linear infinite;
+  animation: loader3d-ring-z 2.1s linear infinite;
 }
 
 .loader3d-cube {
   transform-style: preserve-3d;
-  animation: loader3d-cube-spin 2.6s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+  animation: loader3d-cube-spin 3s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
 }
 
-/* Tactile hover & active elevation for interactive buttons across the app */
+/* Smooth tactile transitions across theme switches and interactive controls */
+header,
+aside,
+nav,
+section,
+article,
+footer,
+input,
+select,
+textarea,
 button:not(:disabled),
-a[class*="rounded-"] {
+a {
   transition:
-    transform 140ms cubic-bezier(0.16, 1, 0.36, 1),
-    background-color 160ms ease,
-    border-color 160ms ease,
-    box-shadow 160ms ease,
-    color 160ms ease;
+    background-color 200ms ease,
+    border-color 200ms ease,
+    color 200ms ease,
+    transform 140ms cubic-bezier(0.16, 1, 0.36, 1);
 }
 
 button:not(:disabled):active {
-  transform: scale(0.98);
+  transform: scale(0.985);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -435,12 +1083,15 @@ button:not(:disabled):active {
   }
 }
 
-/* Clean Print-Friendly PDF Report Styling for Web Security Export */
+/* ============================================================================
+ * Clean Print-Friendly PDF Report Styling
+ * ========================================================================== */
 @media print {
   aside,
   header,
   canvas,
-  .no-print {
+  .no-print,
+  body::before {
     display: none !important;
   }
 
@@ -448,7 +1099,7 @@ button:not(:disabled):active {
   body,
   main {
     background: #ffffff !important;
-    color: #0f172a !important;
+    color: #1e1b18 !important;
     margin: 0 !important;
     padding: 0 !important;
     max-width: 100% !important;
@@ -459,8 +1110,8 @@ button:not(:disabled):active {
   pre,
   div {
     background-color: #ffffff !important;
-    color: #0f172a !important;
-    border-color: #cbd5e1 !important;
+    color: #1e1b18 !important;
+    border-color: #d4cdc1 !important;
     box-shadow: none !important;
   }
 
@@ -480,6 +1131,6 @@ button:not(:disabled):active {
   h4,
   code,
   strong {
-    color: #0f172a !important;
+    color: #1e1b18 !important;
   }
 }

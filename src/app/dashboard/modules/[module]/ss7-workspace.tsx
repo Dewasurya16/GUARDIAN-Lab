@@ -29,22 +29,22 @@ const PLANNED_CAPABILITIES = [
 export function Ss7ComingSoonWorkspace({ queueName }: { queueName: string }) {
   return (
     <div className="space-y-6">
-      <div>
-        <p className="font-mono-data text-xs font-semibold tracking-[0.2em] text-sky-300/85 uppercase">
+      <div className="border-b border-hairline pb-5">
+        <p className="font-mono-data text-xs font-semibold tracking-[0.2em] text-terracotta uppercase">
           Module 06 // Coming Soon
         </p>
         <div className="mt-1 flex flex-wrap items-center gap-2.5">
-          <h1 className="text-2xl font-bold tracking-tight text-white">
+          <h1 className="text-2xl font-bold tracking-tight text-ink">
             SS7 Security Scan
           </h1>
-          <span className="font-mono-data rounded-md border border-amber-500/35 bg-amber-950/40 px-2.5 py-0.5 text-xs font-semibold text-amber-200">
+          <span className="font-mono-data rounded border border-hairline bg-tag px-2.5 py-0.5 text-xs font-semibold text-ink">
             {queueName}
           </span>
-          <span className="font-mono-data rounded-full border border-amber-500/45 bg-amber-950/60 px-2.5 py-0.5 text-[11px] font-bold tracking-wider text-amber-200 uppercase">
+          <span className="font-mono-data rounded-full border border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] px-2.5 py-0.5 text-[11px] font-bold tracking-wider text-[var(--status-warn-text)] uppercase">
             Coming Soon
           </span>
         </div>
-        <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-slate-400">
+        <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-stone">
           Analisis anomali trafik signaling telekomunikasi SS7 untuk deteksi pelacakan lokasi,
           intersepsi SMS/OTP, dan spoofing jaringan.
         </p>
@@ -52,19 +52,19 @@ export function Ss7ComingSoonWorkspace({ queueName }: { queueName: string }) {
 
       <section
         aria-label="Status pengembangan modul SS7"
-        className="rounded-xl border border-dashed border-amber-500/45 bg-[#0b1220]/90 p-6 backdrop-blur-md"
+        className="rounded-lg border border-dashed border-[var(--status-warn-border)] bg-surface p-6"
       >
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-2xl space-y-2">
-            <span className="font-mono-data inline-flex items-center gap-2 rounded border border-amber-500/40 bg-amber-950/60 px-2.5 py-1 text-[11px] font-bold tracking-wider text-amber-300 uppercase">
+            <span className="font-mono-data inline-flex items-center gap-2 rounded border border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] px-2.5 py-1 text-[11px] font-bold tracking-wider text-[var(--status-warn-text)] uppercase">
               Dalam Pengembangan · Rilis Berikutnya
             </span>
-            <h2 className="text-lg font-bold text-white">
+            <h2 className="text-lg font-bold text-ink">
               Modul SS7 Security Scan Belum Aktif untuk Eksekusi Langsung
             </h2>
-            <p className="text-sm leading-relaxed text-slate-300">
+            <p className="text-sm leading-relaxed text-stone">
               Engine analisis SS7 sedang disiapkan pada antrean worker{" "}
-              <code className="font-mono-data rounded bg-slate-900 px-1.5 py-0.5 text-xs text-slate-200">
+              <code className="font-mono-data rounded border border-hairline bg-tag px-1.5 py-0.5 text-xs text-ink">
                 {queueName}
               </code>{" "}
               dengan kebijakan isolasi data lokal dan audit read-only yang sama seperti 5 modul
@@ -75,13 +75,13 @@ export function Ss7ComingSoonWorkspace({ queueName }: { queueName: string }) {
           <div className="flex flex-wrap gap-2">
             <Link
               href="/dashboard"
-              className="inline-flex min-h-11 items-center rounded-lg bg-teal-500 px-4 py-2 text-sm font-bold text-slate-950 transition hover:bg-teal-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-300"
+              className="btn-editorial-primary inline-flex min-h-11 items-center rounded-md px-4 py-2 text-xs font-bold tracking-[0.12em] uppercase transition"
             >
               Kembali ke Ringkasan SOC
             </Link>
             <Link
               href="/dashboard/modules/os-hardening"
-              className="inline-flex min-h-11 items-center rounded-lg border border-slate-700 bg-slate-900/90 px-4 py-2 text-sm font-semibold text-slate-100 transition hover:border-teal-400 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-400"
+              className="inline-flex min-h-11 items-center rounded-md border border-hairline bg-canvas px-4 py-2 text-xs font-semibold tracking-[0.12em] text-ink uppercase transition hover:border-terracotta hover:bg-tag"
             >
               Buka OS Hardening Audit
             </Link>
@@ -91,11 +91,11 @@ export function Ss7ComingSoonWorkspace({ queueName }: { queueName: string }) {
 
       <section aria-label="Rencana kapabilitas SS7 Security Scan" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-bold text-white">
+          <h2 className="text-base font-bold text-ink">
             Rencana Kapabilitas Modul SS7
           </h2>
-          <span className="font-mono-data text-xs text-slate-400">
-            SS7 SIGNALING • MAP/CAP AUDIT • TELECOM DEFENSE
+          <span className="font-mono-data text-xs tracking-[0.12em] text-stone uppercase">
+            SS7 SIGNALING · MAP/CAP AUDIT · TELECOM DEFENSE
           </span>
         </div>
 
@@ -103,23 +103,23 @@ export function Ss7ComingSoonWorkspace({ queueName }: { queueName: string }) {
           {PLANNED_CAPABILITIES.map((cap) => (
             <div
               key={cap.code}
-              className="flex flex-col justify-between rounded-xl border border-slate-800 bg-[#0b1220]/90 p-5 backdrop-blur-md"
+              className="flex flex-col justify-between rounded-lg border border-hairline bg-surface p-5"
             >
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono-data text-lg font-bold text-sky-300">
+                  <span className="font-mono-data text-lg font-bold text-terracotta">
                     {cap.code}
                   </span>
-                  <span className="font-mono-data rounded border border-slate-700 bg-[#060b16] px-2 py-0.5 text-[10px] font-semibold tracking-wider text-slate-300 uppercase">
+                  <span className="font-mono-data rounded border border-hairline bg-tag px-2 py-0.5 text-[10px] font-semibold tracking-wider text-stone uppercase">
                     {cap.tag}
                   </span>
                 </div>
-                <h3 className="mt-3 text-base font-bold text-white">{cap.title}</h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-slate-400">
+                <h3 className="mt-3 text-base font-bold text-ink">{cap.title}</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-stone">
                   {cap.description}
                 </p>
               </div>
-              <p className="font-mono-data mt-4 border-t border-slate-800/80 pt-3 text-[11px] font-semibold text-amber-300 uppercase">
+              <p className="font-mono-data mt-4 border-t border-hairline pt-3 text-[11px] font-semibold tracking-[0.12em] text-[var(--status-warn-text)] uppercase">
                 Status: Terjadwal
               </p>
             </div>

@@ -16,7 +16,6 @@ interface QuickModuleCard {
   href: string;
   title: string;
   desc: string;
-  accent: string;
   comingSoon?: boolean;
 }
 
@@ -26,42 +25,36 @@ const QUICK_MODULES: readonly QuickModuleCard[] = [
     href: "/dashboard/modules/osint",
     title: "Threat OSINT",
     desc: "DNS, RDAP, URLhaus & VirusTotal",
-    accent: "text-sky-300 border-sky-500/30 bg-sky-950/35",
   },
   {
     code: "02",
     href: "/dashboard/modules/phishing",
     title: "Phising & Email",
     desc: "Lookalike URL, SPF/DKIM/DMARC",
-    accent: "text-sky-300 border-sky-500/30 bg-sky-950/35",
   },
   {
     code: "03",
     href: "/dashboard/modules/malware-scan",
     title: "Malware & File Scan",
     desc: "Upload berkas, Magic Bytes & 70+ AV",
-    accent: "text-sky-300 border-sky-500/30 bg-sky-950/35",
   },
   {
     code: "04",
     href: "/dashboard/modules/web-security",
     title: "Web Security Scan",
-    desc: "HTTP Headers Grade A–F & TLS",
-    accent: "text-sky-300 border-sky-500/30 bg-sky-950/35",
+    desc: "HTTP Headers Grade A-F, TLS & CAA",
   },
   {
     code: "05",
     href: "/dashboard/modules/os-hardening",
     title: "OS Hardening Audit",
     desc: "CIS Benchmark & CVE OSV.dev",
-    accent: "text-sky-300 border-sky-500/30 bg-sky-950/35",
   },
   {
     code: "06",
     href: "/dashboard/modules/ss7",
     title: "SS7 Security Scan",
     desc: "SS7 Signaling, MAP/CAP & Telecom Defense",
-    accent: "text-amber-300 border-amber-500/30 bg-amber-950/35",
     comingSoon: true,
   },
 ];
@@ -85,15 +78,15 @@ export default async function DashboardOverviewPage() {
   return (
     <div className="space-y-6">
       {/* Header + Primary Actions */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex flex-col gap-3 border-b border-hairline pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="font-mono-data text-xs font-semibold tracking-[0.2em] text-sky-300/85 uppercase">
+          <p className="font-mono-data text-xs font-semibold tracking-[0.2em] text-terracotta uppercase">
             Command Center Overview
           </p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-white sm:text-3xl">
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-ink sm:text-3xl">
             Ringkasan Operasi SOC
           </h1>
-          <p className="mt-1 text-sm text-slate-400">
+          <p className="mt-1 text-sm text-stone">
             Pantau insiden aktif, antrean persetujuan HITL, dan akses cepat ke 6 modul scanner
             keamanan (5 aktif, 1 segera hadir).
           </p>
@@ -102,88 +95,88 @@ export default async function DashboardOverviewPage() {
         <div className="flex flex-wrap gap-2">
           <Link
             href="/dashboard/incidents"
-            className="btn-editorial-primary inline-flex min-h-11 items-center rounded-lg px-4 py-2 text-sm font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300/80"
+            className="btn-editorial-primary inline-flex min-h-11 items-center rounded-md px-4 py-2 text-xs font-bold tracking-[0.12em] uppercase transition"
           >
             Kelola Insiden
           </Link>
           <Link
             href="/dashboard/modules/malware-scan"
-            className="inline-flex min-h-11 items-center rounded-lg border border-slate-700 bg-slate-900/90 px-4 py-2 text-sm font-semibold text-slate-200 transition hover:border-slate-500 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300/80"
+            className="inline-flex min-h-11 items-center rounded-md border border-hairline bg-surface px-4 py-2 text-xs font-semibold tracking-[0.12em] text-ink uppercase transition hover:border-terracotta hover:bg-tag"
           >
             Scan Berkas Malware
           </Link>
         </div>
       </div>
 
-      {/* 4 Interactive KPI Metric Cards */}
+      {/* 4 Architectural KPI Metric Cards */}
       <section
         aria-label="Metrik operasional SOC"
         className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
       >
         <Link
           href="/dashboard/incidents"
-          className="group rounded-xl border border-slate-800 bg-[#0b1220]/90 p-4 backdrop-blur-md transition hover:border-slate-600"
+          className="group rounded-lg border border-hairline bg-surface p-4 transition hover:border-terracotta"
         >
           <div className="flex items-center justify-between">
-            <p className="font-mono-data text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+            <p className="font-mono-data text-[11px] font-semibold tracking-[0.14em] text-stone uppercase">
               Insiden Terbuka
             </p>
-            <span className="font-mono-data text-xs text-slate-500 transition group-hover:text-white">
+            <span className="font-mono-data text-xs text-stone transition group-hover:text-terracotta">
               &rarr;
             </span>
           </div>
-          <p className="tabular-nums font-mono-data mt-2 text-3xl font-bold text-slate-100">
+          <p className="tabular-nums font-mono-data mt-2.5 text-3xl font-bold text-ink">
             {metrics.openIncidents}
           </p>
-          <p className="mt-1 text-xs text-slate-400">Open, triage, investigasi, HITL</p>
+          <p className="mt-1 text-xs text-stone">Open, triage, investigasi, HITL</p>
         </Link>
 
         <Link
           href="/dashboard/incidents"
-          className="group rounded-xl border border-red-500/35 bg-[#160b12]/90 p-4 backdrop-blur-md transition hover:border-red-400/60"
+          className="group rounded-lg border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] p-4 transition hover:border-terracotta"
         >
           <div className="flex items-center justify-between">
-            <p className="font-mono-data text-[11px] font-semibold tracking-wider text-rose-300 uppercase">
+            <p className="font-mono-data text-[11px] font-semibold tracking-[0.14em] text-[var(--status-danger-text)] uppercase">
               Insiden Kritis Aktif
             </p>
-            <span className="font-mono-data text-xs text-rose-300">&rarr;</span>
+            <span className="font-mono-data text-xs text-[var(--status-danger-text)]">&rarr;</span>
           </div>
-          <p className="tabular-nums font-mono-data mt-2 text-3xl font-bold text-rose-300">
+          <p className="tabular-nums font-mono-data mt-2.5 text-3xl font-bold text-[var(--status-danger-text)]">
             {metrics.criticalIncidents}
           </p>
-          <p className="mt-1 text-xs text-slate-400">Prioritas eskalasi segera</p>
+          <p className="mt-1 text-xs text-stone">Prioritas eskalasi segera</p>
         </Link>
 
         <Link
           href="/dashboard/approvals"
-          className="group rounded-xl border border-amber-500/35 bg-[#17120a]/90 p-4 backdrop-blur-md transition hover:border-amber-400/60"
+          className="group rounded-lg border border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] p-4 transition hover:border-terracotta"
         >
           <div className="flex items-center justify-between">
-            <p className="font-mono-data text-[11px] font-semibold tracking-wider text-amber-200 uppercase">
+            <p className="font-mono-data text-[11px] font-semibold tracking-[0.14em] text-[var(--status-warn-text)] uppercase">
               Menunggu HITL
             </p>
-            <span className="font-mono-data text-xs text-amber-200">&rarr;</span>
+            <span className="font-mono-data text-xs text-[var(--status-warn-text)]">&rarr;</span>
           </div>
-          <p className="tabular-nums font-mono-data mt-2 text-3xl font-bold text-amber-200">
+          <p className="tabular-nums font-mono-data mt-2.5 text-3xl font-bold text-[var(--status-warn-text)]">
             {metrics.pendingApprovals}
           </p>
-          <p className="mt-1 text-xs text-slate-400">Aksi berisiko menunggu keputusan</p>
+          <p className="mt-1 text-xs text-stone">Aksi berisiko menunggu keputusan</p>
         </Link>
 
         <Link
           href="/dashboard/audit-logs"
-          className="group rounded-xl border border-sky-500/25 bg-[#071521]/90 p-4 backdrop-blur-md transition hover:border-sky-400/55"
+          className="group rounded-lg border border-hairline bg-surface p-4 transition hover:border-terracotta"
         >
           <div className="flex items-center justify-between">
-            <p className="font-mono-data text-[11px] font-semibold tracking-wider text-sky-300 uppercase">
+            <p className="font-mono-data text-[11px] font-semibold tracking-[0.14em] text-terracotta uppercase">
               Total Jejak Audit
             </p>
-            <span className="font-mono-data text-xs text-sky-300">&rarr;</span>
+            <span className="font-mono-data text-xs text-terracotta">&rarr;</span>
           </div>
-          <p className="tabular-nums font-mono-data mt-2 text-3xl font-bold text-sky-300">
+          <p className="tabular-nums font-mono-data mt-2.5 text-3xl font-bold text-ink">
             {metrics.totalAuditLogs}
           </p>
-          <p className="mt-1 text-xs text-slate-400">Append-only via service_role</p>
+          <p className="mt-1 text-xs text-stone">Append-only via service_role</p>
         </Link>
       </section>
 
@@ -197,17 +190,17 @@ export default async function DashboardOverviewPage() {
           />
         </div>
 
-        <div className="flex flex-col justify-between gap-4 rounded-xl border border-slate-800 bg-[#0b1220]/90 p-5 backdrop-blur-md lg:col-span-7">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-col justify-between gap-4 rounded-lg border border-hairline bg-surface p-5 lg:col-span-7">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3">
             <div>
-              <p className="font-mono-data text-xs font-semibold tracking-wider text-sky-300/85 uppercase">
+              <p className="font-mono-data text-xs font-semibold tracking-[0.16em] text-terracotta uppercase">
                 Akses Cepat Modul Keamanan
               </p>
-              <h2 className="mt-0.5 text-lg font-bold text-white">
+              <h2 className="mt-0.5 text-lg font-bold text-ink">
                 5 Engine Aktif &amp; 1 Modul Segera Hadir
               </h2>
             </div>
-            <span className="font-mono-data rounded-md border border-sky-500/30 bg-sky-950/45 px-2.5 py-1 text-[11px] font-semibold text-sky-200">
+            <span className="font-mono-data rounded border border-hairline bg-tag px-2.5 py-1 text-[11px] font-semibold text-ink">
               {aiModeLabel}
             </span>
           </div>
@@ -217,44 +210,48 @@ export default async function DashboardOverviewPage() {
               <Link
                 key={mod.href}
                 href={mod.href}
-                className={`group flex flex-col justify-between rounded-xl border bg-[#060b16]/90 p-3.5 transition hover:-translate-y-0.5 ${
+                className={`group flex flex-col justify-between rounded-md border bg-canvas p-3.5 transition ${
                   mod.comingSoon
-                    ? "border-dashed border-slate-700/90 hover:border-amber-400/60"
-                    : "border-slate-800 hover:border-sky-400/50"
+                    ? "border-dashed border-hairline hover:border-[var(--status-warn-border)]"
+                    : "border-hairline hover:border-terracotta"
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <span
-                    className={`font-mono-data rounded border px-2 py-0.5 text-[10px] font-bold uppercase ${mod.accent}`}
+                    className={`font-mono-data rounded border px-2 py-0.5 text-[10px] font-bold uppercase ${
+                      mod.comingSoon
+                        ? "border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] text-[var(--status-warn-text)]"
+                        : "border-hairline bg-tag text-ink"
+                    }`}
                   >
                     MOD {mod.code}
                   </span>
                   {mod.comingSoon ? (
-                    <span className="font-mono-data rounded border border-amber-500/40 bg-amber-950/60 px-2 py-0.5 text-[10px] font-bold tracking-wider text-amber-200 uppercase">
+                    <span className="font-mono-data rounded border border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] px-2 py-0.5 text-[10px] font-bold tracking-wider text-[var(--status-warn-text)] uppercase">
                       Coming Soon
                     </span>
                   ) : (
-                    <span className="font-mono-data text-xs text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-sky-300">
+                    <span className="font-mono-data text-xs text-stone transition group-hover:translate-x-0.5 group-hover:text-terracotta">
                       Buka &rarr;
                     </span>
                   )}
                 </div>
                 <div className="mt-2.5">
-                  <p className="text-sm font-bold text-white">{mod.title}</p>
-                  <p className="mt-0.5 text-xs text-slate-400">{mod.desc}</p>
+                  <p className="text-sm font-bold text-ink">{mod.title}</p>
+                  <p className="mt-0.5 text-xs text-stone">{mod.desc}</p>
                 </div>
               </Link>
             ))}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 border-t border-slate-800/80 pt-3 text-[11px] text-slate-400">
-            <span className="font-mono-data rounded bg-slate-900 px-2 py-0.5 font-semibold text-slate-300">
+          <div className="flex flex-wrap items-center gap-2 border-t border-hairline pt-3 text-[11px] text-stone">
+            <span className="font-mono-data rounded border border-hairline bg-tag px-2 py-0.5 font-semibold text-ink">
               DB: {metrics.isSimulationMode ? "Dev Simulation" : "Supabase RLS Live"}
             </span>
-            <span className="font-mono-data rounded bg-slate-900 px-2 py-0.5 font-semibold text-slate-300">
+            <span className="font-mono-data rounded border border-hairline bg-tag px-2 py-0.5 font-semibold text-ink">
               SSRF Guard: Aktif
             </span>
-            <span className="font-mono-data rounded bg-slate-900 px-2 py-0.5 font-semibold text-slate-300">
+            <span className="font-mono-data rounded border border-hairline bg-tag px-2 py-0.5 font-semibold text-ink">
               Zero Shell Exec: Aktif
             </span>
           </div>
@@ -263,12 +260,12 @@ export default async function DashboardOverviewPage() {
 
       {/* Two-Column Priority Panels */}
       <div className="grid gap-5 lg:grid-cols-2">
-        <section className="rounded-xl border border-slate-800 bg-[#0b1220]/90 p-5 backdrop-blur-md">
-          <div className="flex items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
-            <h2 className="text-base font-bold text-white">Antrean Persetujuan HITL</h2>
+        <section className="rounded-lg border border-hairline bg-surface p-5">
+          <div className="flex items-center justify-between gap-2 border-b border-hairline pb-3">
+            <h2 className="text-base font-bold text-ink">Antrean Persetujuan HITL</h2>
             <Link
               href="/dashboard/approvals"
-              className="text-xs font-semibold text-sky-300 hover:text-sky-200 hover:underline"
+              className="font-mono-data text-xs font-semibold text-terracotta hover:underline"
             >
               Tinjau Semua &rarr;
             </Link>
@@ -285,10 +282,10 @@ export default async function DashboardOverviewPage() {
                 <Link
                   key={item.id}
                   href="/dashboard/approvals"
-                  className="block rounded-lg border border-slate-800 bg-[#060b16]/90 p-3.5 transition hover:border-sky-400/45"
+                  className="block rounded-md border border-hairline bg-canvas p-3.5 transition hover:border-terracotta"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-mono-data text-xs font-semibold text-sky-300">
+                    <span className="font-mono-data text-xs font-semibold text-terracotta">
                       {item.actionType}
                     </span>
                     <div className="flex items-center gap-1.5">
@@ -296,10 +293,10 @@ export default async function DashboardOverviewPage() {
                       <ApprovalStatusBadge status={item.status} />
                     </div>
                   </div>
-                  <p className="mt-1.5 text-sm font-medium text-slate-100">
+                  <p className="mt-1.5 text-sm font-medium text-ink">
                     {item.actionSummary}
                   </p>
-                  <p className="font-mono-data mt-1 truncate text-xs text-slate-400">
+                  <p className="font-mono-data mt-1 truncate text-xs text-stone">
                     Target: {item.targetResource}
                   </p>
                 </Link>
@@ -308,12 +305,12 @@ export default async function DashboardOverviewPage() {
           </div>
         </section>
 
-        <section className="rounded-xl border border-slate-800 bg-[#0b1220]/90 p-5 backdrop-blur-md">
-          <div className="flex items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
-            <h2 className="text-base font-bold text-white">Insiden Terbaru</h2>
+        <section className="rounded-lg border border-hairline bg-surface p-5">
+          <div className="flex items-center justify-between gap-2 border-b border-hairline pb-3">
+            <h2 className="text-base font-bold text-ink">Insiden Terbaru</h2>
             <Link
               href="/dashboard/incidents"
-              className="text-xs font-semibold text-sky-300 hover:text-sky-200 hover:underline"
+              className="font-mono-data text-xs font-semibold text-terracotta hover:underline"
             >
               Lihat Daftar &rarr;
             </Link>
@@ -330,10 +327,10 @@ export default async function DashboardOverviewPage() {
                 <Link
                   key={inc.id}
                   href={`/dashboard/incidents/${inc.id}`}
-                  className="block rounded-lg border border-slate-800 bg-[#060b16]/90 p-3.5 transition hover:border-sky-400/45"
+                  className="block rounded-md border border-hairline bg-canvas p-3.5 transition hover:border-terracotta"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-mono-data text-xs font-bold text-sky-300">
+                    <span className="font-mono-data text-xs font-bold text-terracotta">
                       {inc.code}
                     </span>
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -341,7 +338,7 @@ export default async function DashboardOverviewPage() {
                       <IncidentStatusBadge status={inc.status} />
                     </div>
                   </div>
-                  <p className="mt-1.5 text-sm font-semibold text-white">{inc.title}</p>
+                  <p className="mt-1.5 text-sm font-semibold text-ink">{inc.title}</p>
                   <div className="mt-2">
                     <ClassificationBadge classification={inc.dataClassification} />
                   </div>

@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useCallback, useEffect, useState, type ChangeEvent, type DragEvent, type FormEvent } from "react";
 import {
@@ -617,7 +617,7 @@ function QueueDispatchWorkspace({
         <button
           type="submit"
           disabled={submitting}
-          className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-teal-500 px-5 py-2 text-sm font-bold text-slate-950 transition hover:bg-teal-400 hover:shadow-[0_0_20px_rgba(20,184,166,0.35)] disabled:opacity-60"
+          className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-teal-500 px-5 py-2 text-sm font-bold text-slate-950 transition hover:bg-teal-400 disabled:opacity-60"
         >
           {submitting ? <ButtonSpinner /> : null}
           <span>

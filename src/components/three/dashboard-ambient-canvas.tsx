@@ -2,13 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
+import { useTheme } from "@/components/theme/theme-provider";
 
 /**
- * Lightweight ambient 3D WebGL backdrop for SOC Dashboard workspaces.
- * Renders a receding cyber-horizon perspective grid, subtle floating telemetry dust,
- * and a distant rotating orbital ring positioned unobtrusively behind dark glass panels.
+ * Lightweight architectural 3D WebGL backdrop for SOC Dashboard workspaces.
+ * Adapts smoothly between Light Mode (Mineral Paper #F5F6F4) and Dark Mode (Raw Iron #141312).
  */
 export function DashboardAmbientCanvas({ paused }: { paused: boolean }) {
+  const { theme } = useTheme();
   const hostRef = useRef<HTMLDivElement | null>(null);
   const pausedRef = useRef(paused);
   const [webglReady, setWebglReady] = useState(true);
@@ -36,9 +37,15 @@ export function DashboardAmbientCanvas({ paused }: { paused: boolean }) {
     const width = window.innerWidth || 1280;
     const height = window.innerHeight || 800;
 
+    const isDark = theme === "dark";
+    const bgHex = isDark ? 0x141312 : 0xf5f6f4;
+    const gridPrimaryHex = isDark ? 0xb24f3f : 0x1e4635;
+    const gridSecondaryHex = isDark ? 0x33302c : 0xd3d9d3;
+    const stoneHex = isDark ? 0x91877a : 0x4b544f;
+
     renderer.setPixelRatio(1);
     renderer.setSize(width, height);
-    renderer.setClearColor(0x040710, 1);
+    renderer.setClearColor(bgHex, 1);
     renderer.domElement.style.display = "block";
     renderer.domElement.style.width = "100%";
     renderer.domElement.style.height = "100%";
@@ -47,8 +54,8 @@ export function DashboardAmbientCanvas({ paused }: { paused: boolean }) {
     host.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x040710);
-    scene.fog = new THREE.FogExp2(0x040710, 0.065);
+    scene.background = new THREE.Color(bgHex);
+    scene.fog = new THREE.FogExp2(bgHex, 0.065);
 
     const camera = new THREE.PerspectiveCamera(
       45,
@@ -67,26 +74,26 @@ export function DashboardAmbientCanvas({ paused }: { paused: boolean }) {
     gridGroup.position.set(0, -3.4, -6);
     scene.add(gridGroup);
 
-    const grid = new THREE.GridHelper(54, 34, 0x0d9488, 0x132036);
+    const grid = new THREE.GridHelper(54, 34, gridPrimaryHex, gridSecondaryHex);
     const gridMats = Array.isArray(grid.material) ? grid.material : [grid.material];
     for (const m of gridMats) {
       m.transparent = true;
-      m.opacity = 0.22;
+      m.opacity = isDark ? 0.24 : 0.54;
       disposableMaterials.push(m);
     }
     disposableGeometries.push(grid.geometry);
     gridGroup.add(grid);
 
-    // Distant Rotating Holographic Ring in Upper-Right Backdrop
+    // Distant Rotating Architectural Ring in Upper-Right Backdrop
     const ringRig = new THREE.Group();
     ringRig.position.set(4.8, 1.8, -6);
     scene.add(ringRig);
 
-    const ringGeoA = new THREE.TorusGeometry(2.4, 0.012, 10, 96);
+    const ringGeoA = new THREE.TorusGeometry(2.4, 0.01, 10, 96);
     const ringMatA = new THREE.MeshBasicMaterial({
-      color: 0x14b8a6,
+      color: gridPrimaryHex,
       transparent: true,
-      opacity: 0.22,
+      opacity: isDark ? 0.24 : 0.36,
     });
     const ringA = new THREE.Mesh(ringGeoA, ringMatA);
     ringA.rotation.x = Math.PI / 2.4;
@@ -94,11 +101,11 @@ export function DashboardAmbientCanvas({ paused }: { paused: boolean }) {
     disposableGeometries.push(ringGeoA);
     disposableMaterials.push(ringMatA);
 
-    const ringGeoB = new THREE.TorusGeometry(1.7, 0.01, 10, 84);
+    const ringGeoB = new THREE.TorusGeometry(1.7, 0.008, 10, 84);
     const ringMatB = new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
+      color: stoneHex,
       transparent: true,
-      opacity: 0.18,
+      opacity: isDark ? 0.22 : 0.36,
     });
     const ringB = new THREE.Mesh(ringGeoB, ringMatB);
     ringB.rotation.y = Math.PI / 3;
@@ -119,10 +126,10 @@ export function DashboardAmbientCanvas({ paused }: { paused: boolean }) {
     const ptsGeo = new THREE.BufferGeometry();
     ptsGeo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
     const ptsMat = new THREE.PointsMaterial({
-      color: 0x475569,
-      size: 0.04,
+      color: stoneHex,
+      size: 0.035,
       transparent: true,
-      opacity: 0.5,
+      opacity: isDark ? 0.38 : 0.35,
     });
     const pts = new THREE.Points(ptsGeo, ptsMat);
     scene.add(pts);
@@ -179,7 +186,7 @@ export function DashboardAmbientCanvas({ paused }: { paused: boolean }) {
         host.removeChild(renderer.domElement);
       }
     };
-  }, []);
+  }, [theme]);
 
   if (!webglReady) {
     return (
@@ -194,7 +201,7 @@ export function DashboardAmbientCanvas({ paused }: { paused: boolean }) {
     <div
       ref={hostRef}
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-0 bg-[#040710]"
+      className="pointer-events-none fixed inset-0 z-0 bg-canvas"
     />
   );
 }

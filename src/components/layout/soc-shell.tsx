@@ -83,17 +83,17 @@ export function SocShell({ session, children }: SocShellProps) {
   }
 
   const sidebarContent = (
-    <div className="flex h-full flex-col border-r border-slate-800/90 bg-[#060b16]/95 text-slate-100 backdrop-blur-xl">
-      <div className="border-b border-slate-800/90 px-5 py-5">
-        <Link href="/" className="inline-flex items-center gap-2.5">
-          <span className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-sky-400/40 bg-sky-500/15 font-mono text-xs font-bold text-sky-300">
+    <div className="flex h-full flex-col border-r border-hairline bg-surface text-ink">
+      <div className="border-b border-hairline px-5 py-5">
+        <Link href="/" className="inline-flex items-center gap-3">
+          <span className="font-mono-data inline-flex h-7 w-7 items-center justify-center rounded-md border border-terracotta bg-terracotta text-xs font-bold text-terracotta-fg">
             G
           </span>
           <div>
-            <p className="text-xs font-extrabold tracking-[0.2em] text-white uppercase">
+            <p className="text-xs font-bold tracking-[0.22em] text-ink uppercase">
               GUARDIANS
             </p>
-            <p className="font-mono-data text-[10px] text-sky-300/85 uppercase">
+            <p className="font-mono-data text-[10px] tracking-[0.14em] text-stone uppercase">
               Hybrid SOC Command
             </p>
           </div>
@@ -102,13 +102,13 @@ export function SocShell({ session, children }: SocShellProps) {
 
       <nav
         aria-label="Navigasi utama SOC"
-        className="flex-1 space-y-6 overflow-y-auto px-3 py-4"
+        className="flex-1 space-y-6 overflow-y-auto px-3 py-5"
       >
         <div>
-          <p className="font-mono-data px-3 text-[10px] font-semibold tracking-widest text-slate-500 uppercase">
+          <p className="font-mono-data px-3 text-[10px] font-semibold tracking-[0.2em] text-stone uppercase">
             Operasi Utama
           </p>
-          <ul className="mt-2 space-y-1">
+          <ul className="mt-2.5 space-y-1">
             {CORE_NAV_ITEMS.map((item) => {
               const active = isActiveLink(item.href, item.exact);
               return (
@@ -117,16 +117,16 @@ export function SocShell({ session, children }: SocShellProps) {
                     href={item.href}
                     onClick={() => setDrawerOpen(false)}
                     aria-current={active ? "page" : undefined}
-                    className={`flex min-h-11 items-center justify-between rounded-lg px-3 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300/80 ${
+                    className={`flex min-h-11 items-center justify-between rounded-md px-3 text-sm font-medium transition ${
                       active
-                        ? "border border-sky-400/35 bg-sky-500/12 text-sky-100"
-                        : "border border-transparent text-slate-300 hover:bg-slate-800/60 hover:text-white"
+                        ? "border border-[var(--accent-tint-border)] border-l-2 border-l-terracotta bg-[var(--accent-tint-bg)] font-semibold text-[var(--accent-tint-text)]"
+                        : "border border-transparent text-ink hover:border-hairline hover:bg-tag"
                     }`}
                   >
                     <span>{item.label}</span>
                     <span
                       className={`font-mono-data text-[10px] ${
-                        active ? "text-sky-300" : "text-slate-500"
+                        active ? "text-[var(--accent-tint-text)]" : "text-stone"
                       }`}
                     >
                       {item.code}
@@ -138,11 +138,11 @@ export function SocShell({ session, children }: SocShellProps) {
           </ul>
         </div>
 
-        <div>
-          <p className="font-mono-data px-3 text-[10px] font-semibold tracking-widest text-slate-500 uppercase">
+        <div className="border-t border-hairline pt-5">
+          <p className="font-mono-data px-3 text-[10px] font-semibold tracking-[0.2em] text-stone uppercase">
             6 Modul Sensor
           </p>
-          <ul className="mt-2 space-y-1">
+          <ul className="mt-2.5 space-y-1">
             {MODULE_NAV_ITEMS.map((item) => {
               const active = isActiveLink(item.href, true);
               return (
@@ -151,22 +151,22 @@ export function SocShell({ session, children }: SocShellProps) {
                     href={item.href}
                     onClick={() => setDrawerOpen(false)}
                     aria-current={active ? "page" : undefined}
-                    className={`flex min-h-11 items-center justify-between gap-2 rounded-lg px-3 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300/80 ${
+                    className={`flex min-h-11 items-center justify-between gap-2 rounded-md px-3 text-sm font-medium transition ${
                       active
-                        ? "border border-sky-400/35 bg-sky-500/12 text-sky-100"
+                        ? "border border-[var(--accent-tint-border)] border-l-2 border-l-terracotta bg-[var(--accent-tint-bg)] font-semibold text-[var(--accent-tint-text)]"
                         : item.comingSoon
-                          ? "border border-dashed border-slate-800/80 text-slate-400 hover:border-amber-500/40 hover:bg-slate-800/50 hover:text-slate-200"
-                          : "border border-transparent text-slate-300 hover:bg-slate-800/60 hover:text-white"
+                          ? "border border-dashed border-hairline text-stone hover:border-[var(--status-warn-border)] hover:bg-tag hover:text-ink"
+                          : "border border-transparent text-ink hover:border-hairline hover:bg-tag"
                     }`}
                   >
                     <span className="truncate">{item.label}</span>
                     <span
                       className={`font-mono-data shrink-0 rounded px-1.5 py-0.5 text-[10px] ${
                         item.comingSoon
-                          ? "border border-amber-500/40 bg-amber-950/60 font-semibold text-amber-200"
+                          ? "border border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] font-semibold text-[var(--status-warn-text)]"
                           : active
-                            ? "bg-sky-500/20 text-sky-200"
-                            : "bg-slate-900 text-slate-400"
+                            ? "border border-[var(--accent-tint-border)] bg-surface text-[var(--accent-tint-text)]"
+                            : "bg-tag text-stone"
                       }`}
                     >
                       {item.tag}
@@ -179,11 +179,11 @@ export function SocShell({ session, children }: SocShellProps) {
         </div>
       </nav>
 
-      <div className="border-t border-slate-800/90 p-4">
-        <div className="min-w-0 rounded-lg border border-slate-800 bg-[#0b1220] p-3">
-          <p className="truncate text-sm font-semibold text-white">{session.fullName}</p>
-          <p className="truncate text-xs text-slate-400">{session.email}</p>
-          <span className="mt-2 inline-flex rounded border border-sky-500/30 bg-sky-950/50 px-2 py-0.5 text-[11px] font-semibold text-sky-200">
+      <div className="border-t border-hairline p-4">
+        <div className="min-w-0 rounded-md border border-hairline bg-canvas p-3">
+          <p className="truncate text-sm font-semibold text-ink">{session.fullName}</p>
+          <p className="truncate text-xs text-stone">{session.email}</p>
+          <span className="font-mono-data mt-2 inline-flex rounded border border-hairline bg-tag px-2 py-0.5 text-[11px] font-semibold text-ink">
             {session.role === "admin" ? "Peran: Admin SOC" : "Peran: SOC Analyst"}
           </span>
         </div>
@@ -192,7 +192,7 @@ export function SocShell({ session, children }: SocShellProps) {
           type="button"
           onClick={handleSignOut}
           disabled={signingOut}
-          className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm font-semibold text-slate-200 transition hover:border-red-400/60 hover:bg-red-950/50 hover:text-red-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-400 disabled:opacity-60"
+          className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-md border border-hairline bg-surface px-3 py-2 text-sm font-semibold text-ink transition hover:border-[var(--status-danger-border)] hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-text)] disabled:opacity-60"
         >
           {signingOut ? "Mengakhiri Sesi..." : "Keluar Sesi"}
         </button>
@@ -201,11 +201,11 @@ export function SocShell({ session, children }: SocShellProps) {
   );
 
   return (
-    <div className="relative isolate min-h-screen bg-[#040710] text-slate-100 lg:flex">
-      {/* Subtle 3D Ambient Perspective Backdrop behind all dashboard views */}
+    <div className="relative isolate min-h-screen bg-canvas text-ink lg:flex">
+      {/* Subtle Architectural 3D Perspective Backdrop */}
       <DashboardAmbientCanvas paused={paused3D} />
 
-      {/* Desktop Fixed Command Rail */}
+      {/* Desktop Fixed Rail */}
       <aside className="relative z-20 hidden w-64 shrink-0 lg:block">
         <div className="sticky top-0 h-screen">{sidebarContent}</div>
       </aside>
@@ -218,13 +218,13 @@ export function SocShell({ session, children }: SocShellProps) {
           aria-modal="true"
           aria-label="Menu navigasi SOC"
         >
-          <div className="relative z-10 flex w-72 max-w-[85vw] flex-col shadow-2xl">
-            <div className="flex items-center justify-end border-r border-slate-800 bg-[#060b16] px-3 pt-3">
+          <div className="relative z-10 flex w-72 max-w-[85vw] flex-col">
+            <div className="flex items-center justify-end border-r border-b border-hairline bg-surface px-3 py-2">
               <button
                 type="button"
                 onClick={() => setDrawerOpen(false)}
                 aria-label="Tutup menu navigasi"
-                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md text-sm font-semibold text-slate-200 hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-teal-400"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border border-hairline bg-canvas px-3 text-xs font-semibold tracking-wider text-ink uppercase hover:bg-tag"
               >
                 Tutup
               </button>
@@ -235,30 +235,30 @@ export function SocShell({ session, children }: SocShellProps) {
             type="button"
             aria-label="Tutup latar menu"
             onClick={() => setDrawerOpen(false)}
-            className="flex-1 bg-slate-950/75 backdrop-blur-xs"
+            className="editorial-scrim flex-1"
           />
         </div>
       ) : null}
 
       <div className="relative z-10 flex min-w-0 flex-1 flex-col">
-        {/* Unified Command Topbar */}
-        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-slate-800/90 bg-[#060b16]/85 px-4 py-2.5 backdrop-blur-md sm:px-6">
+        {/* Minimalist Hairline Topbar */}
+        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-hairline bg-surface px-4 py-2.5 sm:px-6">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
               aria-expanded={drawerOpen}
               aria-label="Buka menu navigasi"
-              className="inline-flex min-h-11 items-center rounded-md border border-slate-700 bg-slate-900 px-3 text-sm font-semibold text-slate-100 hover:border-teal-400 lg:hidden"
+              className="inline-flex min-h-11 items-center rounded-md border border-hairline bg-canvas px-3 text-sm font-semibold text-ink hover:border-terracotta lg:hidden"
             >
               Menu SOC
             </button>
-            <div className="hidden items-center gap-2 sm:flex">
+            <div className="hidden items-center gap-2.5 sm:flex">
               <span
                 aria-hidden="true"
-                className="h-2 w-2 animate-pulse rounded-full bg-teal-400"
+                className="h-2 w-2 rounded-full bg-terracotta"
               />
-              <span className="font-mono-data text-xs font-semibold tracking-wider text-slate-300 uppercase">
+              <span className="font-mono-data text-xs font-semibold tracking-[0.16em] text-stone uppercase">
                 Perimeter Aktif // GUARDIANS SOC Engine
               </span>
             </div>
@@ -270,12 +270,12 @@ export function SocShell({ session, children }: SocShellProps) {
               type="button"
               onClick={() => setPaused3D((prev) => !prev)}
               aria-pressed={paused3D}
-              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-slate-700 bg-slate-900/90 px-3.5 text-xs font-semibold tracking-wider text-slate-200 uppercase transition hover:border-teal-400 hover:text-white"
+              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-hairline bg-surface px-3.5 text-xs font-semibold tracking-[0.14em] text-ink uppercase transition hover:border-terracotta hover:bg-tag"
             >
               <span
                 aria-hidden="true"
                 className={`h-2 w-2 rounded-full ${
-                  paused3D ? "bg-amber-400" : "bg-teal-400"
+                  paused3D ? "bg-stone" : "bg-terracotta"
                 }`}
               />
               <span>{paused3D ? "3D Jeda" : "3D Aktif"}</span>
@@ -283,9 +283,9 @@ export function SocShell({ session, children }: SocShellProps) {
 
             <Link
               href="/"
-              className="hidden min-h-11 items-center rounded-full border border-slate-700 bg-slate-900/90 px-3.5 text-xs font-semibold tracking-wider text-slate-300 uppercase transition hover:border-slate-500 hover:text-white sm:inline-flex"
+              className="hidden min-h-11 items-center rounded-full border border-hairline bg-surface px-3.5 text-xs font-semibold tracking-[0.14em] text-stone uppercase transition hover:border-terracotta hover:bg-tag hover:text-ink sm:inline-flex"
             >
-              Beranda 3D
+              Beranda
             </Link>
           </div>
         </header>
@@ -293,15 +293,15 @@ export function SocShell({ session, children }: SocShellProps) {
         {session.isSimulation ? (
           <div
             role="status"
-            className="border-b border-amber-500/35 bg-amber-950/55 px-4 py-2.5 text-xs font-medium text-amber-100 backdrop-blur-md sm:px-6"
+            className="border-b border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] px-4 py-2.5 text-xs font-medium text-[var(--status-warn-text)] sm:px-6"
           >
-            <strong className="font-bold text-amber-300">[MODE SIMULASI LOKAL]</strong>{" "}
+            <strong className="font-bold">[MODE SIMULASI LOKAL]</strong>{" "}
             Data disimpan persisten di{" "}
-            <code className="font-mono-data rounded bg-amber-900/60 px-1 text-amber-200">
+            <code className="font-mono-data rounded border border-[var(--status-warn-border)] bg-surface px-1.5 py-0.5 text-ink">
               .data/sim-store.json
             </code>{" "}
             karena kredensial Supabase pada{" "}
-            <code className="font-mono-data rounded bg-amber-900/60 px-1 text-amber-200">
+            <code className="font-mono-data rounded border border-[var(--status-warn-border)] bg-surface px-1.5 py-0.5 text-ink">
               .env.local
             </code>{" "}
             belum diatur. Mode ini diblokir otomatis di produksi.

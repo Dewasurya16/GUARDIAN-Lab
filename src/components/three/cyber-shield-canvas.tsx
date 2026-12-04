@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import * as THREE from "three";
+import { useTheme } from "@/components/theme/theme-provider";
 import {
   clampPointerParallax,
   createOrbitalModuleNodes,
@@ -16,8 +17,14 @@ interface CyberShieldCanvasProps {
 export function CyberShieldCanvas({
   heightClassName = "h-[360px] sm:h-[430px]",
   compact = false,
-  caption = "Inti Teal: Zona Privat Ollama Lokal | Cincin: Guard RFC1918 & RLS | Satelit: 4 Modul Sensor",
+  caption,
 }: CyberShieldCanvasProps) {
+  const { theme } = useTheme();
+  const resolvedCaption =
+    caption ??
+    (theme === "dark"
+      ? "Inti Terracotta: Zona Privat Ollama Lokal | Cincin: Guard RFC1918 & RLS | Satelit: 4 Modul Sensor"
+      : "Inti Deep Forest: Zona Privat Ollama Lokal | Cincin: Guard RFC1918 & RLS | Satelit: 4 Modul Sensor");
   const containerRef = useRef<HTMLDivElement | null>(null);
   const pointerTargetRef = useRef<{ rotX: number; rotY: number }>({
     rotX: 0,
@@ -81,12 +88,17 @@ export function CyberShieldCanvas({
     const disposableGeometries: THREE.BufferGeometry[] = [];
     const disposableMaterials: THREE.Material[] = [];
 
+    const isDark = theme === "dark";
+    const terracottaHex = isDark ? 0xb24f3f : 0x1e4635;
+    const stoneHex = isDark ? 0x91877a : 0x5f6662;
+    const ochreHex = isDark ? 0xdab478 : 0x6e4e10;
+
     // 1. Inner Sovereign Core (Local Ollama Vault)
     const coreSolidGeo = new THREE.IcosahedronGeometry(0.82, 1);
     const coreSolidMat = new THREE.MeshBasicMaterial({
-      color: 0x0d9488,
+      color: terracottaHex,
       transparent: true,
-      opacity: 0.22,
+      opacity: 0.16,
     });
     const coreSolidMesh = new THREE.Mesh(coreSolidGeo, coreSolidMat);
     rootGroup.add(coreSolidMesh);
@@ -95,7 +107,7 @@ export function CyberShieldCanvas({
 
     const coreWireGeo = new THREE.IcosahedronGeometry(1.12, 1);
     const coreWireMat = new THREE.MeshBasicMaterial({
-      color: 0x14b8a6,
+      color: terracottaHex,
       wireframe: true,
       transparent: true,
       opacity: 0.85,
@@ -106,11 +118,11 @@ export function CyberShieldCanvas({
     disposableMaterials.push(coreWireMat);
 
     // 2. Dual Containment Rings (RFC1918 + RLS Perimeter)
-    const primaryRingGeo = new THREE.TorusGeometry(1.78, 0.016, 12, 96);
+    const primaryRingGeo = new THREE.TorusGeometry(1.78, 0.014, 12, 96);
     const primaryRingMat = new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
+      color: stoneHex,
       transparent: true,
-      opacity: 0.65,
+      opacity: 0.72,
     });
     const primaryRing = new THREE.Mesh(primaryRingGeo, primaryRingMat);
     primaryRing.rotation.x = Math.PI / 2.6;
@@ -118,9 +130,9 @@ export function CyberShieldCanvas({
     disposableGeometries.push(primaryRingGeo);
     disposableMaterials.push(primaryRingMat);
 
-    const secondaryRingGeo = new THREE.TorusGeometry(2.15, 0.014, 12, 96);
+    const secondaryRingGeo = new THREE.TorusGeometry(2.15, 0.012, 12, 96);
     const secondaryRingMat = new THREE.MeshBasicMaterial({
-      color: 0xf59e0b,
+      color: ochreHex,
       transparent: true,
       opacity: 0.45,
     });
@@ -140,9 +152,10 @@ export function CyberShieldCanvas({
 
     for (const node of nodes) {
       const [nx, ny, nz] = node.position;
+      const nodeColor = !isDark && node.colorHex === 0x9e3d2f ? 0x1e4635 : node.colorHex;
 
       const nodeGeo = new THREE.OctahedronGeometry(0.13, 0);
-      const nodeMat = new THREE.MeshBasicMaterial({ color: node.colorHex });
+      const nodeMat = new THREE.MeshBasicMaterial({ color: nodeColor });
       const nodeMesh = new THREE.Mesh(nodeGeo, nodeMat);
       nodeMesh.position.set(nx, ny, nz);
       orbitGroup.add(nodeMesh);
@@ -151,7 +164,7 @@ export function CyberShieldCanvas({
 
       const haloGeo = new THREE.RingGeometry(0.19, 0.24, 24);
       const haloMat = new THREE.MeshBasicMaterial({
-        color: node.colorHex,
+        color: nodeColor,
         side: THREE.DoubleSide,
         transparent: true,
         opacity: 0.55,
@@ -170,7 +183,7 @@ export function CyberShieldCanvas({
       ];
       const beamGeo = new THREE.BufferGeometry().setFromPoints(beamPoints);
       const beamMat = new THREE.LineBasicMaterial({
-        color: node.colorHex,
+        color: nodeColor,
         transparent: true,
         opacity: 0.32,
       });
@@ -193,10 +206,10 @@ export function CyberShieldCanvas({
     const dustGeo = new THREE.BufferGeometry();
     dustGeo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
     const dustMat = new THREE.PointsMaterial({
-      color: 0x64748b,
-      size: 0.035,
+      color: stoneHex,
+      size: 0.032,
       transparent: true,
-      opacity: 0.65,
+      opacity: 0.55,
     });
     const dustPoints = new THREE.Points(dustGeo, dustMat);
     rootGroup.add(dustPoints);
@@ -266,7 +279,7 @@ export function CyberShieldCanvas({
         container.removeChild(renderer.domElement);
       }
     };
-  }, [compact]);
+  }, [compact, theme]);
 
   function handlePointerMove(event: PointerEvent<HTMLDivElement>) {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -284,16 +297,16 @@ export function CyberShieldCanvas({
     <div
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      className="relative overflow-hidden rounded-xl border border-slate-800 bg-[#070d19]"
+      className="relative overflow-hidden rounded-lg border border-hairline bg-surface"
     >
       {/* Top HUD Bar */}
-      <div className="flex items-center justify-between border-b border-slate-800/90 bg-slate-950/70 px-3.5 py-2">
+      <div className="flex items-center justify-between border-b border-hairline bg-surface px-3.5 py-2">
         <div className="flex items-center gap-2">
           <span
             aria-hidden="true"
-            className="inline-block h-2 w-2 rounded-full bg-teal-400"
+            className="inline-block h-2 w-2 rounded-full bg-terracotta"
           />
-          <span className="font-mono-data text-[11px] font-semibold tracking-wider text-slate-300 uppercase">
+          <span className="font-mono-data text-[11px] font-semibold tracking-[0.14em] text-stone uppercase">
             Sovereign 3D Perimeter
           </span>
         </div>
@@ -302,7 +315,7 @@ export function CyberShieldCanvas({
           type="button"
           onClick={() => setPaused((prev) => !prev)}
           aria-pressed={paused}
-          className="inline-flex min-h-11 items-center rounded-md border border-slate-700 bg-slate-900 px-3 text-xs font-semibold text-slate-200 transition hover:border-teal-500 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-400"
+          className="inline-flex min-h-11 items-center rounded-md border border-hairline bg-canvas px-3 text-xs font-semibold text-ink transition hover:border-terracotta hover:bg-tag"
         >
           {paused ? "Putar 3D" : "Jeda 3D"}
         </button>
@@ -317,15 +330,15 @@ export function CyberShieldCanvas({
         />
       ) : (
         <div
-          className={`flex items-center justify-center p-6 text-center text-xs text-slate-400 ${heightClassName}`}
+          className={`flex items-center justify-center p-6 text-center text-xs text-stone ${heightClassName}`}
         >
           Perangkat ini menonaktifkan akselerasi WebGL; mode tampilan 2D tetap berjalan penuh.
         </div>
       )}
 
       {/* Bottom Legend */}
-      <div className="border-t border-slate-800/90 bg-slate-950/80 px-3.5 py-2 text-[11px] text-slate-400">
-        {caption}
+      <div className="border-t border-hairline bg-surface px-3.5 py-2 text-[11px] text-stone">
+        {resolvedCaption}
       </div>
     </div>
   );

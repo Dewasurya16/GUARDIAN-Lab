@@ -338,10 +338,10 @@ function ComplianceGauge({
 
   const strokeColor =
     readinessStatus === "siap_operasi"
-      ? "#10b981"
+      ? "var(--status-safe-text)"
       : readinessStatus === "perlu_perbaikan"
-        ? "#f59e0b"
-        : "#f43f5e";
+        ? "var(--status-warn-text)"
+        : "var(--status-danger-solid-bg)";
 
   return (
     <div className="relative inline-flex h-28 w-28 shrink-0 items-center justify-center">
@@ -351,9 +351,8 @@ function ComplianceGauge({
           cy="54"
           r={radius}
           fill="none"
-          stroke="currentColor"
+          stroke="var(--border-hairline)"
           strokeWidth="9"
-          className="text-slate-800"
         />
         <circle
           cx="54"

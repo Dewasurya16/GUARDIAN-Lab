@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
+import { useTheme } from "@/components/theme/theme-provider";
 import { clampPointerParallax } from "@/components/three/scene-math";
 
 interface LusionStageCanvasProps {
@@ -38,6 +39,7 @@ export function LusionStageCanvas({
   accentHex,
   pulseSignal,
 }: LusionStageCanvasProps) {
+  const { theme } = useTheme();
   const hostRef = useRef<HTMLDivElement | null>(null);
   const pausedRef = useRef(paused);
   const accentColorRef = useRef(new THREE.Color(accentHex));
@@ -50,11 +52,17 @@ export function LusionStageCanvas({
 
   useEffect(() => {
     try {
-      accentColorRef.current = new THREE.Color(accentHex);
+      const resolvedHex =
+        theme === "light" && accentHex.toLowerCase() === "#9e3d2f"
+          ? "#1e4635"
+          : theme === "light" && accentHex.toLowerCase() === "#6b6359"
+            ? "#5f6662"
+            : accentHex;
+      accentColorRef.current = new THREE.Color(resolvedHex);
     } catch {
-      accentColorRef.current = new THREE.Color("#14b8a6");
+      accentColorRef.current = new THREE.Color(theme === "dark" ? "#9e3d2f" : "#1e4635");
     }
-  }, [accentHex]);
+  }, [accentHex, theme]);
 
   useEffect(() => {
     if (pulseSignal > 0) {
@@ -85,11 +93,20 @@ export function LusionStageCanvas({
     const width = window.innerWidth || 1280;
     const height = window.innerHeight || 800;
 
+    const isDark = theme === "dark";
+    const bgHex = isDark ? 0x141312 : 0xf5f6f4;
+    const terracottaHex = isDark ? 0xb24f3f : 0x1e4635;
+    const accentLightHex = isDark ? 0xb24f3f : 0x3a946e;
+    const stoneHex = isDark ? 0x91877a : 0x454d48;
+    const hairlineHex = isDark ? 0x33302c : 0xd0d6d0;
+    const ochreHex = isDark ? 0xdab478 : 0x7c5c19;
+    const coreBaseHex = isDark ? 0x201e1c : 0x1e4635;
+
     renderer.setPixelRatio(cappedPixelRatio);
     renderer.setSize(width, height);
-    renderer.setClearColor(0x040710, 1);
+    renderer.setClearColor(bgHex, 1);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.25;
+    renderer.toneMappingExposure = isDark ? 1.05 : 1.0;
     renderer.domElement.style.display = "block";
     renderer.domElement.style.width = "100%";
     renderer.domElement.style.height = "100%";
@@ -98,8 +115,8 @@ export function LusionStageCanvas({
     host.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x040710);
-    scene.fog = new THREE.FogExp2(0x040710, 0.044);
+    scene.background = new THREE.Color(bgHex);
+    scene.fog = new THREE.FogExp2(bgHex, 0.046);
 
     const camera = new THREE.PerspectiveCamera(
       44,
@@ -112,38 +129,48 @@ export function LusionStageCanvas({
     const disposableGeometries: THREE.BufferGeometry[] = [];
     const disposableMaterials: THREE.Material[] = [];
 
-    // Multi-point Cinematic Studio Lighting Rig
-    const ambientLight = new THREE.AmbientLight(0x334155, 0.8);
+    // Calm Architectural Studio Lighting Rig (Dark: warm iron/clay, Light: sculpted forest jade ceramic)
+    const ambientLight = new THREE.AmbientLight(
+      isDark ? 0x6b6359 : 0xdbe7df,
+      isDark ? 0.9 : 0.72,
+    );
     scene.add(ambientLight);
 
-    const hemiLight = new THREE.HemisphereLight(0x5eead4, 0x0f172a, 1.0);
+    const hemiLight = new THREE.HemisphereLight(
+      isDark ? 0xebe6dc : 0xeef5f0,
+      isDark ? 0x141312 : 0x153326,
+      isDark ? 1.0 : 0.78,
+    );
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xf8fafc, 2.2);
+    const keyLight = new THREE.DirectionalLight(
+      isDark ? 0xfaf9f6 : 0xf7faf8,
+      isDark ? 1.8 : 1.35,
+    );
     keyLight.position.set(6, 8, 7);
     scene.add(keyLight);
 
-    const accentPoint = new THREE.PointLight(0x14b8a6, 52, 32);
+    const accentPoint = new THREE.PointLight(accentLightHex, isDark ? 34 : 44, 30);
     accentPoint.position.set(4.5, 2.6, 5.0);
     scene.add(accentPoint);
 
-    const rimCyan = new THREE.PointLight(0x38bdf8, 36, 30);
+    const rimCyan = new THREE.PointLight(isDark ? stoneHex : 0x22543e, isDark ? 20 : 28, 28);
     rimCyan.position.set(-4.5, -2.5, 4.0);
     scene.add(rimCyan);
 
-    const rimAmber = new THREE.PointLight(0xf59e0b, 24, 26);
+    const rimAmber = new THREE.PointLight(ochreHex, isDark ? 16 : 18, 24);
     rimAmber.position.set(2.0, -3.2, 3.0);
     scene.add(rimAmber);
 
     // =========================================================================
-    // 1. MOVING 3D PERSPECTIVE CYBER-HORIZON GRID (Accelerates on Scroll!)
+    // 1. ARCHITECTURAL HORIZON DRAFTING GRID
     // =========================================================================
     const gridGroup = new THREE.Group();
     gridGroup.position.set(0, -3.15, -4);
     scene.add(gridGroup);
 
-    const gridA = new THREE.GridHelper(52, 38, 0x14b8a6, 0x162238);
-    const gridB = new THREE.GridHelper(52, 38, 0x14b8a6, 0x162238);
+    const gridA = new THREE.GridHelper(52, 38, terracottaHex, hairlineHex);
+    const gridB = new THREE.GridHelper(52, 38, terracottaHex, hairlineHex);
     gridB.position.z = -52;
     gridGroup.add(gridA, gridB);
 
@@ -153,24 +180,24 @@ export function LusionStageCanvas({
     ];
     for (const mat of gridMaterials) {
       mat.transparent = true;
-      mat.opacity = 0.28;
+      mat.opacity = isDark ? 0.25 : 0.56;
       disposableMaterials.push(mat);
     }
     disposableGeometries.push(gridA.geometry, gridB.geometry);
 
     // =========================================================================
-    // 2. 18-RING OCTAGONAL 3D WARP CYBER TUNNEL (Rushes Past on Scroll Act 3-4)
+    // 2. OCTAGONAL ARCHITECTURAL TUNNEL RINGS
     // =========================================================================
     const tunnelGroup = new THREE.Group();
     scene.add(tunnelGroup);
 
-    const tunnelPortalGeo = new THREE.TorusGeometry(4.4, 0.022, 6, 8);
+    const tunnelPortalGeo = new THREE.TorusGeometry(4.4, 0.016, 6, 8);
     disposableGeometries.push(tunnelPortalGeo);
 
     const tunnelPortals: Array<{ mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; baseZ: number }> = [];
     for (let i = 0; i < 18; i += 1) {
       const mat = new THREE.MeshBasicMaterial({
-        color: i % 3 === 0 ? 0x14b8a6 : i % 3 === 1 ? 0x38bdf8 : 0x334155,
+        color: i % 3 === 0 ? terracottaHex : i % 3 === 1 ? stoneHex : hairlineHex,
         transparent: true,
         opacity: 0,
       });
@@ -184,67 +211,64 @@ export function LusionStageCanvas({
     }
 
     // =========================================================================
-    // 3. LIVING FERROFLUID CORE + EXPLODED-VIEW GYRO REACTOR
+    // 3. TACTILE MINERAL CORE + ARCHITECTURAL GYRO CAGE
     // =========================================================================
     const reactorRig = new THREE.Group();
     const isDesktop = width >= 1024;
     reactorRig.position.set(isDesktop ? 2.25 : 0, isDesktop ? 0.1 : -1.15, 0);
     scene.add(reactorRig);
 
-    // Organic Morphing Ferrofluid Sphere
     const fluidGeo = new THREE.IcosahedronGeometry(1.04, 4);
     const posAttr = fluidGeo.attributes.position as THREE.BufferAttribute;
     const baseFluidPositions = new Float32Array(posAttr.array.length);
     baseFluidPositions.set(posAttr.array);
 
     const fluidMat = new THREE.MeshPhysicalMaterial({
-      color: 0x0b172a,
-      emissive: 0x0d9488,
-      emissiveIntensity: 0.34,
-      metalness: 0.9,
-      roughness: 0.14,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.06,
+      color: coreBaseHex,
+      emissive: isDark ? terracottaHex : 0x184d32,
+      emissiveIntensity: isDark ? 0.16 : 0.24,
+      metalness: isDark ? 0.35 : 0.18,
+      roughness: isDark ? 0.65 : 0.46,
+      clearcoat: isDark ? 0.15 : 0.34,
+      clearcoatRoughness: isDark ? 0.55 : 0.36,
     });
     const fluidMesh = new THREE.Mesh(fluidGeo, fluidMat);
     reactorRig.add(fluidMesh);
     disposableGeometries.push(fluidGeo);
     disposableMaterials.push(fluidMat);
 
-    // Precision Faceted Energy Cage (Expands smoothly during Act 2 Exploded-View!)
     const cageGeo = new THREE.IcosahedronGeometry(1.48, 1);
     const cageEdgesGeo = new THREE.EdgesGeometry(cageGeo);
     const cageEdgesMat = new THREE.LineBasicMaterial({
-      color: 0x2dd4bf,
+      color: terracottaHex,
       transparent: true,
-      opacity: 0.68,
+      opacity: isDark ? 0.58 : 0.82,
     });
     const cageMesh = new THREE.LineSegments(cageEdgesGeo, cageEdgesMat);
     reactorRig.add(cageMesh);
     disposableGeometries.push(cageGeo, cageEdgesGeo);
     disposableMaterials.push(cageEdgesMat);
 
-    // 3 Counter-Rotating Metallic Gyroscopic Armillary Rings
-    const gyroRing1Geo = new THREE.TorusGeometry(1.92, 0.022, 16, 128);
+    const gyroRing1Geo = new THREE.TorusGeometry(1.92, 0.016, 16, 128);
     const gyroRing1Mat = new THREE.MeshStandardMaterial({
-      color: 0x38bdf8,
-      emissive: 0x0ea5e9,
-      emissiveIntensity: 0.48,
-      metalness: 0.85,
-      roughness: 0.2,
+      color: stoneHex,
+      emissive: stoneHex,
+      emissiveIntensity: 0.12,
+      metalness: 0.45,
+      roughness: 0.55,
     });
     const gyroRing1 = new THREE.Mesh(gyroRing1Geo, gyroRing1Mat);
     reactorRig.add(gyroRing1);
     disposableGeometries.push(gyroRing1Geo);
     disposableMaterials.push(gyroRing1Mat);
 
-    const gyroRing2Geo = new THREE.TorusGeometry(2.26, 0.016, 16, 128);
+    const gyroRing2Geo = new THREE.TorusGeometry(2.26, 0.014, 16, 128);
     const gyroRing2Mat = new THREE.MeshStandardMaterial({
-      color: 0x14b8a6,
-      emissive: 0x14b8a6,
-      emissiveIntensity: 0.42,
-      metalness: 0.85,
-      roughness: 0.2,
+      color: terracottaHex,
+      emissive: terracottaHex,
+      emissiveIntensity: 0.18,
+      metalness: 0.45,
+      roughness: 0.5,
     });
     const gyroRing2 = new THREE.Mesh(gyroRing2Geo, gyroRing2Mat);
     gyroRing2.rotation.x = Math.PI / 2.2;
@@ -252,13 +276,13 @@ export function LusionStageCanvas({
     disposableGeometries.push(gyroRing2Geo);
     disposableMaterials.push(gyroRing2Mat);
 
-    const gyroRing3Geo = new THREE.TorusGeometry(2.62, 0.012, 12, 128);
+    const gyroRing3Geo = new THREE.TorusGeometry(2.62, 0.01, 12, 128);
     const gyroRing3Mat = new THREE.MeshStandardMaterial({
-      color: 0xf59e0b,
-      emissive: 0xd97706,
-      emissiveIntensity: 0.42,
-      metalness: 0.8,
-      roughness: 0.25,
+      color: ochreHex,
+      emissive: ochreHex,
+      emissiveIntensity: 0.12,
+      metalness: 0.4,
+      roughness: 0.6,
     });
     const gyroRing3 = new THREE.Mesh(gyroRing3Geo, gyroRing3Mat);
     gyroRing3.rotation.y = Math.PI / 3;
@@ -267,16 +291,16 @@ export function LusionStageCanvas({
     disposableMaterials.push(gyroRing3Mat);
 
     // =========================================================================
-    // 4. 4 SATELLITES + CURVED BEZIER ARCS + 24 FLYING DATA PACKETS
+    // 4. 4 SATELLITES + CURVED BEZIER ARCS + DATA PACKETS
     // =========================================================================
     const orbitalGroup = new THREE.Group();
     reactorRig.add(orbitalGroup);
 
     const satellitePositions: Array<{ pos: THREE.Vector3; color: number }> = [
-      { pos: new THREE.Vector3(2.45, 0.95, 0.7), color: 0x38bdf8 },
-      { pos: new THREE.Vector3(-2.15, 1.15, 1.05), color: 0xf59e0b },
-      { pos: new THREE.Vector3(1.85, -1.35, -1.2), color: 0xfb923c },
-      { pos: new THREE.Vector3(-2.35, -0.95, -0.85), color: 0x14b8a6 },
+      { pos: new THREE.Vector3(2.45, 0.95, 0.7), color: terracottaHex },
+      { pos: new THREE.Vector3(-2.15, 1.15, 1.05), color: ochreHex },
+      { pos: new THREE.Vector3(1.85, -1.35, -1.2), color: stoneHex },
+      { pos: new THREE.Vector3(-2.35, -0.95, -0.85), color: isDark ? 0x98bd9f : 0x2a5639 },
     ];
 
     const satCoreGeo = new THREE.OctahedronGeometry(0.14, 0);
@@ -360,7 +384,7 @@ export function LusionStageCanvas({
 
     for (let i = 0; i < 3; i += 1) {
       const swMat = new THREE.MeshBasicMaterial({
-        color: 0x2dd4bf,
+        color: terracottaHex,
         transparent: true,
         opacity: 0,
       });
@@ -405,10 +429,10 @@ export function LusionStageCanvas({
     const starPosAttr = new THREE.BufferAttribute(starPositions, 3);
     starsGeo.setAttribute("position", starPosAttr);
     const starsMat = new THREE.PointsMaterial({
-      color: 0x94a3b8,
+      color: isDark ? 0x94a3b8 : 0x5f6662,
       size: 0.052,
       transparent: true,
-      opacity: 0.72,
+      opacity: isDark ? 0.72 : 0.52,
     });
     const stars = new THREE.Points(starsGeo, starsMat);
     scene.add(stars);
@@ -455,6 +479,7 @@ export function LusionStageCanvas({
     let elapsed = 0;
     let autoPulseTimer = 0;
     let lastFrameTime = 0;
+    const scratchLightColor = new THREE.Color();
     // ~50 fps ceiling keeps motion smooth while freeing GPU time for the UI thread.
     const MIN_FRAME_INTERVAL_MS = 20;
 
@@ -492,8 +517,12 @@ export function LusionStageCanvas({
       const act3Tunnel = smoothstep(0.42, 0.68, scrollSmooth);
       const act4Finale = smoothstep(0.78, 0.98, scrollSmooth);
 
-      // Dynamic accent lighting
-      accentPoint.color.lerp(accentColorRef.current, 0.06);
+      // Dynamic accent lighting (Light Mode lifts accent luminance so dark forest pigment casts crisp emerald specular highlights)
+      scratchLightColor.copy(accentColorRef.current);
+      if (!isDark) {
+        scratchLightColor.offsetHSL(0, 0.06, 0.18);
+      }
+      accentPoint.color.lerp(scratchLightColor, 0.06);
       cageEdgesMat.color.lerp(accentColorRef.current, 0.06);
       fluidMat.emissive.lerp(accentColorRef.current, 0.05);
 
@@ -658,7 +687,7 @@ export function LusionStageCanvas({
         host.removeChild(renderer.domElement);
       }
     };
-  }, []);
+  }, [theme]);
 
   if (!webglReady) {
     return (
@@ -673,7 +702,7 @@ export function LusionStageCanvas({
     <div
       ref={hostRef}
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-0 bg-[#040710]"
+      className="pointer-events-none fixed inset-0 z-0 bg-canvas"
     />
   );
 }

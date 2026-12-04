@@ -1,50 +1,66 @@
-# DESIGN.md - GUARDIANS Super App (v2.0 Tactical 3D Edition)
+# DESIGN.md - GUARDIANS Super App (v3.0 Humanist Editorial-Architectural Edition)
 
-Panduan sistem desain resmi untuk seluruh tim pengembang GUARDIANS Super App: menggabungkan visualisasi spasial **Three.js 3D** bernuansa pusat komando siber dengan panel kerja 2D kontras tinggi yang tajam dan nyaman dipakai analis.
+Panduan sistem desain resmi GUARDIANS Super App dengan pendekatan **Editorial-Arsitektural Taktil (Humanist / Architectural Tactile)**: tenang, matang, presisi, dan terinspirasi material fisik (kertas cetak, linen hangat, batu mineral, tanah liat bakar, dan besi mentah). Bebas warna neon, bebas gradasi sintetis, bebas glow, dan bebas bayangan tebal.
 
 ## 1. Produk, Audiens & Karakter Visual
 
-- **Produk & Audiens**: Pusat operasi keamanan siber (SOC) instansi untuk analis (`soc_analyst`), administrator (`admin`), serta ruang monitor eksekutif.
-- **Personality**: **Taktis, Presisi, Berdaulat** (obsidian gelap berstruktur arsitektural dengan aksen Teal Kedaulatan Data dan Amber Sinyal; bebas gradasi ungu/pink AI generik).
+- **Produk & Audiens**: Ruang operasi keamanan siber (SOC) instansi untuk analis (`soc_analyst`), administrator (`admin`), serta pemantauan manajemen eksekutif.
+- **Personality**: **Taktil, Arsitektural, Bersahaja** (hierarki tipografi kontras tinggi ala studio arsitektur dan majalah cetak modern, pemisahan ruang dengan garis hairline 1px, serta aksen Terracotta tunggal yang hemat dan tegas).
 - **3 Dials**:
-  - `ENERGY`: **2 (Balanced Tactical)** - Kanvas 3D Three.js memberi kedalaman visual pada area komando utama, sementara panel tabel dan formulir tetap tenang serta mudah dipindai.
-  - `RHYTHM`: **2 (Varied Breaks)** - Hero/Header spasial 3D berpadu dengan grid metrik `tabular-nums` dan panel inspeksi berbatas 1px tegas.
-  - `MOTION`: **2 (Subtle Interactive 3D + GPU Guard)** - Rotasi orbital halus, respons paralaks kursor pada objek Three.js, otomatis berhenti saat tab tidak aktif, patuh `prefers-reduced-motion: reduce`, dan dilengkapi tombol **Jeda 3D** untuk perangkat kantor tanpa GPU diskrit.
+  - `ENERGY`: **1 (Calm Architectural)** - Fokus mutlak pada keterbacaan data, kejelasan tindakan, dan ketenangan operasional tanpa kebisingan visual.
+  - `RHYTHM`: **2 (Editorial Structured)** - Pembagian kolom editorial teratur dengan aturan garis tipis (`1px hairline`), spasi napas lega, dan angka `tabular-nums`.
+  - `MOTION`: **1-2 (Functional Tactile Transitions)** - Transisi halus antar Light & Dark Mode (`220ms ease`), hover bersih pada border/warna tanpa efek glow, dan kepatuhan penuh pada `prefers-reduced-motion: reduce`.
 
 ---
 
-## 2. Sistem Warna & Kontras (WCAG AA >= 4.5:1)
+## 2. Sistem Warna & Kontras WCAG AA (>= 4.5:1)
 
-| Token CSS | Nilai Hex | Peran & Alasan Penggunaan |
+### Light Mode (Mineral Paper & Deep Forest - Editorial Minimalist)
+
+| Token CSS | Nilai Hex | Peran & Rasio Kontras |
 |---|---|---|
-| `--bg-obsidian` | `#060B14` | Latar dasar pusat komando & ruang kanvas WebGL Three.js. |
-| `--bg-panel` | `#0F172A` | Permukaan kartu taktis, navigasi, dan kontainer modul di mode komando. |
-| `--bg-canvas` | `#F8FAFC` | Permukaan terang opsional untuk area bacaan tabel padat. |
-| `--border-tactical` | `#1E293B` | Garis batas 1px struktural pada panel gelap. |
-| `--text-on-dark` | `#F8FAFC` | Teks primer di atas panel obsidian (rasio kontras > 16:1). |
-| `--text-muted-dark` | `#94A3B8` | Teks sekunder di atas panel gelap (rasio kontras >= 6.2:1). |
-| `--accent-primary` | `#14B8A6` | Teal Kedaulatan Lokal (melambangkan inti lokal Ollama & aksi primer). |
-| `--status-warning` | `#F59E0B` | Amber Sinyal (simpul IOC publik, fallback, dan gerbang persetujuan HITL). |
-| `--status-danger` | `#EF4444` | Merah Kritis (indikator blokir SSRF/RFC1918, ancaman tinggi, fail-closed). |
-| `--status-success` | `#22C55E` | Hijau Terverifikasi (persetujuan disetujui, layanan aktif). |
+| `--bg-base` | `#F5F6F4` | Background utama (Cool Mineral White). |
+| `--bg-surface` | `#FFFFFF` | Surface, kartu, navbar, dan modal (Pure White). |
+| `--text-primary` | `#161817` | Teks utama & judul (Crisp Deep Charcoal, rasio ~17.9:1 di atas `#FFFFFF`). |
+| `--text-secondary` | `#5F6662` | Teks sekunder, deskripsi & metadata (Muted Slate Gray, rasio ~5.8:1 di atas `#FFFFFF`). |
+| `--border-hairline` | `#E0E3DF` | Garis pemisah 1px struktural halus tanpa bayangan tebal. |
+| `--accent-primary` | `#1E4635` | Tombol utama (Primary CTA) & aksen aktif (Deep Forest Green). |
+| `--accent-fg` | `#FFFFFF` | Teks di atas tombol utama (Pure White, rasio ~10.8:1 di atas `#1E4635`). |
+| `--accent-hover` | `#153326` | Hover tombol utama (Darker Pine Green, rasio ~14.1:1 dengan `#FFFFFF`). |
+| `--hover-neutral-bg` | `#ECEFE9` | Hover elemen netral / tombol sekunder dengan border `#E0E3DF`. |
+| `--badge-bg` / `--badge-text` | `#E6ECE8` / `#1E4635` | Badge, tag & chip (rasio ~9.1:1). |
+
+### Dark Mode (Raw Iron & Muted Terracotta - Mineral Charcoal)
+
+| Token CSS | Nilai Hex | Peran & Rasio Kontras |
+|---|---|---|
+| `--bg-base` | `#141312` | Background utama (Raw Iron / Deep Mineral Charcoal). |
+| `--bg-surface` | `#201E1C` | Surface, kartu, kontainer, header, dan sidebar (Dark Basalt / Warm Graphite). |
+| `--text-primary` | `#EBE6DC` | Teks utama & judul (Warm Chalk / Raw Linen, rasio ~13.3:1 di atas `#201E1C`). |
+| `--text-secondary` | `#91877A` | Teks sekunder & caption (Muted Warm Taupe, rasio ~4.65:1 di atas `#201E1C`). |
+| `--border-hairline` | `#33302C` | Garis pemisah 1px struktural (Deep Hairline Bronze-Charcoal). |
+| `--accent-primary` | `#B24F3F` | Aksen utama / CTA / tab aktif (Muted Terracotta / Earth Clay). |
+| `--accent-fg` | `#FFFFFF` | Teks di atas tombol CTA (rasio ~5.15:1 di atas `#B24F3F`). |
+| `--accent-hover` | `#C95F4F` | Warna hover aksen utama (Soft Warm Terracotta). |
+| `--badge-bg` | `#2A2623` | Latar badge, tag tenang, dan permukaan sekunder. |
+
+### Status Semantik Mineral (Nol Neon, WCAG AA >= 4.5:1)
+- **Aman / Terverifikasi (Sage / Mineral Green)**: Light `#2D5A3D` di `#EDF2EC`, Dark `#98BD9F` di `#1B241E`.
+- **Peringatan / Menunggu (Raw Ochre / Brass)**: Light `#7C5314` di `#F7F1E3`, Dark `#D8B376` di `#292319`.
+- **Kritis / Bahaya (Oxide Crimson / Kiln Rust)**: Light `#8E2E22` di `#F8ECEA`, Dark `#E29A8E` di `#2B1C1A`.
+- **Info / Netral (Warm Slate / Stone)**: Light `#4A443D` di `#EAE5DC`, Dark `#D4CEC4` di `#2A2623`.
 
 ---
 
-## 3. Aturan Visualisasi Three.js 3D
+## 3. Bentuk, Elevasi & Tipografi
 
-1. **Makna Fungsional (Purpose-Gated 3D)**:
-   - Inti Geodesik Teal merepresentasikan **Zona Privat Instansi & Ollama Lokal (`internal_sensitive`)**.
-   - Cincin Orbital merepresentasikan **Perisai RLS, SSRF & RFC1918 Guard**.
-   - Simpul Satelit merepresentasikan **4 Modul Sensor Keamanan (OSINT, Malware, Web, SIEM)**.
-2. **Isolasi Performa & Memori**:
-   - Wajib dimuat secara *client-only* (`next/dynamic` dengan `ssr: false` atau mount di `useEffect`) dengan pembersihan penuh `geometry.dispose()`, `material.dispose()`, dan `renderer.dispose()` saat komponen dilepas.
-   - Wajib memiliki fallback SVG/UI bersih apabila WebGL dinonaktifkan di browser pengguna.
-   - Tabel data, input teks, hash `SHA-256`, dan tombol keputusan HITL **wajib tetap berupa DOM HTML 2D tajam** (bukan teks di dalam tekstur 3D) demi aksesibilitas keyboard dan kemudahan salin-tempel.
-
----
-
-## 4. Tipografi, Aksesibilitas & Anti-Slop Copy
-
-- **Angka Tabular**: Semua skor risiko, hitungan insiden, dan waktu UTC wajib memakai `tabular-nums` dan font monospace (`Cascadia Code`, `Consolas`) untuk hash/IP/kode insiden.
-- **Target Sentuh & Keyboard**: Minimum `44x44px` (`min-h-11`) untuk setiap tombol, input, dan kontrol jeda 3D, dengan cincin `:focus-visible` jelas.
-- **Kejujuran Data**: Nol angka statistik karangan, nol em dash pada salinan UI, dan label eksplisit untuk mode simulasi maupun pratinjau kontrak worker tim.
+1. **Presisi Radius Arsitektural**:
+   - Input, tombol, dan tag: `rounded-md` (`6px`).
+   - Kartu, panel, dan modal: `rounded-lg` (`8px`).
+   - Hindari tombol berbentuk pil (`rounded-full`) agar struktur terasa tajam dan arsitektural; bentuk bulat penuh hanya untuk titik indikator status (`h-2 w-2`).
+2. **Garis Pemisah, Bukan Bayangan**:
+   - Semua pemisahan kartu, tabel, sidebar, dan header menggunakan `1px solid var(--border-hairline)`.
+   - Tidak ada `box-shadow` tebal, tidak ada glow neon, dan tidak ada tumpukan glassmorphism.
+3. **Tipografi & Aksesibilitas**:
+   - Judul berjarak huruf rapat (`tracking-tight`), label/eyebrow berjarak huruf longgar (`tracking-[0.18em]` uppercase), dan seluruh angka metrik memakai `tabular-nums` + `.font-mono-data`.
+   - Target sentuh minimum `44x44px` (`min-h-11`), navigasi keyboard penuh dengan cincin `:focus-visible` Terracotta, nol horizontal overflow, dan nol em dash pada copy UI.

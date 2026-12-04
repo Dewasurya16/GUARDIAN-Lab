@@ -519,20 +519,20 @@ export function WebSecurityWorkspace({ queueName }: { queueName: string }) {
       ) : null}
 
       {/* Main Header */}
-      <div className="no-print flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div className="no-print flex flex-col gap-3 border-b border-hairline pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
-          <p className="font-mono-data text-xs font-semibold tracking-[0.2em] text-teal-400 uppercase">
+          <p className="font-mono-data text-xs font-semibold tracking-[0.2em] text-terracotta uppercase">
             Module 03 // Unified Web Security Command
           </p>
           <div className="mt-1 flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-bold tracking-tight text-white">
+            <h1 className="text-2xl font-bold tracking-tight text-ink">
               Web Security &amp; Threat Intelligence Suite
             </h1>
-            <span className="font-mono-data rounded-md border border-slate-700 bg-[#0b1220] px-2.5 py-0.5 text-xs font-semibold text-teal-300">
+            <span className="font-mono-data rounded border border-hairline bg-tag px-2.5 py-0.5 text-xs font-semibold text-ink">
               {queueName}
             </span>
           </div>
-          <p className="mt-1 max-w-3xl text-sm text-slate-400">
+          <p className="mt-1 max-w-3xl text-sm text-stone">
             Pemindaian celah pasif website (SSL/TLS, redirect HTTP ke HTTPS, Security Headers, HTML
             Mixed Content &amp; SRI, Cookie &amp; CORS, SPF/DMARC, eksposur server) serta
             pengecekan reputasi tunggal maupun massal untuk URL, domain, IP, dan hash berkas.
@@ -544,28 +544,28 @@ export function WebSecurityWorkspace({ queueName }: { queueName: string }) {
             <button
               type="button"
               onClick={handleExportJson}
-              className="inline-flex min-h-11 items-center rounded-lg border border-slate-700 bg-[#0b1220] px-3.5 text-xs font-semibold text-slate-200 transition hover:border-teal-400 hover:text-white"
+              className="inline-flex min-h-11 items-center rounded-md border border-hairline bg-surface px-3.5 text-xs font-semibold text-ink transition hover:border-terracotta hover:bg-tag"
             >
               Export JSON
             </button>
             <button
               type="button"
               onClick={handleExportMarkdown}
-              className="inline-flex min-h-11 items-center rounded-lg border border-slate-700 bg-[#0b1220] px-3.5 text-xs font-semibold text-slate-200 transition hover:border-teal-400 hover:text-white"
+              className="inline-flex min-h-11 items-center rounded-md border border-hairline bg-surface px-3.5 text-xs font-semibold text-ink transition hover:border-terracotta hover:bg-tag"
             >
               Export Markdown
             </button>
             <button
               type="button"
               onClick={handleExportCsv}
-              className="inline-flex min-h-11 items-center rounded-lg border border-slate-700 bg-[#0b1220] px-3.5 text-xs font-semibold text-slate-200 transition hover:border-teal-400 hover:text-white"
+              className="inline-flex min-h-11 items-center rounded-md border border-hairline bg-surface px-3.5 text-xs font-semibold text-ink transition hover:border-terracotta hover:bg-tag"
             >
               Export CSV
             </button>
             <button
               type="button"
               onClick={handleExportPrintPdf}
-              className="inline-flex min-h-11 items-center rounded-lg border border-teal-500/50 bg-teal-950/60 px-3.5 text-xs font-bold text-teal-200 transition hover:bg-teal-900/70"
+              className="btn-editorial-primary inline-flex min-h-11 items-center rounded-md px-3.5 text-xs font-bold transition"
             >
               Export PDF (Cetak)
             </button>
@@ -574,11 +574,11 @@ export function WebSecurityWorkspace({ queueName }: { queueName: string }) {
       </div>
 
       {/* Unified Scanner Input Bar (2 Core Tabs) */}
-      <section className="no-print rounded-2xl border border-slate-800 bg-[#0b1220]/95 p-5 shadow-xl backdrop-blur-md sm:p-6">
+      <section className="no-print rounded-lg border border-hairline bg-surface p-5 sm:p-6">
         <div
           role="tablist"
           aria-label="Pilih mode pemeriksaan keamanan web"
-          className="grid gap-2 rounded-xl border border-slate-800 bg-[#060b16] p-1.5 sm:grid-cols-2"
+          className="grid gap-2 rounded-md border border-hairline bg-canvas p-1.5 sm:grid-cols-2"
         >
           {(
             [
@@ -606,16 +606,16 @@ export function WebSecurityWorkspace({ queueName }: { queueName: string }) {
                   setError(null);
                   setErrorRetryable(false);
                 }}
-                className={`min-h-11 rounded-lg px-4 py-2.5 text-left transition focus-visible:outline-2 focus-visible:outline-teal-400 ${
+                className={`min-h-11 rounded-md px-4 py-2.5 text-left transition ${
                   selected
-                    ? "bg-teal-500 text-slate-950 shadow-sm"
-                    : "text-slate-300 hover:bg-slate-800/70 hover:text-white"
+                    ? "bg-terracotta text-terracotta-fg"
+                    : "text-ink hover:bg-tag"
                 }`}
               >
                 <p className="text-xs font-extrabold">{tab.label}</p>
                 <p
                   className={`mt-0.5 text-[11px] ${
-                    selected ? "text-slate-900/85" : "text-slate-400"
+                    selected ? "text-terracotta-fg opacity-90" : "text-stone"
                   }`}
                 >
                   {tab.desc}

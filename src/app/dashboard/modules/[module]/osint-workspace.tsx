@@ -162,7 +162,7 @@ export function OsintWorkspace({ queueName }: { queueName: string }) {
         <button
           type="submit"
           disabled={loading}
-          className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-teal-500 px-6 py-2.5 text-sm font-extrabold text-slate-950 transition hover:bg-teal-400 hover:shadow-[0_0_20px_rgba(20,184,166,0.35)] disabled:opacity-60"
+          className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-teal-500 px-6 py-2.5 text-sm font-extrabold text-slate-950 transition hover:bg-teal-400 disabled:opacity-60"
         >
           {loading ? <ButtonSpinner /> : null}
           <span>{loading ? "Mengumpulkan Intelijen OSINT..." : "Mulai Lookup OSINT"}</span>

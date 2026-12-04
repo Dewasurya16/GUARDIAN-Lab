@@ -209,7 +209,7 @@ export function IncidentDetailClient({
           <button
             type="submit"
             disabled={triaging}
-            className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-teal-500 px-5 py-2 text-sm font-bold text-slate-950 transition hover:bg-teal-400 hover:shadow-[0_0_20px_rgba(20,184,166,0.35)] disabled:opacity-60"
+            className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-md bg-terracotta px-5 py-2 text-sm font-bold text-terracotta-fg transition hover:bg-terracotta-hover disabled:opacity-60"
           >
             {triaging ? <ButtonSpinner /> : null}
             <span>{triaging ? "Memproses AI Triage..." : "Jalankan AI Triage"}</span>
