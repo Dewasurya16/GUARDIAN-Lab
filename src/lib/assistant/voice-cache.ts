@@ -4,19 +4,21 @@ import path from "node:path";
 import { ASSISTANT_FEATURES, ASSISTANT_PAGES, spokenName } from "@/features/assistant/catalog";
 import { NUMBER_WORDS } from "@/features/assistant/choices";
 import { ASSISTANT_PERSONA } from "@/features/assistant/persona";
+import { GREETING_OPENINGS, THINKING_FILLERS } from "@/features/assistant/dian-speech";
 import { MENU_REPLY, NOT_UNDERSTOOD, pickedArrival } from "@/features/assistant/phrases";
 import { splitSentences } from "@/features/assistant/sentences";
 
 /**
- * Nara's fixed phrases: the greeting, page announcements ("Halaman Log Audit terbuka."), confirmation prompts. Nothing in
+ * Dian's fixed phrases: the greeting, page announcements ("Halaman Log Audit terbuka."), confirmation prompts. Nothing in
  * them is personal, so their audio is shared by all analysts and kept on disk: after the first time they play at once,
  * also after a restart. Cut into the same parts the browser asks for (splitSentences), so the parts match exactly.
  */
 const targets = [...ASSISTANT_PAGES, ...ASSISTANT_FEATURES];
-/** Screen titles and the Indonesian names Nara says for them. */
+/** Screen titles and the Indonesian names Dian says for them. */
 const titles = [...new Set(targets.flatMap(t => [t.title, spokenName(t)]))];
 const FIXED_TEXTS = [
   ASSISTANT_PERSONA.fallbackGreeting,
+  ...GREETING_OPENINGS.map(opening => ASSISTANT_PERSONA.fallbackGreeting.replace(/^Halo,/, `${opening},`)),
   ...titles.flatMap(t => [`Halaman ${t} terbuka.`, `Halaman ${t} terbuka dan kolom sudah terisi. Ucapkan jalankan untuk memulai.`,
     `Saya buka ${t}.`, `${t} sudah terbuka.`, `Anda sekarang di halaman ${t}.`]),
   "Katakan ya untuk menjalankan, atau batal.", "Saya kabari saat selesai.", "Baik, dibatalkan.", "Baik.", "Baik, sudah saya ingat.",
@@ -26,13 +28,14 @@ const FIXED_TEXTS = [
   "Proses selesai. Ucapkan bacakan hasil untuk ringkasannya.", "Proses masih berjalan lebih dari lima menit. Periksa halaman untuk status terbaru.",
   "Kembali ke halaman sebelumnya.", "Hasil lengkap terbuka.", "Silakan ucapkan apa yang ingin dilakukan.", "Maaf, saya belum mengerti.",
   "Asisten tidak dapat dihubungi. Coba lagi.",
+  ...THINKING_FILLERS,
   // Spoken choices: the menu, the arrival after a pick, and the second ask.
   MENU_REPLY, NOT_UNDERSTOOD, ...targets.map(t => pickedArrival(t).say),
   ...NUMBER_WORDS.slice(1).map(n => `Maaf, sebutkan nomornya saja, satu sampai ${n}.`),
 ];
 const SHARED = new Set(FIXED_TEXTS.flatMap(splitSentences));
 
-/** Whether this part of a spoken text is one of Nara's fixed phrases. */
+/** Whether this part of a spoken text is one of Dian's fixed phrases. */
 export const isSharedPhrase = (part: string): boolean => SHARED.has(part);
 
 const voiceDir = () => process.env.ASSISTANT_VOICE_CACHE_DIR?.trim() || path.join(process.cwd(), ".data", "assistant", "voice");

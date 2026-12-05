@@ -77,7 +77,7 @@ export function Ss7ComingSoonWorkspace({ queueName }: { queueName: string }) {
               href="/dashboard"
               className="btn-editorial-primary inline-flex min-h-11 items-center rounded-md px-4 py-2 text-xs font-bold tracking-[0.12em] uppercase transition"
             >
-              Kembali ke Ringkasan SOC
+              Kembali ke Ringkasan
             </Link>
             <Link
               href="/dashboard/modules/os-hardening"

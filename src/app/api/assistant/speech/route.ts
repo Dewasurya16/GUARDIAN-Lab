@@ -10,7 +10,7 @@ const Body = z.object({ text: z.string().trim().min(1).max(500) });
 
 /**
  * Short sentences repeat a lot ("Saya buka Log Audit.", "Katakan ya atau batal."): keep their audio, and share one
- * TTS call between identical requests in flight. Keyed per analyst so response timing cannot reveal what Nara
+ * TTS call between identical requests in flight. Keyed per analyst so response timing cannot reveal what Dian
  * said to someone else. Failures are not kept.
  */
 const CACHE_MAX = 40, CACHE_TEXT_MAX = 160;
@@ -26,7 +26,7 @@ function speak(key: string, text: string, model: string, voice: string): Promise
   return audio;
 }
 
-/** Nara's fixed phrases (voice-cache.ts): one audio for every analyst, read from disk or made once and saved. */
+/** Dian's fixed phrases (voice-cache.ts): one audio for every analyst, read from disk or made once and saved. */
 const shared = new Map<string, Promise<ArrayBuffer>>(); // bounded by the number of fixed phrases
 function speakShared(key: string, text: string, model: string, voice: string): Promise<ArrayBuffer> {
   const cached = shared.get(key);
@@ -43,7 +43,7 @@ function speakShared(key: string, text: string, model: string, voice: string): P
   return audio;
 }
 
-/** Nara's voice: the reply text spoken by the configured TTS model, as WAV. */
+/** Dian's voice: the reply text spoken by the configured TTS model, as WAV. */
 export async function POST(request: Request) {
   const guard = await guardAssistant(request, "speech", 40);
   if (!guard.ok) return guard.response;

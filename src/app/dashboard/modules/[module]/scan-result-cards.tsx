@@ -852,14 +852,23 @@ function OsHardeningResultCard({
   );
 }
 
-export function ModuleScanResultCards({
+/** Marked as a result area, so Dian can offer to explain it in plain words (data-assistant-result). */
+export function ModuleScanResultCards(props: { scanResult?: Record<string, unknown> | null; aiSummary?: AiScanSummary | null }) {
+  if (!props.scanResult && !props.aiSummary) return null;
+  return (
+    <div data-assistant-result>
+      <ScanResultCardsBody {...props} />
+    </div>
+  );
+}
+
+function ScanResultCardsBody({
   scanResult,
   aiSummary,
 }: {
   scanResult?: Record<string, unknown> | null;
   aiSummary?: AiScanSummary | null;
 }) {
-  if (!scanResult && !aiSummary) return null;
 
   const moduleName =
     typeof scanResult?.module === "string" ? scanResult.module : null;

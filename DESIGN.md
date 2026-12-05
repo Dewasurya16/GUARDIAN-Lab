@@ -64,3 +64,20 @@ Panduan sistem desain resmi GUARDIANS Super App dengan pendekatan **Editorial-Ar
 3. **Tipografi & Aksesibilitas**:
    - Judul berjarak huruf rapat (`tracking-tight`), label/eyebrow berjarak huruf longgar (`tracking-[0.18em]` uppercase), dan seluruh angka metrik memakai `tabular-nums` + `.font-mono-data`.
    - Target sentuh minimum `44x44px` (`min-h-11`), navigasi keyboard penuh dengan cincin `:focus-visible` Terracotta, nol horizontal overflow, dan nol em dash pada copy UI.
+
+---
+
+## 4. Pengecualian: Viewport 3D Ringkasan (`/dashboard`)
+
+Disetujui pemilik produk (2026-12-05) agar peta alur ancaman 3D terasa seperti layar taktis. Pengecualian ini **hanya berlaku di dalam viewport kanvas** `ThreatOrbitCanvas`. Kartu, tombol, teks, dan grafik di luarnya tetap mengikuti bagian 1 sampai 3.
+
+- **Dials viewport**: `ENERGY 3 / MOTION 3`. Partikel, sapuan radar, dan gelombang kejut dari inti diperbolehkan.
+- **Ikut tema**: palet viewport ada di `ORBIT_THEMES` (`src/components/command-center/flow-math.ts`). Mode gelap memakai latar `#0B0A09` dengan blending aditif dan bloom (`UnrealBloomPass`), terang naik sesuai severity sehingga glow paling kuat jatuh ke kasus kritis. Mode terang memakai latar `#F5F6F4`, tanpa bloom dan tanpa blending aditif (keduanya memudar di latar terang), severity makin gelap makin parah seperti token grafik.
+- **3D harus bermakna, alurnya 3 tahap, dibaca dari belakang ke depan**: (1) satu baris menara modul di belakang orbit, tinggi = jumlah scan, tutup = porsi scan tinggi dan kritis, sinar uplink di atasnya; (2) aliran partikel berekor ke inti hologram (fresnel + cincin giroskop), kepadatan dan warna dari data nyata; (3) kasus aktif mengorbit inti, cincin = modul sumber, tinggi titik = severity, busur = indikator sama. Label tahap 3D hanya di layar lebar; di HP KPI header yang menyebut tiga tahap.
+- **Satu layar, tanpa scroll halaman di desktop**: header ringkas (judul, KPI alur 1 sampai 3, rentang, menu Mulai Scan), lalu viewport 3D dan panel grafik bertab (Status, Per Hari, Per Alat; tidak menduplikasi halaman Kasus dan Riwayat Scan yang sudah ada di navbar; klik titik kasus di peta mengganti panel dengan detail kasus) yang menggulir di dalam panelnya sendiri. Di HP keduanya bertumpuk.
+- **Bahasa awam di dashboard**: tab Status terbuka lebih dulu, berisi kartu status (Aman, Perlu Perhatian, Bahaya) dan grafik yang masing-masing punya baris "Artinya:" dari data nyata (`plainSummary`). Pakai "pemeriksaan" untuk scan dan "tingkat bahaya" untuk severity di teks yang dibaca orang awam.
+- **Analisis AI di tab Status**: kartu "Analisis AI" (ringkasan, yang perlu diperhatikan, maksimal 3 saran) dari `/api/dashboard/command/briefing`. Hanya angka agregat yang dikirim ke model, tanpa judul kasus atau indikator. Jawaban divalidasi skema; kalau AI gagal, kartu menampilkan pesan dan tombol Coba Lagi, kartu status dari data asli tetap ada. Selalu sebut nama model dan bahwa AI bisa keliru.
+- **Perbandingan periode**: KPI header memberi lencana "naik N / turun N" terhadap periode sebelumnya yang sama panjang (berbahaya naik = merah, turun = hijau; jumlah pemeriksaan netral). Disembunyikan bila data terpotong batas baris.
+- **Aksi ringkasan** di bawah kartu status: Unduh PDF (laporan resmi untuk pimpinan), Ke Telegram (hanya ke chat milik analis yang login), Dengarkan (Dian membacakan status lalu mendengarkan pertanyaan).
+- **Overlay HUD**: permukaan `--bg-surface` 86% dengan teks `text-ink` dan `text-stone` (kontras mengikuti token tema), tombol `min-h-11`.
+- **Gerak & aksesibilitas**: `prefers-reduced-motion` melewati intro dan memulai dalam keadaan dijeda. Kamera bisa diputar lewat keyboard (panah) dan `Escape` keluar dari fokus. Setiap kasus tetap bisa dicapai lewat daftar di samping viewport. Render berhenti saat viewport tidak terlihat atau tab tersembunyi.

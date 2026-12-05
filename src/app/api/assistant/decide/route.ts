@@ -9,7 +9,7 @@ const Body = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("dictation"), utterance: z.string().trim().min(1).max(300), field: z.string().trim().min(1).max(120) }),
 ]);
 
-/** Nara's decisions for utterances the client's regexes could not decide. `null`: undecided. */
+/** Dian's decisions for utterances the client's regexes could not decide. `null`: undecided. */
 export async function POST(request: Request) {
   const guard = await guardAssistant(request, "decide", 30);
   if (!guard.ok) return guard.response;

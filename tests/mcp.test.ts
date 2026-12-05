@@ -139,7 +139,7 @@ describe("SOC tools as chat text (Telegram)", () => {
   });
 });
 
-describe("Nara as MCP host", () => {
+describe("Dian as MCP host", () => {
   type Outcome = import("@/lib/mcp/registry").ToolOutcome;
   const host = (call = vi.fn(async (name: string): Promise<Outcome> => ({ status: "ok", tool: name, spoken: "Risiko 10 dari 100.", href: "/dashboard/modules/osint" }))) => ({
     tools: [{ name: "osint_domain_lookup", description: "Periksa domain", inputSchema: { type: "object", properties: { target: { type: "string" } } } }],

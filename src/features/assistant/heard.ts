@@ -1,5 +1,5 @@
 /**
- * What Nara heard, made usable (browser + server, no DOM):
+ * What Dian heard, made usable (browser + server, no DOM):
  * - `correctHeard` fixes known mishearings of the app's terms without touching values the user said;
  * - `isDangling` / `continuation` keep a sentence that stopped in the middle until the rest is said.
  */
@@ -52,12 +52,12 @@ export function isDangling(text: string): boolean {
   return DANGLING.has(last);
 }
 
-/** How long Nara waits for the rest of a dangling sentence before acting on what she has. */
+/** How long Dian waits for the rest of a dangling sentence before acting on what she has. */
 export const CONTINUE_WAIT_MS = 5000;
 const MAX_PIECES = 3, MAX_LENGTH = 800;
 
 /**
- * One more piece of speech. A dangling sentence is kept (Nara listens on) unless a confirmation or choice is pending
+ * One more piece of speech. A dangling sentence is kept (Dian listens on) unless a confirmation or choice is pending
  * (`blocked`: short answers), three pieces were joined already, or the text is too long; otherwise it is handled.
  */
 export function continuation(kept: { text: string; pieces: number } | null, utterance: string, blocked: boolean):

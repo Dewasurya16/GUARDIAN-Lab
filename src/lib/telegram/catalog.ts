@@ -1,5 +1,6 @@
 export const telegramFeatures = [
   {id:"overview",label:"Ringkasan SOC",path:"/dashboard",group:"soc"},
+  {id:"briefing",label:"Ringkasan Keamanan AI (7 hari)",path:"/dashboard",group:"soc"},
   {id:"audit",label:"Log Audit",path:"/dashboard/audit-logs",group:"soc"},
   {id:"osint",label:"OSINT Domain, IP, URL",path:"/dashboard/modules/osint",group:"osint"},
   {id:"osint_identity",label:"OSINT Akun Media Sosial, Email, Nomor Telepon",path:"/dashboard/modules/osint",group:"osint"},
@@ -15,7 +16,7 @@ export const featureGroups={
   osint:{label:"Threat OSINT & Graph",prompt:"Pilih jenis OSINT:"},
 } as const;
 /** SOC workspace reads: they run as soon as the button is pressed, without asking for input. */
-export const instantFeatures=["overview","audit"] as const satisfies readonly FeatureId[];
+export const instantFeatures=["overview","briefing","audit"] as const satisfies readonly FeatureId[];
 export type InstantFeatureId=typeof instantFeatures[number];
 export const isInstant=(id:FeatureId):id is InstantFeatureId=>(instantFeatures as readonly string[]).includes(id);
 

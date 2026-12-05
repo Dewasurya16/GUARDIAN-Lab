@@ -47,8 +47,10 @@ export interface OrbitCase {
 export interface CommandStats {
   range: { days: number; from: string; to: string };
   totals: { scans: number; dangerous: number; activeCases: number; criticalCases: number };
+  /** The same-length period just before this one; null when the row cap may have cut it short. */
+  previous: { scans: number; dangerous: number } | null;
   daily: DailySeverity[];
-  modules: Array<{ module: ScanSummaryModule; count: number }>;
+  modules: Array<{ module: ScanSummaryModule; count: number; dangerous: number }>;
   verdicts: Record<IocVerdict, number>;
   orbit: OrbitCase[];
   /** True when the scan query hit its row cap, so totals may be undercounted. */
@@ -72,23 +74,40 @@ export function buildCommandStats(input: {
   const daily = new Map<string, DailySeverity>(
     dayKeys.map((date) => [date, { date, low: 0, medium: 0, high: 0, critical: 0, total: 0 }]),
   );
-  const modules = new Map<ScanSummaryModule, number>(TRACKED_MODULES.map((module) => [module, 0]));
+  const modules = new Map<ScanSummaryModule, { count: number; dangerous: number }>(
+    TRACKED_MODULES.map((module) => [module, { count: 0, dangerous: 0 }]),
+  );
   const verdicts: Record<IocVerdict, number> = { malicious: 0, suspicious: 0, benign: 0, unknown: 0 };
   let scans = 0;
   let dangerous = 0;
+  const previousKeys = new Set(Array.from({ length: days }, (_, i) => wibDayKey(new Date(now.getTime() - (days + i) * DAY_MS))));
+  const previous = { scans: 0, dangerous: 0 };
 
   for (const row of input.scans) {
     const at = new Date(row.completed_at ?? row.created_at);
-    const bucket = Number.isNaN(at.getTime()) ? undefined : daily.get(wibDayKey(at));
-    if (!bucket) continue;
+    if (Number.isNaN(at.getTime())) continue;
+    const key = wibDayKey(at);
+    const bucket = daily.get(key);
+    if (!bucket) {
+      if (previousKeys.has(key)) {
+        const severity = summarizeScanJob({ module: row.module, payload: row.payload, result: row.result }).severity;
+        previous.scans += 1;
+        if (severity === "high" || severity === "critical") previous.dangerous += 1;
+      }
+      continue;
+    }
 
     const summary = summarizeScanJob({ module: row.module, payload: row.payload, result: row.result });
     bucket[summary.severity] += 1;
     bucket.total += 1;
-    modules.set(summary.module, (modules.get(summary.module) ?? 0) + 1);
+    const isDangerous = summary.severity === "high" || summary.severity === "critical";
+    const moduleTotals = modules.get(summary.module) ?? { count: 0, dangerous: 0 };
+    moduleTotals.count += 1;
+    if (isDangerous) moduleTotals.dangerous += 1;
+    modules.set(summary.module, moduleTotals);
     verdicts[summary.verdict] += 1;
     scans += 1;
-    if (summary.severity === "high" || summary.severity === "critical") dangerous += 1;
+    if (isDangerous) dangerous += 1;
   }
 
   const active = input.cases.filter((record) => ACTIVE_CASE_STATUSES.includes(record.status));
@@ -105,8 +124,9 @@ export function buildCommandStats(input: {
       activeCases: active.length,
       criticalCases: active.filter((record) => record.severity === "critical").length,
     },
+    previous: input.truncated ? null : previous,
     daily: dayKeys.map((key) => daily.get(key)!),
-    modules: [...modules].map(([module, count]) => ({ module, count })).sort((a, b) => b.count - a.count),
+    modules: [...modules].map(([module, totals]) => ({ module, ...totals })).sort((a, b) => b.count - a.count),
     verdicts,
     orbit,
     truncated: input.truncated,

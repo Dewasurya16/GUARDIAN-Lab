@@ -8,19 +8,24 @@ import { NaraCharacter } from "@/components/assistant/nara/nara-character";
 
 const state = (over: Partial<Parameters<typeof poseFor>[0]> = {}) => poseFor({ status: "off", dictating: false, pending: false, cue: null, ...over });
 
-describe("Nara's pose follows the voice session", () => {
+describe("Dian's pose follows the voice session", () => {
   it("rests when the assistant is off, but still waves goodbye or apologises", () => {
     expect(state()).toBe("idle");
     expect(state({ cue: "bye" })).toBe("bye");
     expect(state({ cue: "sorry" })).toBe("sorry");
     expect(state({ cue: "point" })).toBe("idle");
+    // Reactions while no conversation runs: a new result, a new critical case, the morning offer.
+    expect(state({ cue: "alert" })).toBe("alert");
+    expect(state({ cue: "happy" })).toBe("happy");
+    expect(state({ cue: "think" })).toBe("think");
+    expect(state({ cue: "greet" })).toBe("greet");
   });
   it("listens with a hand at the ear, types while dictating, and asks while a 'ya/batal' is pending", () => {
     expect(state({ status: "listening" })).toBe("listen");
     expect(state({ status: "listening", dictating: true })).toBe("type");
     expect(state({ status: "listening", pending: true })).toBe("ask");
     expect(state({ status: "speaking", pending: true })).toBe("ask");
-    // the microphone reopening between Nara's question and the answer must not flash the idle pose
+    // the microphone reopening between Dian's question and the answer must not flash the idle pose
     expect(state({ status: "starting", pending: true })).toBe("ask");
     expect(state({ status: "listening", cue: "point" })).toBe("listen"); // listening always shows
   });
@@ -77,13 +82,13 @@ describe("voice level", () => {
   });
 });
 
-describe("Nara character", () => {
+describe("Dian character", () => {
   it("draws every pose as a self-contained, decorative SVG in the Kejaksaan-style uniform", () => {
     for (const pose of NARA_POSES) {
       const html = renderToStaticMarkup(React.createElement(NaraCharacter, { pose, talking: false }));
       expect(html, pose).toContain(`data-pose="${pose}"`);
       expect(html).toContain('aria-hidden="true"');
-      expect(html).toContain(">NARA<"); // name tag
+      expect(html).toContain(">DIAN<"); // name tag
       expect(html).toContain("#5b3a2e"); // coklat tua, PDH Kejaksaan (PERJA 2/2018 lampiran I)
       expect(html).not.toMatch(/(?:href|src)="(?:https?:)?\/\//); // no external assets
     }

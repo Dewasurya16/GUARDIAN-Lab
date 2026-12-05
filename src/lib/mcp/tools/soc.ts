@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { plainSummary } from "@/components/command-center/plain-language";
+import { loadCommandStats } from "@/features/command-center/load-stats";
+import { briefingChatText, cachedBriefing, freshBriefing, type TimedBriefing } from "@/lib/ai/command-briefing";
 import { getServiceSocWorkspaceRepository, getSocWorkspaceRepository } from "@/features/soc-workspace/repository";
 import { getJob } from "../jobs";
 import { defineTool, type ToolContext } from "../registry";
@@ -58,4 +61,28 @@ export const jobsStatus = defineTool({
   },
 });
 
-export const SOC_TOOLS = [socOverview, auditLogsSearch, jobsStatus];
+export const socAiBriefing = defineTool({
+  name: "soc_ai_briefing", title: "Ringkasan keamanan AI",
+  description: "Ringkasan keamanan dalam bahasa awam: status (aman, perlu perhatian, bahaya), perbandingan dengan periode sebelumnya, dan analisis serta saran AI dari angka agregat.",
+  input: { days: z.union([z.literal(7), z.literal(14), z.literal(30)]).default(7) },
+  risk: 0,
+  async run({ days }, ctx) {
+    const stats = await loadCommandStats(days, ctx.entry === "voice" ? "session" : "service");
+    const summary = plainSummary(stats);
+    let briefing: TimedBriefing | null = null;
+    if (stats.totals.scans > 0 || stats.totals.activeCases > 0) {
+      // The AI part is optional: when the model is down the reply still carries the status computed from data.
+      briefing = await (cachedBriefing(stats) ?? freshBriefing(stats)).catch(() => null);
+    }
+    // Spoken text stays code-generated (registry rule); the model's words only go to chat channels.
+    const spoken = [summary.headline, summary.comparison ?? summary.detail, briefing ? "Analisis AI lengkap ada di halaman Ringkasan." : ""].filter(Boolean).join(" ");
+    return {
+      spoken,
+      text: briefingChatText(summary, days, briefing),
+      data: { level: summary.level, totals: stats.totals, previous: stats.previous, aiModel: briefing?.modelName ?? null },
+      href: "/dashboard",
+    };
+  },
+});
+
+export const SOC_TOOLS = [socOverview, socAiBriefing, auditLogsSearch, jobsStatus];

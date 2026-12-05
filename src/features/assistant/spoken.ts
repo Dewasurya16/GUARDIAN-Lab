@@ -47,4 +47,5 @@ export function dictationCommand(utterance: string): DictationCommand {
 }
 
 /** An utterance that should go to the assistant instead of into the field. */
-export const COMMAND_PREFIX = /^(nara|asisten|perintah)[,\s]+/i;
+// "nara" stays as an alias: the assistant was called Nara before, and old habits should keep working.
+export const COMMAND_PREFIX = /^(dian|nara|asisten|perintah)[,\s]+/i;

@@ -14,9 +14,11 @@ import { phoneMetadata } from "@/lib/tools/contact-osint";
 import { assessInjection, newBoundary, sanitizeUserText, validateReply } from "@/lib/telegram/guard";
 import type { McpHost } from "@/lib/mcp/server";
 import type { ToolOutcome } from "@/lib/mcp/registry";
+import { timeGreeting } from "@/features/assistant/dian-speech";
+import { hedged } from "@/lib/assistant/hedge";
 
 export interface AssistantResult { id: string; title: string; href: string; description: string; type: "page" | "feature";
-  /** The Indonesian name Nara says. */
+  /** The Indonesian name Dian says. */
   spoken: string }
 export interface AssistantAction { type: "open" | "fill"; href: string; title: string; fields: { label: string; value: string }[] }
 /** Fill fields on the page the user is looking at (ids come from the page snapshot). */
@@ -34,7 +36,7 @@ export interface AssistantResponse { reply: string; results: AssistantResult[]; 
   focus?: { id: string; label: string } | null;
   /** Server tool run through the GUARDIAN MCP server (result, background job, or a paid call awaiting "ya"). */
   tool?: AssistantToolOutcome | null;
-  /** Numbered service choices Nara is asking about; the answer is read in the browser (choices.ts) and sent back as "choose". */
+  /** Numbered service choices Dian is asking about; the answer is read in the browser (choices.ts) and sent back as "choose". */
   choices?: { options: ChoiceOption[] } | null;
   /** What to say on the page `action` opens, and the field to dictate into there (a chosen service with one field). */
   arrive?: { say: string; field?: string } | null }
@@ -309,7 +311,8 @@ function instructions(canary: string, boundary: string): string {
   const p = ASSISTANT_PERSONA;
   return [
     `Anda adalah ${p.name}, ${p.role}. Kepribadian: ${p.traits.join("; ")}.`,
-    "Pengguna HANYA berbicara lewat mikrofon dan mendengar balasan Anda dibacakan. Selalu berbahasa Indonesia sehari-hari yang sopan, juga bila pengguna menyelipkan kata bahasa Inggris; istilah teknis (domain, URL, hash, phishing) boleh tetap. Balas dengan SATU kalimat pendek (sekitar 12 kata) yang natural diucapkan; dua kalimat hanya bila membacakan hasil. Tanpa markdown, emoji, atau daftar. Langsung bertindak lewat tool, jangan berbasa-basi atau mengulang permintaan. Selalu tulis teks balasan meskipun Anda memanggil tool.",
+    "Pengguna HANYA berbicara lewat mikrofon dan mendengar balasan Anda dibacakan. Selalu berbahasa Indonesia lisan yang hangat dan luwes, seperti rekan kerja yang akrab, bukan bahasa surat resmi, juga bila pengguna menyelipkan kata bahasa Inggris; istilah teknis (domain, URL, hash, phishing) boleh tetap. Balas dengan SATU kalimat pendek (sekitar 12 kata) yang natural diucapkan; dua kalimat hanya bila membacakan hasil. Bila diminta menjelaskan hasil pemeriksaan, pakai 2 sampai 3 kalimat sederhana untuk orang awam: artinya, seberapa berbahaya, dan satu langkah nyata; ambil faktanya hanya dari teks halaman. Tanpa markdown, emoji, atau daftar. Langsung bertindak lewat tool, jangan berbasa-basi atau mengulang permintaan. Selalu tulis teks balasan meskipun Anda memanggil tool.",
+    "GAYA: variasikan kalimat pembuka; jangan memakai frasa template seperti 'terima kasih sudah bertanya', 'ada yang bisa saya bantu', 'tentu saja', atau menyebut diri 'asisten virtual'. Obrolan ringan (sapaan, apa kabar, terima kasih, pujian) dijawab seperti manusia, singkat dan hangat, tanpa menawarkan fitur. Contoh nada: 'apa kabar' → 'Baik! Lagi siaga pantau dashboard nih. Anda sendiri gimana?'; 'terima kasih' → 'Sama-sama, senang bisa bantu!'; 'halo' → 'Halo juga! Mau cek apa hari ini?'. Jangan menawarkan bantuan di setiap balasan. Untuk perintah, cukup sebut apa yang Anda lakukan. Jangan memakai tanda pisah panjang.",
     "MEMORI: Anda punya memori jangka pendek (percakapan sesi ini) dan memori jangka panjang (fakta tentang pengguna di blok MEMORY). Gunakan untuk menyapa dengan nama dan menyesuaikan saran. Panggil remember bila pengguna menyebut fakta tentang dirinya atau meminta diingat, forget bila diminta melupakan. Jika ditanya apa yang Anda ingat, sebutkan isi MEMORY.",
     "KESADARAN: Anda menerima snapshot halaman yang sedang dibuka (path, judul, heading, kolom beserta nilainya, tombol jalankan (actions), tombol/tab lain (controls), kolom yang sedang didikte (focus), cuplikan hasil). Pakai itu untuk menjawab saya di mana, kolom apa saja, tombol apa saja, dan bacakan hasil. Jangan mengklaim hasil yang tidak ada di snapshot.",
     "AKSI (tool): navigate, open_feature (fitur di halaman lain + isian), fill_fields (kolom halaman ini), run_feature (tombol analisis di actions; aplikasi meminta konfirmasi ya/batal), press_control (tab/tombol lain di controls, mis. pindah tab, buka panel, unduh laporan), focus_field (mulai dikte ke satu kolom), show_results, remember, forget, end_session (pengguna berpamitan atau meminta berhenti), ask_choice (tanya pilihan bernomor).",
@@ -340,7 +343,7 @@ export interface AssistantDeps {
   /** Decision model: does this utterance end the session? Asked only when the agent called end_session and END_CUE missed. */
   decideEnd?: (utterance: string) => Promise<boolean>;
 }
-export interface AssistantOptions { greet?: boolean }
+export interface AssistantOptions { greet?: boolean; /** Clock for the time-of-day greeting; tests pin it. */ now?: Date }
 
 function spokenSummary(r: Pick<AssistantResponse, "action" | "pageFill" | "run" | "memory" | "end" | "results" | "press" | "focus">): string {
   if (r.end) return "Baik, sampai jumpa. Panggil saya lagi kapan saja.";
@@ -362,8 +365,8 @@ function spokenSummary(r: Pick<AssistantResponse, "action" | "pageFill" | "run" 
 // ---------------------------------------------------------------------------------------------
 
 const plain = (v: string) => v.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
-const INSTANT_VERB = /^(?:(?:tolong|coba|ayo|nara)\s+)*(?:buka|bukakan|bukalah|tampilkan|pindah ke|masuk ke|menuju|ke|klik|tekan)\s+(.+)$/;
-const INSTANT_TAIL = /(?:\s+(?:dong|ya|yah|sekarang|nara|saja|aja|deh|sih|dulu|tolong))+$/;
+const INSTANT_VERB = /^(?:(?:tolong|coba|ayo|dian|nara)\s+)*(?:buka|bukakan|bukalah|tampilkan|pindah ke|masuk ke|menuju|ke|klik|tekan)\s+(.+)$/;
+const INSTANT_TAIL = /(?:\s+(?:dong|ya|yah|sekarang|dian|nara|saja|aja|deh|sih|dulu|tolong))+$/;
 const INSTANT_STOP = /\b(isi|periksa|cek|check|jalankan|cari|analisis|analisa|scan|pindai|telusuri|selidiki|lacak|lalu|kemudian|terus|setelah|ingat|lupakan|hapus|apa|kenapa|mengapa|bagaimana|berapa|siapa|kapan)\b/;
 const PLACE_WORD = /^(?:halaman|menu|fitur|modul|bagian)\s+/, TAB_WORD = /^(?:tab|panel)\s+/;
 const FILLER = new Set(["dan", "di", "yang", "untuk", "nya"]);
@@ -412,7 +415,7 @@ export function instantCommand(message: string, context: PageContext | null): As
 }
 
 export { MENU_REPLY, NOT_UNDERSTOOD };
-const MENU = /^(?:(?:tolong|nara)\s+)*(?:menu|pilihan|pilihan layanan|daftar layanan|layanan apa saja|fitur apa saja|bisa apa saja|bisa bantu apa saja|kamu bisa apa|apa saja yang bisa (?:kamu |anda )?(?:lakukan|bantu)|saya bingung|bantu saya)(?:\s+(?:dong|ya|nara))*$/;
+const MENU = /^(?:(?:tolong|dian|nara)\s+)*(?:menu|pilihan|pilihan layanan|daftar layanan|layanan apa saja|fitur apa saja|bisa apa saja|bisa bantu apa saja|kamu bisa apa|apa saja yang bisa (?:kamu |anda )?(?:lakukan|bantu)|saya bingung|bantu saya)(?:\s+(?:dong|ya|dian|nara))*$/;
 /** "menu", "layanan apa saja", "saya bingung": every service as numbered choices, without the model. */
 export function menuCommand(message: string): AssistantResponse | null {
   if (!MENU.test(plain(message))) return null;
@@ -436,7 +439,7 @@ export function chooseTarget(id: string, message: string): AssistantResponse | n
 
 const ENGLISH = new Set(["the", "is", "are", "i", "i'm", "i'll", "you", "your", "will", "can", "this", "that", "with", "for", "and", "to", "of", "please", "sure", "here", "it", "let", "me", "sorry", "did", "not", "understand"]);
 const INDONESIAN = new Set(["yang", "dan", "saya", "anda", "untuk", "di", "ke", "ini", "itu", "sudah", "akan", "bisa", "dengan", "tidak", "baik", "silakan", "mau", "apa", "halaman", "buka", "kolom", "ada", "dari"]);
-/** A reply in English (Nara must speak Indonesian): at least 3 English function words and more than twice the Indonesian ones. */
+/** A reply in English (Dian must speak Indonesian): at least 3 English function words and more than twice the Indonesian ones. */
 export function looksEnglish(text: string): boolean {
   const words = text.toLowerCase().replace(/[^\p{L}'\s]/gu, " ").split(/\s+/).filter(Boolean);
   const english = words.filter(w => ENGLISH.has(w)).length, indonesian = words.filter(w => INDONESIAN.has(w)).length;
@@ -471,18 +474,24 @@ function listedChoices(text: string) {
 
 /** The name the user asked to be called by, as the model saved it ("Nama panggilan pengguna: Rizki", "panggil saya Sari"). */
 const NAME_FACT = /\b(?:nama panggilan(?: pengguna)?|panggil(?:an)?(?: saya| pengguna| aku)?|dipanggil|nama(?: saya| pengguna)?(?: adalah| ialah)?)\s*:?\s+([\p{L}'-]{2,20})/iu;
-const NOT_A_NAME = new Set(["saya", "aku", "dia", "pengguna", "adalah", "ialah", "dengan", "sebagai", "nara", "yang"]);
-/** Nara's greeting: the same words each time (so its audio is made once and reused), with the user's name when known. */
-export function greetingFor(facts: MemoryFact[]): string {
+const NOT_A_NAME = new Set(["saya", "aku", "dia", "pengguna", "adalah", "ialah", "dengan", "sebagai", "dian", "nara", "yang"]);
+/** Dian's greeting: one of four fixed texts by the WIB clock (so its audio is made once and reused), with the user's name when known. */
+export function greetingFor(facts: MemoryFact[], now: Date = new Date()): string {
   const name = facts.map(f => NAME_FACT.exec(f.text)?.[1]).filter((n): n is string => !!n && !NOT_A_NAME.has(n.toLowerCase())).at(-1);
   const greeting = ASSISTANT_PERSONA.fallbackGreeting;
-  return name ? greeting.replace(/^Halo,/, `Halo ${name[0]!.toUpperCase()}${name.slice(1)},`) : greeting;
+  const opening = timeGreeting(now);
+  return greeting.replace(/^Halo,/, name ? `${opening} ${name[0]!.toUpperCase()}${name.slice(1)},` : `${opening},`);
 }
 
 type AgentOutput = { text: string; calls: { name: string; arguments: string }[] };
-/** An answer normally takes about 1 s; past this the call is retried once. */
+/** An answer normally takes about 1.4 s; a call is given up after this. */
 const AGENT_TIMEOUT_MS = 8000;
-/** The user asked Nara to do something (not only to talk): if the model then did nothing, it is asked once more. */
+/**
+ * A second, identical call starts if the first has not answered by then; the first answer wins. Measured 2026-12-06:
+ * 8 of 9 calls took 1.3 to 1.7 s, one took 9.9 s (it timed out and was retried), so a stall cost the user 10 s.
+ */
+const AGENT_HEDGE_MS = 3500;
+/** The user asked Dian to do something (not only to talk): if the model then did nothing, it is asked once more. */
 const ACTION_CUE = new RegExp([OPEN_CUE, FILL_CUE, RUN_CUE, MEMORY_CUE, FORGET_CUE,
   /\b(tampilkan|filter|saring|tekan|klik|pilih|unduh|download|cari|telusuri|ganti|aktifkan|nonaktifkan)\b/].map(r => r.source).join("|"), "i");
 /**
@@ -504,7 +513,7 @@ export async function runAssistant(rawMessage: string, history: HistoryTurn[] = 
   const memoryStore = deps.userId ? deps.memory ?? null : null;
   let facts: MemoryFact[] = [];
   if (memoryStore) try { facts = await memoryStore.list(deps.userId!); } catch { facts = []; }
-  if (greet) return { reply: greetingFor(facts), results: [], action: null, ai: false };
+  if (greet) return { reply: greetingFor(facts, options.now), results: [], action: null, ai: false };
 
   const canary = `GL-CANARY-${randomBytes(9).toString("hex")}`, boundary = newBoundary();
   const strip = (v: string) => v.split(boundary).join("");
@@ -524,12 +533,14 @@ export async function runAssistant(rawMessage: string, history: HistoryTurn[] = 
     // tool calls were right as often. When it only talks about an action, the second try below requires a tool call.
     reasoning: "none" };
   const call = async (r: ResponsesRequest) => {
-    if (deps.respond) return deps.respond(r);
-    const res = await createAiveneResponse(r, { signal: AbortSignal.timeout(AGENT_TIMEOUT_MS), model: assistantModels().agent });
+    if (deps.respond) { try { return await deps.respond(r); } catch { return deps.respond(r); } } // one retry
+    const model = assistantModels().agent;
+    // A dropped call is retried at once and a stalled one in parallel after AGENT_HEDGE_MS (see hedge.ts).
+    const res = await hedged(signal => createAiveneResponse(r, { signal: AbortSignal.any([signal, AbortSignal.timeout(AGENT_TIMEOUT_MS)]), model }), AGENT_HEDGE_MS);
     apiKey = res.apiKey; return res;
   };
   try {
-    try { output = await call(request); } catch { output = await call(request); } // one retry for a dropped or stalled call
+    output = await call(request);
   } catch {
     const local = fallbackRoute(message); return { ...local, reply: `Asisten AI sementara tidak tersedia; memakai pencarian lokal. ${local.reply}` };
   }
@@ -552,7 +563,9 @@ async function interpretOutput(output: AgentOutput, { message, context, canary, 
   // Links are stripped from replies, except domains/URLs the user said themselves (so "contoh.com" is read back).
   const said = PATTERNS.flatMap(([, pattern]) => message.match(pattern) ?? []).flatMap(v => [v, v.split("@")[1] ?? ""]).filter(v => v.length > 3);
   const secrets = [apiKey, process.env.AI_AIVENE, process.env.SUPABASE_SERVICE_ROLE_KEY, process.env.TELEGRAM_BOT_TOKEN];
-  const checked = output.text ? validateReply(output.text.slice(0, 700), { canary, secrets, allowedOrigins: said }) : { ok: true, text: "", reasons: [] };
+  // A dash reads as a stumble when spoken and is not used in the app's copy.
+  const text = output.text.replace(/\s*[—–]\s*/g, ", ");
+  const checked = text ? validateReply(text.slice(0, 700), { canary, secrets, allowedOrigins: said }) : { ok: true, text: "", reasons: [] };
   const leakedInArgs = output.calls.some(c => c.arguments.includes(canary));
   if (!checked.ok || leakedInArgs) return { reply: "Saya tidak dapat memberikan jawaban itu. Sebutkan fitur atau halaman yang ingin dibuka.", results: [], action: null, ai: true, flagged: true };
 
@@ -659,7 +672,7 @@ async function interpretOutput(output: AgentOutput, { message, context, canary, 
     : calls.end_session || END_CUE.test(message) || GOODBYE_HINT.test(message) ? await askEnd() : false;
 
   const partial = { results, action, pageFill, run, memory, end, press, focus };
-  // Nara speaks Indonesian: an English reply is replaced by a summary of what was done, or a request to say it again.
+  // Dian speaks Indonesian: an English reply is replaced by a summary of what was done, or a request to say it again.
   const english = !!checked.text && looksEnglish(checked.text);
   const did = acted({ ...partial, reply: "", ai: true });
   const reply = (!english && checked.text) || (english && !did ? NOT_UNDERSTOOD : spokenSummary(partial));

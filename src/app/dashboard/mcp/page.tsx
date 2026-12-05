@@ -51,11 +51,11 @@ export default function McpAccessPage() {
     <header className="space-y-2">
       <p className="font-mono-data text-xs tracking-widest text-teal-300 uppercase">GUARDIAN MCP Server</p>
       <h1 className="text-2xl font-bold">Akses MCP</h1>
-      <p className="text-sm text-slate-300">Seluruh modul GUARDIAN Lab tersedia sebagai tool Model Context Protocol. Asisten suara Nara memakainya langsung di aplikasi. Token di halaman ini untuk klien MCP lain (mis. Claude Code) melalui <code className="text-teal-200">/api/mcp</code>.</p>
+      <p className="text-sm text-slate-300">Seluruh modul GUARDIAN Lab tersedia sebagai tool Model Context Protocol. Asisten suara Dian memakainya langsung di aplikasi. Token di halaman ini untuk klien MCP lain (mis. Claude Code) melalui <code className="text-teal-200">/api/mcp</code>.</p>
       <p className="text-xs text-slate-400">Penghapusan, logout, dan pemindaian aktif tidak pernah tersedia lewat MCP maupun suara. Setiap pemanggilan tool dicatat di Log Audit.</p>
     </header>
 
-    {enabled === false ? <p className="rounded-xl border border-amber-400/40 bg-amber-400/10 p-3 text-sm text-amber-100">Akses MCP eksternal nonaktif. Atur <code>ASSISTANT_MCP_ENABLED=true</code> di <code>.env.local</code> untuk mengaktifkan. Nara tetap memakai MCP server secara internal.</p> : null}
+    {enabled === false ? <p className="rounded-xl border border-amber-400/40 bg-amber-400/10 p-3 text-sm text-amber-100">Akses MCP eksternal nonaktif. Atur <code>ASSISTANT_MCP_ENABLED=true</code> di <code>.env.local</code> untuk mengaktifkan. Dian tetap memakai MCP server secara internal.</p> : null}
 
     <form onSubmit={create} className="space-y-4 rounded-xl border border-teal-700 p-4">
       <h2 className="text-lg font-semibold">Buat token</h2>

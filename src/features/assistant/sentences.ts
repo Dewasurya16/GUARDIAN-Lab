@@ -1,5 +1,5 @@
 /**
- * How Nara's spoken text is cut into parts for the TTS model. Shared by the browser (which asks for audio part by part)
+ * How Dian's spoken text is cut into parts for the TTS model. Shared by the browser (which asks for audio part by part)
  * and the server (which knows the app's fixed parts, to reuse their audio), so both cut the same text the same way.
  */
 

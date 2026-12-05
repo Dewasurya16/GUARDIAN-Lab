@@ -43,6 +43,7 @@ export async function executeTelegramFeature(feature: FeatureId, input: string, 
     const value = input.trim();
     switch (feature) {
       case "overview": return await run("soc_overview", {});
+      case "briefing": return await run("soc_ai_briefing", { days: 7 });
       case "audit": return await run("audit_logs_search", { search: null, limit: 5 });
       case "osint": return await run("osint_domain_lookup", { target: value });
       case "osint_identity": return "Kirim username, atau gabungkan dengan email dan/atau nomor telepon, melalui menu OSINT Akun Media Sosial, Email, Nomor Telepon.";

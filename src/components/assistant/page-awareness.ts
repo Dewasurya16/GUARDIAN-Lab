@@ -226,3 +226,17 @@ export function pressRun(id: string, timeoutMs = 300_000): { started: boolean; d
   });
   return { started: true, done };
 }
+
+/** Scan results on a module page (data-assistant-result), for "Jelaskan hasil ini". */
+export const RESULT_SELECTOR = "[data-assistant-result]";
+export const hasResult = (): boolean => Array.from(root().querySelectorAll(RESULT_SELECTOR)).some(visible);
+
+/**
+ * The visible text of the result areas, private parts removed. Sent as the page text in place of the page's opening
+ * text, which on module pages is mostly the form above the result.
+ */
+export function resultText(limit = 1500): string {
+  const regions = Array.from(root().querySelectorAll<HTMLElement>(RESULT_SELECTOR)).filter(visible);
+  const privateTexts = regions.flatMap(region => Array.from(region.querySelectorAll<HTMLElement>(PRIVATE_SELECTOR)).map(el => el.innerText));
+  return stripPrivateText(regions.map(region => region.innerText).join("\n"), privateTexts).replace(/\n{3,}/g, "\n\n").trim().slice(0, limit);
+}

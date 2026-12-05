@@ -247,7 +247,7 @@ export function OsintWorkspace({ queueName }: { queueName: string }) {
       {error ? <ErrorStatePanel title="Analisis OSINT gagal" message={error} /> : null}
 
       {result ? (
-        <section className="space-y-4">
+        <section data-assistant-result className="space-y-4">
           {result.hunt ? <AptHuntPanel key={result.hunt.checkedAt} report={result.hunt} /> : null}
           {/* Persistent Verdict Header */}
           <div className="space-y-3 rounded-xl border border-slate-800 bg-[#0b1220]/95 p-5">

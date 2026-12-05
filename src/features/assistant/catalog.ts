@@ -3,11 +3,11 @@
  * built from this list on the server, never from model output.
  */
 export interface AssistantPage { id: string; title: string; href: string; description: string; keywords: string[];
-  /** What Nara says for it, in Indonesian; the title when absent. */
+  /** What Dian says for it, in Indonesian; the title when absent. */
   spoken?: string }
 export interface AssistantField { name: string; label: string; kind: "domain_ip_url" | "url" | "username" | "email" | "phone" | "sha256" | "hostname" }
 export interface AssistantFeature { id: string; title: string; href: string; description: string; keywords: string[]; fields: AssistantField[]; extraQuery?: Record<string, string>;
-  /** What Nara says for it, in Indonesian (short; reads well after "Satu," and after "Saya buka"). */
+  /** What Dian says for it, in Indonesian (short; reads well after "Satu," and after "Saya buka"). */
   spoken: string }
 
 export const ASSISTANT_PAGES: AssistantPage[] = [
@@ -39,7 +39,7 @@ export const ASSISTANT_FEATURES: AssistantFeature[] = [
     fields: [{ name: "hostname", label: "Hostname", kind: "hostname" }] },
 ];
 
-/** The name Nara says for a page or feature. */
+/** The name Dian says for a page or feature. */
 export const spokenName = (target: { title: string; spoken?: string }): string => target.spoken ?? target.title;
 
 /** Query parameter names each workspace reads to pre-fill its form. */

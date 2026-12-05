@@ -53,12 +53,12 @@ describe("POST /api/assistant/speech", () => {
   });
   it("returns the WAV from the TTS model", async () => {
     fetchMock.mockResolvedValueOnce(new Response(wav(4), { headers: { "content-type": "audio/wav" } }));
-    const response = await speech(json("/api/assistant/speech", { text: "Halo, saya Nara." }));
+    const response = await speech(json("/api/assistant/speech", { text: "Halo, saya Dian." }));
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("audio/wav");
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect([...new Uint8Array(await response.arrayBuffer())]).toEqual([...wav(4)]);
-    expect(JSON.parse(String(fetchMock.mock.calls[0]![1]!.body))).toMatchObject({ model: "gemini-3.8-flash-tts", voice: "kore", input: "Halo, saya Nara." });
+    expect(JSON.parse(String(fetchMock.mock.calls[0]![1]!.body))).toMatchObject({ model: "gemini-3.8-flash-tts", voice: "kore", input: "Halo, saya Dian." });
   });
   it("says a repeated short sentence from memory, asking the TTS model once", async () => {
     fetchMock.mockImplementation(async () => new Response(wav(2), { headers: { "content-type": "audio/wav" } }));
@@ -78,10 +78,10 @@ describe("POST /api/assistant/speech", () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
   it("knows the app's own fixed phrases, sentence by sentence as the browser sends them", () => {
-    for (const said of ["Saya mendengarkan.", "Mau mulai dari mana?", "Halo, saya Nara.", "Halaman Log Audit terbuka.", "Saya buka Telegram Bot.",
+    for (const said of ["Saya mendengarkan.", "Mau mulai dari mana?", "Halo, saya Dian.", "Selamat pagi, saya Dian.", "Selamat malam, saya Dian.", "Halaman Log Audit terbuka.", "Saya buka Telegram Bot.",
       "Katakan ya untuk menjalankan, atau batal.", "Ucapkan jalankan untuk memulai.", "Baik, dibatalkan.", "Baik, sampai jumpa.", "Panggil saya lagi kapan saja."])
       expect(isSharedPhrase(said), said).toBe(true);
-    for (const said of ["Halo Rizki, saya Nara.", "Saya isi URL dengan contoh.com.", "Halaman Rahasia terbuka.", "Coba lagi nanti."])
+    for (const said of ["Halo Rizki, saya Dian.", "Selamat pagi Rizki, saya Dian.", "Ada 3 kasus kritis yang menunggu.", "Saya isi URL dengan contoh.com.", "Halaman Rahasia terbuka.", "Coba lagi nanti."])
       expect(isSharedPhrase(said), said).toBe(false);
   });
   it("knows the spoken choices and Indonesian page names", async () => {

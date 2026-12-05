@@ -2,11 +2,25 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AskDianButton } from "@/components/assistant/ask-dian-button";
 import { SeverityBadge } from "@/components/ui/badges";
-import { ButtonSpinner, EmptyStatePanel, ErrorStatePanel, LoadingSkeletonRows } from "@/components/ui/state-views";
+import {
+  ButtonSpinner,
+  EmptyStatePanel,
+  ErrorStatePanel,
+  LoadingSkeletonRows,
+} from "@/components/ui/state-views";
+import { historySpoken } from "@/features/assistant/dian-speech";
 import { toScanHistoryCsv } from "@/features/scan-history/csv";
-import { SCAN_MODULE_LABEL, VERDICT_LABEL, formatScanTime } from "@/features/scan-history/labels";
-import type { ScanSeverity, ScanSummary } from "@/features/scan-history/summarize";
+import {
+  SCAN_MODULE_LABEL,
+  VERDICT_LABEL,
+  formatScanTime,
+} from "@/features/scan-history/labels";
+import type {
+  ScanSeverity,
+  ScanSummary,
+} from "@/features/scan-history/summarize";
 
 interface HistoryRow {
   id: string;
@@ -34,10 +48,17 @@ const SEVERITY_OPTIONS: Array<{ value: "" | ScanSeverity; label: string }> = [
 ];
 
 const PAGE_SIZE = 100;
-const FIELD_CLASS = "mt-1 block min-h-11 w-full rounded-md border border-hairline bg-canvas px-3 py-2 text-sm text-ink";
+const FIELD_CLASS =
+  "mt-1 block min-h-11 w-full rounded-md border border-hairline bg-canvas px-3 py-2 text-sm text-ink";
 
 function downloadCsv(rows: HistoryRow[]) {
-  const csv = toScanHistoryCsv(rows.map((row) => ({ completedAt: row.completed_at, summary: row.summary, caseCode: row.caseCode })));
+  const csv = toScanHistoryCsv(
+    rows.map((row) => ({
+      completedAt: row.completed_at,
+      summary: row.summary,
+      caseCode: row.caseCode,
+    })),
+  );
   // The BOM makes Excel read the file as UTF-8.
   const blob = new Blob([`﻿${csv}`], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
@@ -68,13 +89,26 @@ export function RiwayatClient() {
       const params = new URLSearchParams({ limit: String(PAGE_SIZE) });
       if (moduleFilter) params.set("module", moduleFilter);
       if (severityFilter) params.set("severity", severityFilter);
-      const response = await fetch(`/api/modules/jobs?${params.toString()}`, { cache: "no-store", signal: controller.signal });
-      const body = (await response.json().catch(() => ({}))) as { data?: HistoryRow[]; error?: { message?: string } };
-      if (!response.ok) throw new Error(body.error?.message ?? "Riwayat scan gagal dimuat. Coba lagi.");
+      const response = await fetch(`/api/modules/jobs?${params.toString()}`, {
+        cache: "no-store",
+        signal: controller.signal,
+      });
+      const body = (await response.json().catch(() => ({}))) as {
+        data?: HistoryRow[];
+        error?: { message?: string };
+      };
+      if (!response.ok)
+        throw new Error(
+          body.error?.message ?? "Riwayat scan gagal dimuat. Coba lagi.",
+        );
       setRows(body.data ?? []);
     } catch (err) {
       if (controller.signal.aborted) return;
-      setError(err instanceof Error ? err.message : "Riwayat scan gagal dimuat. Coba lagi.");
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Riwayat scan gagal dimuat. Coba lagi.",
+      );
     } finally {
       if (!controller.signal.aborted) setLoading(false);
     }
@@ -96,12 +130,19 @@ export function RiwayatClient() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ scanJobId }),
       });
-      const body = (await response.json().catch(() => ({}))) as { error?: { message?: string } };
+      const body = (await response.json().catch(() => ({}))) as {
+        error?: { message?: string };
+      };
       // 409 means the scan was filed meanwhile; reloading shows its case.
-      if (!response.ok && response.status !== 409) throw new Error(body.error?.message ?? "Kasus gagal dibuat. Coba lagi.");
+      if (!response.ok && response.status !== 409)
+        throw new Error(
+          body.error?.message ?? "Kasus gagal dibuat. Coba lagi.",
+        );
       await fetchRows();
     } catch (err) {
-      setFileError(err instanceof Error ? err.message : "Kasus gagal dibuat. Coba lagi.");
+      setFileError(
+        err instanceof Error ? err.message : "Kasus gagal dibuat. Coba lagi.",
+      );
     } finally {
       setFiling(null);
     }
@@ -110,7 +151,10 @@ export function RiwayatClient() {
   function caseCell(row: HistoryRow) {
     if (row.caseId) {
       return (
-        <Link href={`/dashboard/kasus/${row.caseId}`} className="font-mono-data inline-flex min-h-11 items-center text-xs font-bold text-terracotta underline-offset-2 hover:underline">
+        <Link
+          href={`/dashboard/kasus/${row.caseId}`}
+          className="font-mono-data inline-flex min-h-11 items-center text-xs font-bold text-terracotta underline-offset-2 hover:underline"
+        >
           {row.caseCode ?? "Lihat Kasus"}
         </Link>
       );
@@ -133,38 +177,79 @@ export function RiwayatClient() {
     <div className="space-y-5">
       <div className="flex flex-col gap-3 border-b border-hairline pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="font-mono-data text-xs font-semibold tracking-[0.2em] text-terracotta uppercase">Lintas Modul</p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-ink sm:text-3xl">Riwayat Scan</h1>
+          <p className="font-mono-data text-xs font-semibold tracking-[0.2em] text-terracotta uppercase">
+            Lintas Modul
+          </p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+            Riwayat Scan
+          </h1>
           <p className="mt-1 text-sm text-stone">
-            Semua hasil scan dari Phishing, Malware, Web Security, QR, dan OS Hardening di satu tempat, diurutkan dari yang terbaru.
+            Semua hasil scan dari Phishing, Malware, Web Security, QR, dan OS
+            Hardening di satu tempat, diurutkan dari yang terbaru.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => downloadCsv(rows)}
-          disabled={loading || rows.length === 0}
-          className="btn-editorial-primary inline-flex min-h-11 items-center justify-center rounded-md px-4 py-2 text-xs font-bold tracking-[0.12em] uppercase transition disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          Unduh CSV
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <AskDianButton
+            text={() =>
+              historySpoken(
+                rows.map((row) => row.summary),
+                hasFilter,
+              )
+            }
+            disabled={loading}
+          />
+          <button
+            type="button"
+            onClick={() => downloadCsv(rows)}
+            disabled={loading || rows.length === 0}
+            className="btn-editorial-primary inline-flex min-h-11 items-center justify-center rounded-md px-4 py-2 text-xs font-bold tracking-[0.12em] uppercase transition disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Unduh CSV
+          </button>
+        </div>
       </div>
 
       <div className="grid gap-3 rounded-lg border border-hairline bg-surface p-4 sm:grid-cols-2">
         <div>
-          <label htmlFor="riwayat-module" className="block text-xs font-semibold text-ink">Modul</label>
-          <select id="riwayat-module" value={moduleFilter} onChange={(event) => setModuleFilter(event.target.value)} className={FIELD_CLASS}>
-            {MODULE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          <label
+            htmlFor="riwayat-module"
+            className="block text-xs font-semibold text-ink"
+          >
+            Modul
+          </label>
+          <select
+            id="riwayat-module"
+            value={moduleFilter}
+            onChange={(event) => setModuleFilter(event.target.value)}
+            className={FIELD_CLASS}
+          >
+            {MODULE_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
           </select>
         </div>
         <div>
-          <label htmlFor="riwayat-severity" className="block text-xs font-semibold text-ink">Severity</label>
+          <label
+            htmlFor="riwayat-severity"
+            className="block text-xs font-semibold text-ink"
+          >
+            Severity
+          </label>
           <select
             id="riwayat-severity"
             value={severityFilter}
-            onChange={(event) => setSeverityFilter(event.target.value as "" | ScanSeverity)}
+            onChange={(event) =>
+              setSeverityFilter(event.target.value as "" | ScanSeverity)
+            }
             className={FIELD_CLASS}
           >
-            {SEVERITY_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+            {SEVERITY_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
           </select>
         </div>
       </div>
@@ -172,7 +257,11 @@ export function RiwayatClient() {
       {loading ? (
         <LoadingSkeletonRows rows={5} label="Memuat riwayat scan..." />
       ) : error ? (
-        <ErrorStatePanel title="Riwayat scan gagal dimuat" message={error} onRetry={() => void fetchRows()} />
+        <ErrorStatePanel
+          title="Riwayat scan gagal dimuat"
+          message={error}
+          onRetry={() => void fetchRows()}
+        />
       ) : rows.length === 0 ? (
         hasFilter ? (
           <EmptyStatePanel
@@ -181,7 +270,10 @@ export function RiwayatClient() {
             action={
               <button
                 type="button"
-                onClick={() => { setModuleFilter(""); setSeverityFilter(""); }}
+                onClick={() => {
+                  setModuleFilter("");
+                  setSeverityFilter("");
+                }}
                 className="btn-editorial-secondary inline-flex min-h-11 items-center rounded-md px-4 py-2 text-sm font-semibold"
               >
                 Hapus Filter
@@ -193,7 +285,10 @@ export function RiwayatClient() {
             title="Belum ada hasil scan"
             description="Jalankan scan dari salah satu modul. Hasilnya akan muncul di sini."
             action={
-              <Link href="/dashboard" className="btn-editorial-primary inline-flex min-h-11 items-center rounded-md px-4 py-2 text-sm font-semibold">
+              <Link
+                href="/dashboard"
+                className="btn-editorial-primary inline-flex min-h-11 items-center rounded-md px-4 py-2 text-sm font-semibold"
+              >
                 Buka Daftar Modul
               </Link>
             }
@@ -202,33 +297,50 @@ export function RiwayatClient() {
       ) : (
         <>
           <p className="font-mono-data text-xs text-stone" aria-live="polite">
-            {rows.length} hasil{rows.length === PAGE_SIZE ? ` (menampilkan ${PAGE_SIZE} terbaru)` : ""}
+            {rows.length} hasil
+            {rows.length === PAGE_SIZE
+              ? ` (menampilkan ${PAGE_SIZE} terbaru)`
+              : ""}
           </p>
           {fileError ? (
-            <p role="alert" className="rounded-md border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-4 py-3 text-sm text-[var(--status-danger-text)]">
+            <p
+              role="alert"
+              className="rounded-md border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-4 py-3 text-sm text-[var(--status-danger-text)]"
+            >
               {fileError}
             </p>
           ) : null}
 
           <ul className="grid gap-3 md:grid-cols-2 xl:hidden">
             {rows.map((row) => (
-              <li key={row.id} className="rounded-lg border border-hairline bg-surface p-4">
+              <li
+                key={row.id}
+                className="rounded-lg border border-hairline bg-surface p-4"
+              >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-mono-data rounded border border-hairline bg-tag px-2 py-0.5 text-[11px] font-semibold text-ink">
                     {SCAN_MODULE_LABEL[row.summary.module]}
                   </span>
                   <SeverityBadge severity={row.summary.severity} />
                 </div>
-                <p className="mt-2.5 text-sm font-bold break-words text-ink">{row.summary.title}</p>
-                <p className="font-mono-data mt-1 text-xs break-all text-stone">{row.summary.target}</p>
+                <p className="mt-2.5 text-sm font-bold break-words text-ink">
+                  {row.summary.title}
+                </p>
+                <p className="font-mono-data mt-1 text-xs break-all text-stone">
+                  {row.summary.target}
+                </p>
                 <dl className="mt-3 grid grid-cols-2 gap-2 text-xs">
                   <div>
                     <dt className="text-stone">Verdict</dt>
-                    <dd className="font-semibold text-ink">{VERDICT_LABEL[row.summary.verdict]}</dd>
+                    <dd className="font-semibold text-ink">
+                      {VERDICT_LABEL[row.summary.verdict]}
+                    </dd>
                   </div>
                   <div>
                     <dt className="text-stone">Selesai</dt>
-                    <dd className="font-mono-data text-ink">{formatScanTime(row.completed_at)}</dd>
+                    <dd className="font-mono-data text-ink">
+                      {formatScanTime(row.completed_at)}
+                    </dd>
                   </div>
                 </dl>
                 <div className="mt-2">{caseCell(row)}</div>
@@ -241,25 +353,49 @@ export function RiwayatClient() {
               <caption className="sr-only">Riwayat scan lintas modul</caption>
               <thead>
                 <tr className="border-b border-hairline bg-canvas text-xs font-semibold text-stone uppercase">
-                  <th scope="col" className="w-36 px-4 py-3">Selesai</th>
-                  <th scope="col" className="w-32 px-4 py-3">Modul</th>
-                  <th scope="col" className="px-4 py-3">Temuan</th>
-                  <th scope="col" className="w-28 px-4 py-3">Verdict</th>
-                  <th scope="col" className="w-24 px-4 py-3">Severity</th>
-                  <th scope="col" className="w-36 px-4 py-3">Kasus</th>
+                  <th scope="col" className="w-36 px-4 py-3">
+                    Selesai
+                  </th>
+                  <th scope="col" className="w-32 px-4 py-3">
+                    Modul
+                  </th>
+                  <th scope="col" className="px-4 py-3">
+                    Temuan
+                  </th>
+                  <th scope="col" className="w-28 px-4 py-3">
+                    Verdict
+                  </th>
+                  <th scope="col" className="w-24 px-4 py-3">
+                    Severity
+                  </th>
+                  <th scope="col" className="w-36 px-4 py-3">
+                    Kasus
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-hairline)]">
                 {rows.map((row) => (
                   <tr key={row.id}>
-                    <td className="font-mono-data px-4 py-3 align-top text-xs text-stone">{formatScanTime(row.completed_at)}</td>
-                    <td className="px-4 py-3 align-top text-xs font-semibold text-ink">{SCAN_MODULE_LABEL[row.summary.module]}</td>
-                    <td className="px-4 py-3 align-top">
-                      <p className="font-semibold break-words text-ink">{row.summary.title}</p>
-                      <p className="font-mono-data mt-0.5 text-[11px] break-all text-stone">{row.summary.target}</p>
+                    <td className="font-mono-data px-4 py-3 align-top text-xs text-stone">
+                      {formatScanTime(row.completed_at)}
                     </td>
-                    <td className="px-4 py-3 align-top text-xs text-ink">{VERDICT_LABEL[row.summary.verdict]}</td>
-                    <td className="px-4 py-3 align-top"><SeverityBadge severity={row.summary.severity} /></td>
+                    <td className="px-4 py-3 align-top text-xs font-semibold text-ink">
+                      {SCAN_MODULE_LABEL[row.summary.module]}
+                    </td>
+                    <td className="px-4 py-3 align-top">
+                      <p className="font-semibold break-words text-ink">
+                        {row.summary.title}
+                      </p>
+                      <p className="font-mono-data mt-0.5 text-[11px] break-all text-stone">
+                        {row.summary.target}
+                      </p>
+                    </td>
+                    <td className="px-4 py-3 align-top text-xs text-ink">
+                      {VERDICT_LABEL[row.summary.verdict]}
+                    </td>
+                    <td className="px-4 py-3 align-top">
+                      <SeverityBadge severity={row.summary.severity} />
+                    </td>
                     <td className="px-4 py-2 align-top">{caseCell(row)}</td>
                   </tr>
                 ))}

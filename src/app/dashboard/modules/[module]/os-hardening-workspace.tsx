@@ -58,7 +58,9 @@ interface ScanHistoryRow {
   result?: Record<string, unknown> | null;
 }
 
-function compute6DomainStatuses(report: OsHardeningReport | null): DomainNodeStatus[] {
+function compute6DomainStatuses(
+  report: OsHardeningReport | null,
+): DomainNodeStatus[] {
   if (!report) return ["idle", "idle", "idle", "idle", "idle", "idle"];
 
   const groups =
@@ -68,7 +70,12 @@ function compute6DomainStatuses(report: OsHardeningReport | null): DomainNodeSta
           ["CIS-WIN-9.1.1", "CIS-WIN-18.3.1", "CIS-WIN-18.5.4"],
           ["CIS-WIN-18.9.47.2"],
           ["CIS-WIN-18.8.5", "CIS-WIN-2.3.17"],
-          ["CIS-WIN-18.9.10", "CIS-WIN-1.1.4", "CIS-WIN-2.3.1.1", "CIS-WIN-18.9.65"],
+          [
+            "CIS-WIN-18.9.10",
+            "CIS-WIN-1.1.4",
+            "CIS-WIN-2.3.1.1",
+            "CIS-WIN-18.9.65",
+          ],
           ["CIS-WIN-18.9.95"],
         ]
       : [
@@ -88,7 +95,11 @@ function compute6DomainStatuses(report: OsHardeningReport | null): DomainNodeSta
   });
 }
 
-export function OsHardeningWorkspace({ canRunLocalScan }: { canRunLocalScan: boolean }) {
+export function OsHardeningWorkspace({
+  canRunLocalScan,
+}: {
+  canRunLocalScan: boolean;
+}) {
   const [inputMode, setInputMode] = useState<InputMode>("external_agent");
   const [draggingFile, setDraggingFile] = useState(false);
   const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
@@ -148,7 +159,9 @@ export function OsHardeningWorkspace({ canRunLocalScan }: { canRunLocalScan: boo
     }, 80);
   }
 
-  function recordAuditIntoFleet(nextAudit: Omit<AuditResultState, "previousScore">) {
+  function recordAuditIntoFleet(
+    nextAudit: Omit<AuditResultState, "previousScore">,
+  ) {
     const hostKey = nextAudit.report.hostname.toLowerCase();
     const priorForSameHost = fleetAudits.find(
       (item) => item.report.hostname.toLowerCase() === hostKey,
@@ -213,7 +226,9 @@ export function OsHardeningWorkspace({ canRunLocalScan }: { canRunLocalScan: boo
       void fetchHistory();
       scrollToResult();
     } catch {
-      setError("Koneksi ke server GUARDIANS terputus saat memeriksa perangkat.");
+      setError(
+        "Koneksi ke server GUARDIANS terputus saat memeriksa perangkat.",
+      );
     } finally {
       setLoading(false);
       setLoadingStage("");
@@ -230,7 +245,9 @@ export function OsHardeningWorkspace({ canRunLocalScan }: { canRunLocalScan: boo
   }) {
     setError(null);
     setLoading(true);
-    setLoadingStage("Mengevaluasi hasil scanner terhadap CIS Benchmark, ISO 27001 & SPBE...");
+    setLoadingStage(
+      "Mengevaluasi hasil scanner terhadap CIS Benchmark, ISO 27001 & SPBE...",
+    );
 
     try {
       const res = await fetch("/api/modules/os-hardening", {
@@ -283,7 +300,9 @@ export function OsHardeningWorkspace({ canRunLocalScan }: { canRunLocalScan: boo
 
   async function processRawSnapshotText(text: string, labelOrigin: string) {
     if (text.trim().length < 15) {
-      setError("Isi snapshot kosong atau belum berasal dari GUARDIANS Scanner.");
+      setError(
+        "Isi snapshot kosong atau belum berasal dari GUARDIANS Scanner.",
+      );
       return;
     }
 
@@ -310,7 +329,9 @@ export function OsHardeningWorkspace({ canRunLocalScan }: { canRunLocalScan: boo
       hostname: detectedHostname,
       osVersion:
         detectedOsVersion ||
-        (detectedFamily === "windows" ? "Windows Workstation" : "Linux Workstation"),
+        (detectedFamily === "windows"
+          ? "Windows Workstation"
+          : "Linux Workstation"),
       configSnapshot: text,
       sourceLabel: labelOrigin,
     });
@@ -371,7 +392,8 @@ export function OsHardeningWorkspace({ canRunLocalScan }: { canRunLocalScan: boo
   function handleRestoreHistory(row: ScanHistoryRow) {
     const savedReport = row.result?.report as OsHardeningReport | undefined;
     if (!savedReport?.executiveBrief) return;
-    const savedAi = (row.result?.aiSummary as AiScanSummary | null | undefined) ?? null;
+    const savedAi =
+      (row.result?.aiSummary as AiScanSummary | null | undefined) ?? null;
 
     setResult({
       jobId: row.bullmq_job_id ?? row.id,
@@ -408,8 +430,10 @@ export function OsHardeningWorkspace({ canRunLocalScan }: { canRunLocalScan: boo
   const fleetAverageScore =
     fleetAudits.length > 0
       ? Math.round(
-          fleetAudits.reduce((sum, item) => sum + item.report.complianceScore, 0) /
-            fleetAudits.length,
+          fleetAudits.reduce(
+            (sum, item) => sum + item.report.complianceScore,
+            0,
+          ) / fleetAudits.length,
         )
       : null;
 
@@ -440,9 +464,12 @@ export function OsHardeningWorkspace({ canRunLocalScan }: { canRunLocalScan: boo
               </h1>
               <p className="text-sm leading-relaxed text-slate-300">
                 Audit menyeluruh di luar browser menggunakan{" "}
-                <strong className="text-white">Guardians-OS-Scanner.exe v1.2</strong> (100%
-                read-only), pantau kesehatan 6 domain keamanan + forensik cepat DFIR
-                (Persistence, Admin Lokal, Koneksi Aktif, Event Log), dan susun skrip AI per PC.
+                <strong className="text-white">
+                  Guardians-OS-Scanner.exe v1.2
+                </strong>{" "}
+                (100% read-only), pantau kesehatan 6 domain keamanan + forensik
+                cepat DFIR (Persistence, Admin Lokal, Koneksi Aktif, Event Log),
+                dan susun skrip AI per PC.
               </p>
             </div>
 
@@ -554,7 +581,8 @@ export function OsHardeningWorkspace({ canRunLocalScan }: { canRunLocalScan: boo
               {
                 id: "policy_playbook",
                 title: "3. AI Generator Skrip PC",
-                subtitle: "Buat skrip hardening khusus sesuai kebutuhan PC dengan AI",
+                subtitle:
+                  "Buat skrip hardening khusus sesuai kebutuhan PC dengan AI",
               },
             ] as const
           ).map((tab) => {
@@ -576,7 +604,9 @@ export function OsHardeningWorkspace({ canRunLocalScan }: { canRunLocalScan: boo
                 }`}
               >
                 <span className="text-xs font-bold">{tab.title}</span>
-                <span className="mt-0.5 text-[11px] text-slate-400">{tab.subtitle}</span>
+                <span className="mt-0.5 text-[11px] text-slate-400">
+                  {tab.subtitle}
+                </span>
               </button>
             );
           })}
@@ -595,10 +625,14 @@ export function OsHardeningWorkspace({ canRunLocalScan }: { canRunLocalScan: boo
                     Langkah 1: Jalankan Scanner di Komputer Pegawai
                   </h2>
                   <p className="text-xs leading-relaxed text-slate-300">
-                    Klik kanan <strong className="text-white">Guardians-OS-Scanner.exe</strong>{" "}
-                    &rarr; <em>Run as administrator</em> agar BitLocker &amp; kebijakan sandi
-                    ikut terbaca penuh. Hasilnya otomatis tersalin ke <strong>Clipboard</strong>{" "}
-                    dan tersimpan ke <strong>Desktop</strong>.
+                    Klik kanan{" "}
+                    <strong className="text-white">
+                      Guardians-OS-Scanner.exe
+                    </strong>{" "}
+                    &rarr; <em>Run as administrator</em> agar BitLocker &amp;
+                    kebijakan sandi ikut terbaca penuh. Hasilnya otomatis
+                    tersalin ke <strong>Clipboard</strong> dan tersimpan ke{" "}
+                    <strong>Desktop</strong>.
                   </p>
 
                   {agentMeta?.sha256 ? (
@@ -670,8 +704,11 @@ export function OsHardeningWorkspace({ canRunLocalScan }: { canRunLocalScan: boo
                   </h2>
                   <p className="text-xs leading-relaxed text-slate-300">
                     Setelah jendela scanner selesai berjalan, cukup klik{" "}
-                    <strong className="text-white">Tempel Hasil dari Clipboard</strong> di bawah
-                    (atau tarik file `guardians-snapshot-*.txt` dari Desktop).
+                    <strong className="text-white">
+                      Tempel Hasil dari Clipboard
+                    </strong>{" "}
+                    di bawah (atau tarik file `guardians-snapshot-*.txt` dari
+                    Desktop).
                   </p>
                   {uploadedFileName ? (
                     <p className="font-mono-data rounded bg-emerald-950/50 px-3 py-1.5 text-xs text-emerald-300">
@@ -723,28 +760,32 @@ export function OsHardeningWorkspace({ canRunLocalScan }: { canRunLocalScan: boo
                   Periksa Langsung Komputer yang Menjalankan GUARDIANS Ini
                 </h2>
                 <p className="text-sm leading-relaxed text-slate-300">
-                  Cocok untuk demo langsung di hadapan juri atau mengaudit server tempat
-                  GUARDIANS berjalan. Membaca Defender, Firewall 3 profil, PUA Protection,
-                  Memory Integrity (HVCI), SMBv1, UAC, RDP, dan Port TCP terbuka secara nyata.
+                  Cocok untuk demo langsung di hadapan juri atau mengaudit
+                  server tempat GUARDIANS berjalan. Membaca Defender, Firewall 3
+                  profil, PUA Protection, Memory Integrity (HVCI), SMBv1, UAC,
+                  RDP, dan Port TCP terbuka secara nyata.
                 </p>
               </div>
 
               {canRunLocalScan ? (
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => void handleRunLiveLocalScan()}
-                className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2.5 rounded-lg bg-teal-500 px-6 text-sm font-bold text-slate-950 transition hover:bg-teal-400 disabled:opacity-60"
-              >
-                {loading ? <ButtonSpinner /> : null}
-                <span>
-                  {loading ? "Sedang Memeriksa..." : "Periksa Host Ini Sekarang"}
-                </span>
-              </button>
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => void handleRunLiveLocalScan()}
+                  className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2.5 rounded-lg bg-teal-500 px-6 text-sm font-bold text-slate-950 transition hover:bg-teal-400 disabled:opacity-60"
+                >
+                  {loading ? <ButtonSpinner /> : null}
+                  <span>
+                    {loading
+                      ? "Sedang Memeriksa..."
+                      : "Periksa Host Ini Sekarang"}
+                  </span>
+                </button>
               ) : (
                 <p className="max-w-xs rounded-lg border border-slate-700 bg-[#0b1220] px-4 py-3 text-sm text-slate-300">
-                  Pemeriksaan host ini hanya bisa dijalankan Admin SOC karena membaca konfigurasi server
-                  GUARDIANS. Gunakan tab Scanner Luar Browser (.exe) untuk mengaudit perangkat lain.
+                  Pemeriksaan host ini hanya bisa dijalankan Admin SOC karena
+                  membaca konfigurasi server GUARDIANS. Gunakan tab Scanner Luar
+                  Browser (.exe) untuk mengaudit perangkat lain.
                 </p>
               )}
             </div>
@@ -752,9 +793,7 @@ export function OsHardeningWorkspace({ canRunLocalScan }: { canRunLocalScan: boo
 
           {/* TAB 3: AI HARDENING SCRIPT GENERATOR TAILORED TO EACH PC */}
           {inputMode === "policy_playbook" ? (
-            <OsHardeningPlaybookTab
-              latestReport={result?.report ?? null}
-            />
+            <OsHardeningPlaybookTab latestReport={result?.report ?? null} />
           ) : null}
 
           {error ? (
@@ -784,15 +823,17 @@ export function OsHardeningWorkspace({ canRunLocalScan }: { canRunLocalScan: boo
             <LoadingSkeletonRows rows={3} />
           </div>
         ) : result ? (
-          <OsHardeningReportPanel
-            key={result.jobId}
-            report={result.report}
-            aiSummary={result.aiSummary}
-            hostTelemetry={result.hostTelemetry}
-            rawSnapshot={result.rawSnapshot}
-            scanSourceLabel={result.scanSourceLabel}
-            previousScore={result.previousScore}
-          />
+          <div data-assistant-result>
+            <OsHardeningReportPanel
+              key={result.jobId}
+              report={result.report}
+              aiSummary={result.aiSummary}
+              hostTelemetry={result.hostTelemetry}
+              rawSnapshot={result.rawSnapshot}
+              scanSourceLabel={result.scanSourceLabel}
+              previousScore={result.previousScore}
+            />
+          </div>
         ) : null}
       </div>
 
@@ -807,12 +848,13 @@ export function OsHardeningWorkspace({ canRunLocalScan }: { canRunLocalScan: boo
           </summary>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             {history.slice(0, 6).map((item) => {
-              const savedReport = item.result?.report as OsHardeningReport | undefined;
+              const savedReport = item.result?.report as
+                OsHardeningReport | undefined;
               const hostLabel =
                 savedReport?.hostname ??
                 (typeof item.payload?.hostname === "string"
                   ? item.payload.hostname
-                  : item.bullmq_job_id ?? item.id);
+                  : (item.bullmq_job_id ?? item.id));
               return (
                 <button
                   key={item.id}

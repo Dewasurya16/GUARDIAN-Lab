@@ -21,6 +21,8 @@ const dirs: string[] = [];
 const tempStore = async () => { const d = await mkdtemp(path.join(tmpdir(), "assistant-mem-")); dirs.push(d); return createMemoryStore(d); };
 afterAll(async () => { for (const d of dirs) await rm(d, { recursive: true, force: true }); });
 
+const MORNING = new Date(Date.UTC(2026, 11, 6, 1, 0)); // 08.00 WIB
+
 describe("assistant helpers", () => {
   it("turns spoken symbols into a domain, email and path", () => {
     expect(normalizeSpoken("periksa domain contoh titik co titik id")).toBe("periksa domain contoh.co.id");
@@ -68,11 +70,11 @@ describe("Responses API plumbing", () => {
   });
   it("sends personality, tools and fenced data in one Responses request", async () => {
     const deps = agent("Halo.");
-    await runAssistant("halo nara", [{ role: "user", text: "tadi" }], deps);
+    await runAssistant("halo dian", [{ role: "user", text: "tadi" }], deps);
     const req = deps.respond.mock.calls[0]![0];
-    expect(req.instructions).toContain("Nara");
+    expect(req.instructions).toContain("Dian");
     expect(req.tools?.length).toBe(11);
-    expect(req.input[0]!.content).toMatch(/<<<USER-[0-9a-f]{24}>>>[\s\S]*Pengguna: tadi[\s\S]*Pengguna \(terbaru\): halo nara/);
+    expect(req.input[0]!.content).toMatch(/<<<USER-[0-9a-f]{24}>>>[\s\S]*Pengguna: tadi[\s\S]*Pengguna \(terbaru\): halo dian/);
   });
 });
 
@@ -159,7 +161,7 @@ describe("runAssistant actions", () => {
     expect((await runAssistant("cek domain contoh.com", [], { respond })).reply).toBe("Saya periksa domain contoh.com.");
   });
   it("does not ask again for conversation, or when something already happened", async () => {
-    for (const said of ["apa fungsi halaman ini", "halo nara, apa kabar", "bacakan hasilnya"]) {
+    for (const said of ["apa fungsi halaman ini", "halo dian, apa kabar", "bacakan hasilnya"]) {
       const deps = agent("Penjelasan singkat.");
       await runAssistant(said, [], deps);
       expect(deps.respond, said).toHaveBeenCalledTimes(1);
@@ -233,20 +235,25 @@ describe("runAssistant actions", () => {
   });
   it("greets at once, without the model, so the same greeting's audio can be reused", async () => {
     const deps = agent("Halo!");
-    const r = await runAssistant("", [], deps, undefined, { greet: true });
+    const r = await runAssistant("", [], deps, undefined, { greet: true, now: MORNING });
     expect(deps.respond).not.toHaveBeenCalled();
-    expect(r).toMatchObject({ reply: "Halo, saya Nara. Saya mendengarkan. Mau mulai dari mana?", action: null, ai: false });
+    expect(r).toMatchObject({ reply: "Selamat pagi, saya Dian. Saya mendengarkan. Mau mulai dari mana?", action: null, ai: false });
+  });
+  it("greets by the WIB time of day", async () => {
+    const at = (hour: number) => new Date(Date.UTC(2026, 11, 6, hour - 7, 0));
+    expect((await runAssistant("", [], {}, undefined, { greet: true, now: at(13) })).reply).toBe("Selamat siang, saya Dian. Saya mendengarkan. Mau mulai dari mana?");
+    expect((await runAssistant("", [], {}, undefined, { greet: true, now: at(21) })).reply).toMatch(/^Selamat malam, saya Dian\./);
   });
   it("greets by the name the user asked to be called", async () => {
     const memory = await tempStore(); await memory.add("u1", "Nama panggilan pengguna rizki");
-    const r = await runAssistant("", [], { ...agent("x"), memory, userId: "u1" }, undefined, { greet: true });
-    expect(r.reply).toBe("Halo Rizki, saya Nara. Saya mendengarkan. Mau mulai dari mana?");
+    const r = await runAssistant("", [], { ...agent("x"), memory, userId: "u1" }, undefined, { greet: true, now: MORNING });
+    expect(r.reply).toBe("Selamat pagi Rizki, saya Dian. Saya mendengarkan. Mau mulai dari mana?");
     for (const fact of ["Pengguna ingin dipanggil Budi", "panggil saya Sari", "Nama saya adalah Andi"]) {
       const store = await tempStore(); await store.add("u2", fact);
-      expect((await runAssistant("", [], { memory: store, userId: "u2" }, undefined, { greet: true })).reply, fact).toMatch(/^Halo (Budi|Sari|Andi), saya Nara\./);
+      expect((await runAssistant("", [], { memory: store, userId: "u2" }, undefined, { greet: true, now: MORNING })).reply, fact).toMatch(/^Selamat pagi (Budi|Sari|Andi), saya Dian\./);
     }
     const other = await tempStore(); await other.add("u3", "Suka modul phishing");
-    expect((await runAssistant("", [], { memory: other, userId: "u3" }, undefined, { greet: true })).reply).toBe("Halo, saya Nara. Saya mendengarkan. Mau mulai dari mana?");
+    expect((await runAssistant("", [], { memory: other, userId: "u3" }, undefined, { greet: true, now: MORNING })).reply).toBe("Selamat pagi, saya Dian. Saya mendengarkan. Mau mulai dari mana?");
   });
 });
 
@@ -379,7 +386,7 @@ describe("voice input (dictation) and voice actions", () => {
     expect(["hapus", "kosongkan", "baris baru", "kolom berikutnya", "sebelumnya", "selesai dikte", "Selesai."].map(dictationCommand))
       .toEqual(["undo_word", "clear", "newline", "next", "previous", "done", "done"]);
     expect(dictationCommand("hapus akun lama dari daftar")).toBeNull();
-    expect(COMMAND_PREFIX.test("Nara, jalankan")).toBe(true); expect(COMMAND_PREFIX.test("narasi panjang")).toBe(false);
+    expect(COMMAND_PREFIX.test("Dian, jalankan")).toBe(true); expect(COMMAND_PREFIX.test("Nara, jalankan")).toBe(true); expect(COMMAND_PREFIX.test("narasi panjang")).toBe(false); expect(COMMAND_PREFIX.test("diantaranya ada dua")).toBe(false);
   });
   const page = {
     path: "/dashboard/modules/os-hardening", title: "OS Hardening Audit", headings: [], text: "", fields: [{ id: "f1", label: "Catatan", type: "textarea", value: "" }], actions: [],
@@ -495,7 +502,7 @@ describe("spoken choices and Indonesian replies", () => {
   it("does not ask again for an ordinary answer or a greeting", async () => {
     for (const reply of ["Halo! Ada yang bisa saya bantu?", "Ada tiga insiden baru hari ini.", "Saya lihat ada tiga insiden baru."]) {
       const deps = agent(reply);
-      await runAssistant("halo nara, apa kabar", [], deps);
+      await runAssistant("halo dian, apa kabar", [], deps);
       expect(deps.respond, reply).toHaveBeenCalledTimes(1);
     }
   });

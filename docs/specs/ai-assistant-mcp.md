@@ -1,6 +1,6 @@
-# Nara sebagai MCP Server — kendali seluruh modul dengan suara
+# Dian sebagai MCP Server — kendali seluruh modul dengan suara
 
-Status: **diimplementasikan** (tahap 1–5). Melanjutkan [ai-assistant.md](ai-assistant.md) (Nara, asisten suara).
+Status: **diimplementasikan** (tahap 1–5). Melanjutkan [ai-assistant.md](ai-assistant.md) (Dian, asisten suara).
 
 ## 1. Ringkasan
 
@@ -8,12 +8,12 @@ Seluruh modul GUARDIAN Lab tersedia sebagai tool **Model Context Protocol** pada
 
 | Pintu | Transport | Identitas | Catatan |
 |---|---|---|---|
-| Nara (suara) | In-process (`InMemoryTransport`) | Sesi analis dari cookie | `src/app/api/assistant/route.ts` membuat klien MCP per permintaan |
+| Dian (suara) | In-process (`InMemoryTransport`) | Sesi analis dari cookie | `src/app/api/assistant/route.ts` membuat klien MCP per permintaan |
 | Klien MCP eksternal (mis. Claude Code) | Streamable HTTP, stateless, JSON (`/api/mcp`) | Bearer token pribadi | Nonaktif kecuali `ASSISTANT_MCP_ENABLED=true` |
 | Telegram | Pemanggilan langsung ke kebijakan yang sama | Chat `tg_<id>`, peran analis | `src/lib/telegram/executor.ts` |
 
 ```
- Browser (Web Speech id-ID) ──► /api/assistant ──► Nara engine ── Aivene Responses API
+ Browser (Web Speech id-ID) ──► /api/assistant ──► Dian engine ── Aivene Responses API
                                                      │   tools = UI tools + tools/list MCP
                                                      ▼ tools/call (in-process)
  Claude Code ── /api/mcp (Bearer) ──►  GUARDIAN MCP Server  ◄── Telegram executor
@@ -29,7 +29,7 @@ Seluruh modul GUARDIAN Lab tersedia sebagai tool **Model Context Protocol** pada
 | **UI tool** | Tetap di `engine.ts`, karena bergantung pada snapshot halaman di browser | `navigate`, `open_feature`, `fill_fields`, `run_feature`, `press_control`, `focus_field`, `show_results`, `remember`, `forget`, `end_session` |
 | **Server tool (MCP)** | `src/lib/mcp/tools/*`, dieksekusi di server | lihat tabel 3 |
 
-Nara menerima keduanya dalam satu daftar tool. Instruksi model: pakai server tool untuk "cek/periksa/telusuri" dan pertanyaan insiden/persetujuan; pakai UI tool bila pengguna sedang berada di halaman modul tersebut atau meminta membuka halaman. Paling banyak satu server tool per giliran.
+Dian menerima keduanya dalam satu daftar tool. Instruksi model: pakai server tool untuk "cek/periksa/telusuri" dan pertanyaan insiden/persetujuan; pakai UI tool bila pengguna sedang berada di halaman modul tersebut atau meminta membuka halaman. Paling banyak satu server tool per giliran.
 
 ## 3. Katalog server tool
 
@@ -71,7 +71,7 @@ Urutan pada setiap pemanggilan:
 Pengaman tambahan:
 
 - **Target harus diucapkan pengguna.** Argumen `grounded` (domain, URL, username, email, nomor, hash) harus valid dan muncul dalam ucapan pengguna pada giliran itu. Bila tidak, argumen dibuang dan tool tidak dijalankan.
-- **Hasil tool tidak masuk ke model.** Yang dibacakan adalah kalimat `spoken` buatan kode. Teks pihak ketiga dari hasil OSINT (bio, nama tampilan) tidak dapat menyuntikkan instruksi ke Nara.
+- **Hasil tool tidak masuk ke model.** Yang dibacakan adalah kalimat `spoken` buatan kode. Teks pihak ketiga dari hasil OSINT (bio, nama tampilan) tidak dapat menyuntikkan instruksi ke Dian.
 - **Akses data SOC.**
   - Suara memakai sesi analis (RLS Supabase).
   - Token MCP dan Telegram memakai pembaca layanan setelah kebijakan memeriksa peran dan scope.
@@ -82,23 +82,23 @@ Pengaman tambahan:
 
 ## 5. Alur suara
 
-**"Nara, cek domain contoh titik com"**
+**"Dian, cek domain contoh titik com"**
 
 1. Model memanggil `osint_domain_lookup {target:"contoh.com"}`.
 2. Engine memeriksa bahwa targetnya diucapkan pengguna, lalu memanggil tool lewat MCP.
-3. Nara membacakan hasilnya: "contoh.com: risiko 0 dari 100…".
+3. Dian membacakan hasilnya: "contoh.com: risiko 0 dari 100…".
 4. Panel menampilkan tombol "Buka di halaman modul".
 
 **"Telusuri username natgeo dengan bot detector Instagram"**
 
-1. Tool berisiko 2, sehingga Nara bertanya: "…memakai kredit Apify… Lanjutkan?"
+1. Tool berisiko 2, sehingga Dian bertanya: "…memakai kredit Apify… Lanjutkan?"
 2. Pengguna menjawab "ya". Job dimulai: "Saya telusuri natgeo…".
 3. Browser memeriksa `/api/assistant/jobs/{id}` setiap 4 detik.
-4. Setelah selesai, Nara membacakan ringkasan. Ucapan "buka hasil" membuka graph di modul OSINT tanpa pencarian ulang.
+4. Setelah selesai, Dian membacakan ringkasan. Ucapan "buka hasil" membuka graph di modul OSINT tanpa pencarian ulang.
 
 **"Jalankan active scan ke situs itu"**
 
-Nara menjawab bahwa tindakan berdampak memerlukan persetujuan HITL dan menampilkan tautan ke halaman Persetujuan.
+Dian menjawab bahwa tindakan berdampak memerlukan persetujuan HITL dan menampilkan tautan ke halaman Persetujuan.
 
 Uji langsung (model Aivene + MCP server asli): cek domain dibacakan dalam ±2 detik; identitas natgeo dengan Bot Detector: konfirmasi → job selesai 126 detik → "114 akun ditemukan, skor verifikasi 75, indikasi akun valid, akun Instagram tidak terindikasi bot".
 
@@ -117,7 +117,7 @@ Bila aplikasi diakses dari jaringan lain, pakai HTTPS. Token yang dikirim lewat 
 
 | Variabel | Default | Fungsi |
 |---|---|---|
-| `ASSISTANT_SERVER_TOOLS` | `true` | `false` membuat Nara hanya memakai UI tool |
+| `ASSISTANT_SERVER_TOOLS` | `true` | `false` membuat Dian hanya memakai UI tool |
 | `ASSISTANT_MCP_ENABLED` | `false` | Mengaktifkan `/api/mcp` dan pembuatan token |
 
 ## 8. Kode dan pengujian
@@ -131,7 +131,7 @@ Bila aplikasi diakses dari jaringan lain, pakai HTTPS. Token yang dikirim lewat 
 - Route: `src/app/api/mcp/route.ts`, `src/app/api/mcp/tokens/route.ts`, `src/app/api/assistant/jobs/[id]/route.ts`.
 - Halaman: `src/app/dashboard/mcp/page.tsx`.
 - Diubah: `engine.ts` (host MCP), `ai-assistant.tsx` (konfirmasi tool, polling job, tautan hasil), `identity-workspace.tsx` (`?assistantJob=`), `telegram/executor.ts` (memakai tool yang sama), `soc-workspace/repository.ts` (pembaca layanan).
-- `tests/mcp.test.ts` (14 test): kebijakan (konfirmasi sekali pakai/kedaluwarsa, scope, peran, risiko 3, rate limit, job), daftar tool per peran via MCP, Nara sebagai host (grounding, id konfirmasi tidak masuk balasan), token (hash, cabut, kedaluwarsa), `/api/mcp` lewat JSON-RPC (404 nonaktif, 401, tools/list, tools/call, scope, Origin).
+- `tests/mcp.test.ts` (14 test): kebijakan (konfirmasi sekali pakai/kedaluwarsa, scope, peran, risiko 3, rate limit, job), daftar tool per peran via MCP, Dian sebagai host (grounding, id konfirmasi tidak masuk balasan), token (hash, cabut, kedaluwarsa), `/api/mcp` lewat JSON-RPC (404 nonaktif, 401, tools/list, tools/call, scope, Origin).
 
 ## 9. Keterbatasan
 

@@ -10,7 +10,7 @@ import type { AnalystSession } from "@/lib/auth/session";
 import { AiAssistant } from "@/components/assistant/ai-assistant";
 
 const CORE_NAV_ITEMS = [
-  { href: "/dashboard", label: "Ringkasan SOC", code: "01", exact: true },
+  { href: "/dashboard", label: "Ringkasan", code: "01", exact: true },
   { href: "/dashboard/riwayat", label: "Riwayat Scan", code: "02", exact: false },
   { href: "/dashboard/kasus", label: "Kasus", code: "03", exact: false },
   { href: "/dashboard/audit-logs", label: "Log Audit", code: "04", exact: false },

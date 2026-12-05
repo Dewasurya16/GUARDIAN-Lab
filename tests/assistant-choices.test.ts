@@ -35,7 +35,7 @@ describe("choiceReply and choiceStep", () => {
 });
 
 describe("spoken names", () => {
-  it("gives every feature an Indonesian name for Nara to say", () => {
+  it("gives every feature an Indonesian name for Dian to say", () => {
     expect(ASSISTANT_FEATURES.every(f => f.spoken && !/scan|audit$|security/i.test(f.spoken))).toBe(true);
     expect(spokenName(ASSISTANT_FEATURES.find(f => f.id === "web-security")!)).toBe("pemeriksaan keamanan situs");
     expect(spokenName(ASSISTANT_PAGES.find(p => p.id === "audit-logs")!)).toBe("Log Audit");

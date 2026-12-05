@@ -913,7 +913,7 @@ export function WebSecurityWorkspace({ queueName }: { queueName: string }) {
         ) : null}
 
         {activeBundle && !scanning ? (
-          <div className="space-y-6">
+          <div data-assistant-result className="space-y-6">
             {activeBundle.websiteReport ? (
               <WebsiteVulnerabilityPanel
                 report={activeBundle.websiteReport}

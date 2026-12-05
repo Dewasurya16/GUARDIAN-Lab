@@ -100,6 +100,8 @@ export function createTelegramStore(directory=path.join(process.cwd(),".data","t
     setPending:(telegramId:string,feature:string)=>transaction(s=>{s.pending[telegramId]={feature,expires:now()+600000};}),
     getPending:(telegramId:string)=>transaction(s=>s.pending[telegramId]?.feature??null),
     clearPending:(telegramId:string)=>transaction(s=>{delete s.pending[telegramId];}),
+    /** The Telegram chat linked to an app account, so the web app can push a message to the analyst's own chat. */
+    telegramIdFor:(userId:string)=>transaction(s=>Object.keys(s.links).find(key=>s.links[key]!.userId===userId)??null),
     revoke:(telegramId:string)=>transaction(s=>{delete s.links[telegramId];delete s.pending[telegramId];}),
     revokeUser:(userId:string)=>transaction(s=>{
       for(const key of Object.keys(s.links))if(s.links[key]!.userId===userId)delete s.links[key];

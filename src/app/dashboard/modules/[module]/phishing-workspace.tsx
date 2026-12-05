@@ -739,7 +739,7 @@ export function PhishingWorkspace({ queueName }: { queueName: string }) {
       {error ? <ErrorStatePanel title="Analisis phising gagal" message={error} /> : null}
 
       {result && verdictStyle ? (
-        <section className="space-y-4">
+        <section data-assistant-result className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-[#0b1220]/90 px-4 py-3">
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className="font-mono-data font-bold text-slate-200">

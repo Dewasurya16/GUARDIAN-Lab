@@ -13,7 +13,7 @@ const STT_HEDGE_MS = 3000;
 const isWav = (bytes: Uint8Array) => bytes.length > 44
   && String.fromCharCode(...bytes.subarray(0, 4)) === "RIFF" && String.fromCharCode(...bytes.subarray(8, 12)) === "WAVE";
 
-/** Nara's hearing: one WAV recording transcribed by the STT model (gemini-3.5-transcribe), in Indonesian. */
+/** Dian's hearing: one WAV recording transcribed by the STT model (gemini-3.5-transcribe), in Indonesian. */
 export async function POST(request: Request) {
   const guard = await guardAssistant(request, "transcribe", 30);
   if (!guard.ok) return guard.response;

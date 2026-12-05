@@ -77,6 +77,23 @@ html[data-theme="light"] {
   --status-info-border: #d5dcd7;
   --status-info-text: #38423d;
 
+  /* Chart palettes (validated with the dataviz palette checker against this surface).
+   * Severity is one-hue ordinal, low to critical. Verdict ochre is below 3:1 on white,
+   * so every verdict chart keeps text labels and a table view. */
+  --chart-sev-low: #e49c8d;
+  --chart-sev-medium: #cf6b58;
+  --chart-sev-high: #aa4331;
+  --chart-sev-critical: #7b2719;
+  --chart-verdict-malicious: #ac312a;
+  --chart-verdict-suspicious: #cd9219;
+  --chart-verdict-benign: #26894c;
+  --chart-verdict-unknown: #a3aaa5;
+  --chart-on-malicious: #ffffff;
+  --chart-on-suspicious: #141312;
+  --chart-on-benign: #ffffff;
+  --chart-on-unknown: #141312;
+  --chart-grid: #e0e3df;
+
   /* Legacy alias variables kept mapped so existing consumers inherit cleanly */
   --bg-obsidian: var(--bg-base);
   --bg-panel: var(--bg-surface);
@@ -136,6 +153,20 @@ html[data-theme="dark"] {
   --status-info-bg: #2a2623;
   --status-info-border: #433e38;
   --status-info-text: #d5cfc4;
+
+  --chart-sev-low: #7c3e32;
+  --chart-sev-medium: #b65c4c;
+  --chart-sev-high: #e68774;
+  --chart-sev-critical: #fbc1b5;
+  --chart-verdict-malicious: #cb4641;
+  --chart-verdict-suspicious: #c69612;
+  --chart-verdict-benign: #048f51;
+  --chart-verdict-unknown: #6e675f;
+  --chart-on-malicious: #ffffff;
+  --chart-on-suspicious: #141312;
+  --chart-on-benign: #141312;
+  --chart-on-unknown: #ffffff;
+  --chart-grid: #33302c;
 
   --bg-obsidian: var(--bg-base);
   --bg-panel: var(--bg-surface);
@@ -1095,6 +1126,39 @@ a {
 
 button:not(:disabled):active {
   transform: scale(0.985);
+}
+
+/* Command center charts: marks grow once from their baseline on first paint. */
+@keyframes chart-grow-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes chart-grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.chart-grow-y {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: chart-grow-y 700ms var(--theme-ease) both;
+}
+
+.chart-grow-x {
+  transform-box: fill-box;
+  transform-origin: 0% 50%;
+  animation: chart-grow-x 700ms var(--theme-ease) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* The global rule shortens durations but keeps staggered delays, which would hide marks briefly. */
+  .chart-grow-y,
+  .chart-grow-x {
+    animation: none !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

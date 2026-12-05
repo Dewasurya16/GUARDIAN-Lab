@@ -61,7 +61,8 @@ describe("buildCommandStats", () => {
     });
     expect(stats.totals).toEqual({ scans: 3, dangerous: 1, activeCases: 2, criticalCases: 1 });
     expect(stats.verdicts).toEqual({ malicious: 1, suspicious: 0, benign: 1, unknown: 1 });
-    expect(stats.modules.find((m) => m.module === "malware_scan")?.count).toBe(1);
+    expect(stats.modules.find((m) => m.module === "malware_scan")).toEqual({ module: "malware_scan", count: 1, dangerous: 1 });
+    expect(stats.modules.find((m) => m.module === "qr_phishing")?.dangerous).toBe(0);
     expect(stats.modules.find((m) => m.module === "qr_phishing")?.count).toBe(1);
     expect(stats.modules.find((m) => m.module === "os_hardening")?.count).toBe(0);
     expect(stats.modules.map((m) => m.count)).toEqual([...stats.modules.map((m) => m.count)].sort((x, y) => y - x));
@@ -75,5 +76,27 @@ describe("buildCommandStats", () => {
     expect(stats.orbit[0]?.id).toBe("n59");
     expect(stats.truncated).toBe(true);
     expect(stats.range).toMatchObject({ days: 7, to: NOW.toISOString() });
+  });
+
+  it("counts the previous period of the same length for comparison", () => {
+    const stats = buildCommandStats({
+      now: NOW,
+      days: 3,
+      scans: [
+        malware("2026-12-05T02:00:00.000Z", "malicious", 95), // current
+        malware("2026-12-02T03:00:00.000Z", "malicious", 90), // previous (2 Dec), dangerous
+        malware("2026-11-30T03:00:00.000Z", "benign", 2), // previous (30 Nov), safe
+        malware("2026-11-29T03:00:00.000Z", "malicious", 99), // older than both windows
+      ],
+      cases: [],
+      truncated: false,
+    });
+    expect(stats.totals.scans).toBe(1);
+    expect(stats.previous).toEqual({ scans: 2, dangerous: 1 });
+  });
+
+  it("drops the comparison when rows were capped, since the oldest rows are the ones missing", () => {
+    const stats = buildCommandStats({ now: NOW, days: 3, scans: [], cases: [], truncated: true });
+    expect(stats.previous).toBeNull();
   });
 });

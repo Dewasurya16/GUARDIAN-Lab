@@ -48,7 +48,7 @@ export function createGuardianMcpServer(ctx: ToolContext): McpServer {
       tools: toolsFor(ctx).map(t => ({ name: t.name, title: t.title, risk: typeof t.risk === "number" ? t.risk : "depends on arguments" })),
     }) }],
   }));
-  server.registerPrompt("persona_nara", { title: "Persona Nara", description: "Kepribadian asisten suara GUARDIAN Lab untuk ringkasan lisan." }, () => ({
+  server.registerPrompt("persona_dian", { title: "Persona Dian", description: "Kepribadian asisten suara GUARDIAN Lab untuk ringkasan lisan." }, () => ({
     messages: [{ role: "user", content: { type: "text", text: `Anda adalah ${ASSISTANT_PERSONA.name}, ${ASSISTANT_PERSONA.role}. ${ASSISTANT_PERSONA.traits.join("; ")}. Jawab dalam Bahasa Indonesia, maksimal 2 kalimat, cocok dibacakan.` } }],
   }));
   return server;
@@ -65,7 +65,7 @@ export interface McpHost {
 export async function connectGuardianMcp(ctx: ToolContext): Promise<McpHost> {
   const server = createGuardianMcpServer(ctx);
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
-  const client = new Client({ name: "nara-voice", version: "1.0.0" });
+  const client = new Client({ name: "dian-voice", version: "1.0.0" });
   await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
   const { tools } = await client.listTools();
   return {

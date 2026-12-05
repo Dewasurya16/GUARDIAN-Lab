@@ -1,5 +1,5 @@
 /**
- * Browser side of Nara's server voice: record the mic and send it to the transcription model, play the
+ * Browser side of Dian's server voice: record the mic and send it to the transcription model, play the
  * TTS model's WAV, and ask the decision model. Every function fails soft so the caller can fall back to
  * the browser's own speech engines.
  */
@@ -9,6 +9,9 @@ import { createSpeechDetector, downsample, encodeWav, rms, type DetectorOptions 
 
 const TARGET_RATE = 16_000, CHUNK = 4096, PREROLL_SECONDS = 0.3;
 const PLAYBACK_LIMIT_MS = 60_000;
+/** Speaking speed from Dian's settings; the browser keeps the pitch when the rate changes. */
+let speechRate = 1;
+export const setSpeechRate = (rate: number) => { speechRate = rate; };
 
 /** Same members as the Web Speech API recognizer the assistant already drives. */
 export interface RecognitionLike {
@@ -24,7 +27,7 @@ export interface RecognitionLike {
   onlevel?: ((level: number) => void) | null;
 }
 
-/** Reads how loud Nara's voice is right now (0–1); null when nothing is playing. */
+/** Reads how loud Dian's voice is right now (0–1); null when nothing is playing. */
 export type VoiceMeter = (() => number) | null;
 
 export const canCaptureAudio = () => typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia
@@ -41,7 +44,7 @@ const concat = (chunks: Float32Array[]) => {
  * One listening turn: open the mic, wait for speech, stop after 1.2 s of quiet (15 s at most),
  * transcribe on the server. Errors use the Web Speech names the assistant already handles, plus
  * "server-unavailable" when the transcription route cannot be used. `options` tune the speech detector
- * (e.g. a shorter wait while Nara waits for the rest of a sentence).
+ * (e.g. a shorter wait while Dian waits for the rest of a sentence).
  */
 export function createServerRecognition(options: DetectorOptions = {}): RecognitionLike {
   let stopped = false, cleanup: (() => void) | null = null;
@@ -131,6 +134,7 @@ export function createServerRecognition(options: DetectorOptions = {}): Recognit
 function playBlob(blob: Blob, signal: AbortSignal, onStart?: () => void, onMeter?: (meter: VoiceMeter) => void): Promise<void> {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(blob), audio = new Audio(url);
+    audio.playbackRate = speechRate;
     let started = false, done = false;
     const limit = window.setTimeout(() => finish(), PLAYBACK_LIMIT_MS);
     const cleanup = () => {
@@ -156,9 +160,12 @@ function playBlob(blob: Blob, signal: AbortSignal, onStart?: () => void, onMeter
 
 export { splitSentences };
 
-/** Audio already made for a sentence (Nara repeats herself a lot); failures are not kept. */
+/** Audio already made for a sentence (Dian repeats herself a lot); failures are not kept. */
 const SPEECH_CACHE_MAX = 30;
 const speechCache = new Map<string, Promise<Blob | null>>();
+/** Sentences whose audio has arrived, so a caller can tell whether playing one would be instant. */
+const readySpeech = new Set<string>();
+export const isSpeechReady = (text: string) => readySpeech.has(text);
 function fetchSpeech(text: string, doFetch: typeof fetch): Promise<Blob | null> {
   const cached = speechCache.get(text);
   if (cached) return cached;
@@ -168,8 +175,11 @@ function fetchSpeech(text: string, doFetch: typeof fetch): Promise<Blob | null> 
     .then(async r => r.ok && (r.headers.get("content-type") ?? "").startsWith("audio/") ? new Blob([await r.arrayBuffer()], { type: "audio/wav" }) : null)
     .catch(() => null);
   speechCache.set(text, pending);
-  void pending.then(blob => { if (!blob && speechCache.get(text) === pending) speechCache.delete(text); });
-  while (speechCache.size > SPEECH_CACHE_MAX) speechCache.delete(speechCache.keys().next().value!);
+  void pending.then(blob => {
+    if (speechCache.get(text) !== pending) return;
+    if (blob) readySpeech.add(text); else speechCache.delete(text);
+  });
+  while (speechCache.size > SPEECH_CACHE_MAX) { const oldest = speechCache.keys().next().value!; speechCache.delete(oldest); readySpeech.delete(oldest); }
   return pending;
 }
 
@@ -183,6 +193,11 @@ function requestSentences(sentences: string[], doFetch: typeof fetch): Promise<B
   const first = fetchSpeech(sentences[0]!, doFetch);
   const rest = first.then(blob => (blob ? sentences.slice(1).map(sentence => fetchSpeech(sentence, doFetch)) : []));
   return [first, ...sentences.slice(1).map((_, i) => rest.then(list => list[i] ?? null))];
+}
+
+/** Fetch audio for short fixed phrases one at a time, in the background, so later they play at once. */
+export async function warmSpeech(texts: readonly string[], deps: { fetch?: typeof fetch } = {}): Promise<void> {
+  for (const text of texts) await fetchSpeech(text, deps.fetch ?? fetch);
 }
 
 /** Start making the audio for text that will be spoken soon (e.g. the arrival message while the page loads). */

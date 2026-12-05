@@ -118,7 +118,7 @@ describe("GuardianLabBot access and menus",()=>{
     await handleTelegramUpdate(update('/login '+code),deps);
     expect(deps.active).toHaveBeenCalledWith("user");
     expect(deps.send.mock.calls[0]?.[1].reply_markup.inline_keyboard).toHaveLength(7);
-    expect(telegramFeatures.map(f=>f.id)).toEqual(["overview","audit","osint","osint_identity","phishing","malware","web","hardening"]);
+    expect(telegramFeatures.map(f=>f.id)).toEqual(["overview","briefing","audit","osint","osint_identity","phishing","malware","web","hardening"]);
     const labels=JSON.stringify(deps.send.mock.calls[0]?.[1].reply_markup);
     expect(labels).toContain("menu:soc");expect(labels).not.toContain("feature:overview");
     expect(labels).toContain("menu:osint");expect(labels).not.toContain("feature:osint");
@@ -210,13 +210,13 @@ describe("Telegram SOC command center",()=>{
   const press=(data:string,id=60)=>({update_id:id,callback_query:{id:`c${id}`,from:{id:42},message:update("/menu").message,data}});
   const linkedDeps=async()=>{const deps=await dependencies();await deps.store.redeem(await deps.store.issue("user"),"42");return deps;};
   const sent=(deps:Awaited<ReturnType<typeof dependencies>>)=>deps.send.mock.calls.filter(c=>c[0]==="sendMessage").map(c=>c[1]);
-  it("opens the SOC submenu with the two read-only menus",async()=>{
+  it("opens the SOC submenu with the three read-only menus",async()=>{
     const deps=await linkedDeps();
     await handleTelegramUpdate(press("menu:soc"),deps);
     expect(sent(deps)[0].reply_markup.inline_keyboard.map((r:{callback_data:string}[])=>r[0]!.callback_data))
-      .toEqual(["feature:overview","feature:audit","menu"]);
+      .toEqual(["feature:overview","feature:briefing","feature:audit","menu"]);
   });
-  it.each(["overview","audit"])("runs %s at once as the linked app user with their app role",async feature=>{
+  it.each(["overview","briefing","audit"])("runs %s at once as the linked app user with their app role",async feature=>{
     const deps=await linkedDeps();deps.role.mockResolvedValue("admin");featureExecution.mockResolvedValue("SOC result");
     await handleTelegramUpdate(press(`feature:${feature}`),deps);
     expect(deps.role).toHaveBeenCalledWith("user");

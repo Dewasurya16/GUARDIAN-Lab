@@ -1,4 +1,8 @@
 import type { jsPDF } from "jspdf";
+import { LEVEL_LABEL, type PlainSummary } from "@/components/command-center/plain-language";
+import type { CommandBriefing } from "@/features/command-center/briefing";
+import type { CommandStats } from "@/features/command-center/stats";
+import { SCAN_MODULE_LABEL } from "@/features/scan-history/labels";
 import type { OsHardeningReport } from "@/features/os-hardening/types";
 import { VERDICT_TEXT } from "@/features/qr-phishing/labels";
 import type { QrLinkReport, QrSourceResult } from "@/features/qr-phishing/types";
@@ -1102,5 +1106,180 @@ export async function buildQrOfficialPdf(report: QrLinkReport): Promise<{ doc: j
 
 export async function downloadQrOfficialPdf(report: QrLinkReport): Promise<void> {
   const { doc, fileName } = await buildQrOfficialPdf(report);
+  doc.save(fileName);
+}
+
+const SEVERITY_PDF: Record<"low" | "medium" | "high" | "critical", { label: string; color: [number, number, number] }> = {
+  low: { label: "Rendah", color: [148, 163, 184] },
+  medium: { label: "Sedang", color: [217, 119, 6] },
+  high: { label: "Tinggi", color: [234, 88, 12] },
+  critical: { label: "Kritis", color: [190, 18, 60] },
+};
+
+/** Stacked bars of checks per day, drawn as vector shapes so the PDF stays small and sharp when printed. */
+function drawDailyBars(doc: jsPDF, y: number, daily: CommandStats["daily"]): number {
+  const height = 46;
+  let top = ensureSpace(doc, y, height + 16);
+  const left = MARGIN_X + 10;
+  const width = CONTENT_W - 10;
+  const peak = Math.max(1, ...daily.map((entry) => entry.total));
+  const slot = width / Math.max(1, daily.length);
+  const barW = Math.min(9, slot * 0.6);
+
+  doc.setDrawColor(...RULE_LINE);
+  doc.setLineWidth(0.2);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(6.5);
+  doc.setTextColor(...INK_MUTED);
+  for (const fraction of [0, 0.5, 1]) {
+    const lineY = top + height - height * fraction;
+    doc.line(left, lineY, left + width, lineY);
+    doc.text(String(Math.round(peak * fraction)), left - 2, lineY + 1, { align: "right" });
+  }
+
+  daily.forEach((entry, index) => {
+    const x = left + slot * index + (slot - barW) / 2;
+    let cursor = top + height;
+    for (const key of ["low", "medium", "high", "critical"] as const) {
+      const segment = (entry[key] / peak) * height;
+      if (segment <= 0) continue;
+      doc.setFillColor(...SEVERITY_PDF[key].color);
+      doc.rect(x, cursor - segment, barW, segment, "F");
+      cursor -= segment;
+    }
+    // Label every bar when they fit, otherwise every few so dates never overlap.
+    const every = Math.ceil(daily.length / 10);
+    if (index % every === 0 || index === daily.length - 1) {
+      const date = new Date(`${entry.date}T00:00:00Z`);
+      doc.text(date.toLocaleDateString("id-ID", { day: "numeric", month: "short", timeZone: "UTC" }), x + barW / 2, top + height + 4, { align: "center" });
+    }
+  });
+
+  top += height + 9;
+  let legendX = left;
+  for (const key of ["low", "medium", "high", "critical"] as const) {
+    doc.setFillColor(...SEVERITY_PDF[key].color);
+    doc.rect(legendX, top - 2.3, 3, 3, "F");
+    doc.setTextColor(...INK_BODY);
+    doc.text(SEVERITY_PDF[key].label, legendX + 4.5, top);
+    legendX += 22;
+  }
+  return top + 6;
+}
+
+export interface SummaryPdfInput {
+  stats: CommandStats;
+  summary: PlainSummary;
+  briefing: { briefing: CommandBriefing; modelName: string; generatedAt: string } | null;
+}
+
+export async function buildSummaryOfficialPdf({ stats, summary, briefing }: SummaryPdfInput): Promise<{ doc: jsPDF; fileName: string }> {
+  const { JsPDF, autoTable } = await loadPdfModules();
+  const doc = new JsPDF({ orientation: "portrait", unit: "mm", format: "a4" }) as JsPdfWithAutoTable;
+  const day = stats.range.to.slice(0, 10).replace(/-/g, "");
+  const documentId = `RKS-${day}-${stats.range.days}H`;
+  const level = LEVEL_LABEL[summary.level];
+
+  let y = drawDocumentHeader(doc, {
+    kicker: "GUARDIANS SOC - Laporan Ringkasan Keamanan untuk Pimpinan",
+    title: "Laporan Ringkasan Keamanan",
+    subtitle: `Status: ${level.toUpperCase()} | Periode ${stats.range.days} hari terakhir`,
+    documentId,
+    generatedAt: formatDateId(new Date()),
+  });
+
+  let section = 0;
+  const heading = (title: string) => {
+    section += 1;
+    y = drawSectionTitle(doc, y, String(section), title);
+  };
+  const table = (options: Record<string, unknown>) => {
+    autoTable(doc, { ...baseTableOptions(y), ...options });
+    y = (doc.lastAutoTable?.finalY ?? y) + 6;
+  };
+  const statusColor = summary.level === "bahaya" ? STATUS_FAIL : summary.level === "waspada" ? STATUS_WARN : STATUS_PASS;
+
+  heading("Status Keamanan Saat Ini");
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(10.5);
+  doc.setTextColor(...statusColor);
+  doc.text(`Status: ${level}`, MARGIN_X, y);
+  y += 5.5;
+  y = drawParagraph(doc, y, summary.headline, { bold: true, fontSize: 9 });
+  y = drawParagraph(doc, y, summary.detail);
+  if (summary.comparison) y = drawParagraph(doc, y, summary.comparison);
+
+  heading("Analisis AI");
+  if (briefing) {
+    y = drawParagraph(doc, y, briefing.briefing.ringkasan);
+    if (briefing.briefing.pola) y = drawParagraph(doc, y, `Yang perlu diperhatikan: ${briefing.briefing.pola}`);
+    y = drawParagraph(doc, y, "Saran langkah:", { bold: true, fontSize: 8.3 });
+    briefing.briefing.saran.forEach((item, index) => {
+      y = drawParagraph(doc, y, `${index + 1}. ${item}`, { fontSize: 8.1, indentMm: 3 });
+    });
+    y = drawParagraph(doc, y, `Ditulis oleh AI (${briefing.modelName}) pada ${formatDateId(briefing.generatedAt)}. AI bisa keliru; angka pastinya ada di tabel laporan ini.`, { fontSize: 7.4 });
+  } else {
+    y = drawParagraph(doc, y, "Analisis AI tidak tersedia saat laporan dibuat. Bagian lain laporan ini dihitung langsung dari data.");
+  }
+
+  heading("Angka Utama");
+  const before = (value: number | undefined) => (value === undefined ? "Tidak tersedia" : value.toLocaleString("id-ID"));
+  table({
+    head: [["Ukuran", `${stats.range.days} hari terakhir`, `${stats.range.days} hari sebelumnya`]],
+    body: [
+      ["Tautan, berkas, dan perangkat diperiksa", stats.totals.scans.toLocaleString("id-ID"), before(stats.previous?.scans)],
+      ["Berbahaya (tingkat tinggi atau kritis)", stats.totals.dangerous.toLocaleString("id-ID"), before(stats.previous?.dangerous)],
+      ["Kasus terbuka saat ini", stats.totals.activeCases.toLocaleString("id-ID"), "-"],
+      ["Kasus kritis terbuka saat ini", stats.totals.criticalCases.toLocaleString("id-ID"), "-"],
+    ],
+    columnStyles: { 0: { cellWidth: 82, fontStyle: "bold" }, 1: { halign: "center" }, 2: { halign: "center" } },
+  });
+
+  heading("Pemeriksaan per Hari");
+  if (stats.totals.scans > 0) {
+    y = drawDailyBars(doc, y, stats.daily);
+    if (summary.busiestDay) y = drawParagraph(doc, y, summary.busiestDay);
+  } else {
+    y = drawParagraph(doc, y, "Belum ada pemeriksaan pada periode ini.");
+  }
+
+  const usedModules = stats.modules.filter((entry) => entry.count > 0);
+  if (usedModules.length > 0) {
+    heading("Alat Pemeriksa yang Dipakai");
+    table({
+      head: [["Alat pemeriksa", "Pemeriksaan", "Berbahaya"]],
+      body: usedModules.map((entry) => [SCAN_MODULE_LABEL[entry.module], String(entry.count), String(entry.dangerous)]),
+      columnStyles: { 0: { cellWidth: 82, fontStyle: "bold" }, 1: { halign: "center" }, 2: { halign: "center" } },
+    });
+  }
+
+  if (stats.totals.scans > 0) {
+    heading("Hasil Pemeriksaan");
+    table({
+      head: [["Kesimpulan", "Jumlah"]],
+      body: [
+        ["Aman", String(stats.verdicts.benign)],
+        ["Mencurigakan", String(stats.verdicts.suspicious)],
+        ["Dipastikan jahat", String(stats.verdicts.malicious)],
+        ["Belum bisa dipastikan", String(stats.verdicts.unknown)],
+      ],
+      columnStyles: { 0: { cellWidth: 82, fontStyle: "bold" }, 1: { halign: "center" } },
+    });
+  }
+
+  heading("Catatan & Batasan");
+  y = drawParagraph(
+    doc,
+    y,
+    "Laporan ini merangkum hasil pemeriksaan otomatis GUARDIANS pada periode di atas dan bukan jaminan bebas ancaman. Rincian tiap kasus tersedia di halaman Kasus pada aplikasi.",
+  );
+  if (stats.truncated) drawParagraph(doc, y, "Jumlah pemeriksaan pada periode ini melebihi batas hitung, sehingga angka sebenarnya bisa lebih besar.");
+
+  stampCleanFooters(doc, documentId);
+  return { doc, fileName: `GUARDIANS-Ringkasan-Keamanan-${day}-${stats.range.days}hari.pdf` };
+}
+
+export async function downloadSummaryOfficialPdf(input: SummaryPdfInput): Promise<void> {
+  const { doc, fileName } = await buildSummaryOfficialPdf(input);
   doc.save(fileName);
 }

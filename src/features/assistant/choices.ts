@@ -1,5 +1,5 @@
 /**
- * Spoken service choices (browser + server, no DOM). Nara reads numbered options ("Satu, pemeriksaan phishing.");
+ * Spoken service choices (browser + server, no DOM). Dian reads numbered options ("Satu, pemeriksaan phishing.");
  * the answer is read here, without AI: a number, an ordinal or a name. Numbers are hard to mishear.
  */
 export interface ChoiceOption { id: string; title: string; spoken: string }
