@@ -51,6 +51,8 @@ export interface CasesRepository {
   /** Throws CaseNotFoundError or CaseTransitionError. */
   updateStatus(id: string, next: CaseStatus, note: string | null, actorId: string): Promise<CaseRecord>;
   findScan(scanJobId: string): Promise<{ id: string; caseId: string | null; summary: ScanSummary } | null>;
+  /** Open or investigating cases, and how many of those are critical. */
+  countActive(): Promise<{ active: number; critical: number }>;
   /** Case codes keyed by case id; unknown ids are left out. */
   codesByIds(ids: string[]): Promise<Record<string, string>>;
 }

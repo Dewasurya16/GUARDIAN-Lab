@@ -179,6 +179,13 @@ function createSupabaseCasesRepository(): CasesRepository {
       return { id: data.id, caseId: data.incident_id, summary: summarizeScanJob(data) };
     },
 
+    async countActive() {
+      const activeQuery = () => admin.from("incidents").select("id", { count: "exact", head: true }).in("status", [...ACTIVE_CASE_STATUSES]);
+      const [active, critical] = await Promise.all([activeQuery(), activeQuery().eq("severity", "critical")]);
+      if (active.error || critical.error) throw new Error(`Gagal menghitung kasus: ${(active.error ?? critical.error)?.message}`);
+      return { active: active.count ?? 0, critical: critical.count ?? 0 };
+    },
+
     async codesByIds(ids) {
       if (ids.length === 0) return {};
       const { data, error } = await admin.from("incidents").select("id, code").in("id", ids);

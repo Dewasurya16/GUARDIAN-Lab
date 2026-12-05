@@ -73,6 +73,16 @@ describe("simulation cases repository", () => {
     await expect(repo.create(input(null))).resolves.toBeTruthy();
   });
 
+  it("counts active cases and the critical ones among them", async () => {
+    expect(await repo.countActive()).toEqual({ active: 0, critical: 0 });
+    const a = await repo.create({ ...input("a.com"), severity: "critical" });
+    await repo.create(input("b.com"));
+    const c = await repo.create({ ...input("c.com"), severity: "critical" });
+    await repo.updateStatus(a.id, "investigating", null, "u1");
+    await repo.updateStatus(c.id, "resolved", "Sudah ditangani.", "u1");
+    expect(await repo.countActive()).toEqual({ active: 2, critical: 1 });
+  });
+
   it("only ever raises the severity", async () => {
     const created = await repo.create(input());
     await repo.raiseSeverity(created.id, "medium");

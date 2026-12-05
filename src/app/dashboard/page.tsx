@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { CyberShieldCanvas } from "@/components/three/cyber-shield-canvas";
+import { DashboardRecent } from "@/app/dashboard/dashboard-recent";
+import { getCasesRepository } from "@/features/cases/repository";
 import { getSocWorkspaceRepository } from "@/features/soc-workspace/repository";
+import { createChildLogger } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
 
@@ -67,6 +70,15 @@ const QUICK_MODULES: readonly QuickModuleCard[] = [
 export default async function DashboardOverviewPage() {
   const repo = getSocWorkspaceRepository();
   const metrics = await repo.getOverviewMetrics();
+  const caseCounts = await getCasesRepository()
+    .countActive()
+    .catch((error: unknown) => {
+      createChildLogger({ route: "/dashboard" }).warn(
+        { errorMessage: error instanceof Error ? error.message : String(error) },
+        "Case counts unavailable",
+      );
+      return null;
+    });
 
   const aiModeLabel =
     process.env.AI_ROUTING_MODE === "cloud_only"
@@ -85,8 +97,8 @@ export default async function DashboardOverviewPage() {
             Ringkasan Operasi SOC
           </h1>
           <p className="mt-1 text-sm text-stone">
-            Pantau aktivitas pemindaian, jejak audit, dan akses cepat ke 8 modul scanner
-            keamanan (7 aktif, 1 segera hadir).
+            Pantau kasus aktif, hasil scan terbaru, jejak audit, dan akses cepat ke 8 modul
+            scanner keamanan (7 aktif, 1 segera hadir).
           </p>
         </div>
 
@@ -102,7 +114,7 @@ export default async function DashboardOverviewPage() {
 
       <section
         aria-label="Metrik operasional SOC"
-        className="grid gap-4 sm:grid-cols-2"
+        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
       >
         <div className="rounded-lg border border-hairline bg-surface p-4">
           <p className="font-mono-data text-[11px] font-semibold tracking-[0.14em] text-stone uppercase">
@@ -113,6 +125,42 @@ export default async function DashboardOverviewPage() {
           </p>
           <p className="mt-1 text-xs text-stone">Hasil scan yang tersimpan dari semua modul</p>
         </div>
+
+        <Link
+          href="/dashboard/kasus"
+          className="group rounded-lg border border-hairline bg-surface p-4 transition hover:border-terracotta"
+        >
+          <div className="flex items-center justify-between">
+            <p className="font-mono-data text-[11px] font-semibold tracking-[0.14em] text-terracotta uppercase">
+              Kasus Aktif
+            </p>
+            <span className="font-mono-data text-xs text-terracotta">&rarr;</span>
+          </div>
+          <p className="tabular-nums font-mono-data mt-2.5 text-3xl font-bold text-ink">
+            {caseCounts ? caseCounts.active : "-"}
+          </p>
+          <p className="mt-1 text-xs text-stone">
+            {caseCounts ? "Berstatus terbuka atau investigasi" : "Jumlah kasus belum bisa dimuat"}
+          </p>
+        </Link>
+
+        <Link
+          href="/dashboard/kasus"
+          className="group rounded-lg border border-hairline bg-surface p-4 transition hover:border-terracotta"
+        >
+          <div className="flex items-center justify-between">
+            <p className="font-mono-data text-[11px] font-semibold tracking-[0.14em] text-terracotta uppercase">
+              Kasus Kritis Aktif
+            </p>
+            <span className="font-mono-data text-xs text-terracotta">&rarr;</span>
+          </div>
+          <p className="tabular-nums font-mono-data mt-2.5 text-3xl font-bold text-ink">
+            {caseCounts ? caseCounts.critical : "-"}
+          </p>
+          <p className="mt-1 text-xs text-stone">
+            {caseCounts ? "Severity kritis yang belum ditutup" : "Jumlah kasus belum bisa dimuat"}
+          </p>
+        </Link>
 
         <Link
           href="/dashboard/audit-logs"
@@ -209,6 +257,7 @@ export default async function DashboardOverviewPage() {
         </div>
       </section>
 
+      <DashboardRecent />
     </div>
   );
 }
