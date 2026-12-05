@@ -85,6 +85,7 @@ export interface Database {
           created_at: string;
           updated_at: string;
           resolved_at: string | null;
+          indicator: string | null;
         };
         Insert: {
           id?: string;
@@ -102,6 +103,7 @@ export interface Database {
           created_at?: string;
           updated_at?: string;
           resolved_at?: string | null;
+          indicator?: string | null;
         };
         Update: {
           title?: string;
@@ -115,6 +117,7 @@ export interface Database {
           metadata?: Json;
           updated_at?: string;
           resolved_at?: string | null;
+          indicator?: string | null;
         };
         Relationships: [];
       };
@@ -194,6 +197,7 @@ export interface Database {
           updated_at?: string;
         };
         Update: {
+          incident_id?: string | null;
           bullmq_job_id?: string | null;
           status?: ScanJobStatusDb;
           priority?: number;

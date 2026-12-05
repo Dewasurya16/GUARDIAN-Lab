@@ -10,6 +10,7 @@ import {
   type OverviewMetrics,
   type SocWorkspaceRepository,
 } from "@/features/soc-workspace/types";
+import type { CaseRecord } from "@/features/cases/types";
 
 export interface SimScanJobRecord {
   id: string;
@@ -25,10 +26,11 @@ export interface SimScanJobRecord {
   completed_at: string | null;
 }
 
-interface SimulationPersistedState {
+export interface SimulationPersistedState {
   version: 1;
   auditLogs: AuditLogRecord[];
   scanJobs?: SimScanJobRecord[];
+  cases?: CaseRecord[];
   // Written by builds that still had incidents and approvals; kept as-is so old local data is not lost.
   incidents?: unknown[];
   approvals?: unknown[];
@@ -99,6 +101,21 @@ function writePersistedState(
       fs.rmSync(tmpPath, { force: true });
     }
   }
+}
+
+export function readSimulationState(storeFilePath: string = DEFAULT_SIM_STORE_PATH): SimulationPersistedState {
+  return readPersistedState(storeFilePath);
+}
+
+/** Read, change and write the store in one synchronous step. */
+export function mutateSimulationState<T>(
+  change: (state: SimulationPersistedState) => T,
+  storeFilePath: string = DEFAULT_SIM_STORE_PATH,
+): T {
+  const state = readPersistedState(storeFilePath);
+  const result = change(state);
+  writePersistedState(storeFilePath, state);
+  return result;
 }
 
 export function createSimulationRepository(

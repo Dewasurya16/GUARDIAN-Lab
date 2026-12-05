@@ -71,6 +71,22 @@ describe("Supabase Migration Contract (0005_scan_jobs_optional_incident.sql)", (
   });
 });
 
+describe("Supabase Migration Contract (0006_cases_indicator.sql)", () => {
+  it("adds a nullable indicator and allows only one active case per indicator", () => {
+    const sql = fs.readFileSync(
+      path.resolve(process.cwd(), "supabase/migrations/0006_cases_indicator.sql"),
+      "utf8",
+    );
+
+    expect(sql).toMatch(/ALTER TABLE\s+public\.incidents\s+ADD COLUMN\s+IF NOT EXISTS\s+indicator\s+TEXT\s*;/i);
+    expect(sql).not.toMatch(/indicator\s+TEXT\s+NOT NULL/i);
+    expect(sql).toMatch(
+      /CREATE UNIQUE INDEX\s+IF NOT EXISTS\s+uq_incidents_active_indicator\s+ON\s+public\.incidents\s*\(indicator\)\s+WHERE\s+indicator IS NOT NULL\s+AND\s+status IN\s*\('open',\s*'investigating'\)/i,
+    );
+    expect(sql).not.toMatch(/\b(UPDATE|DELETE FROM|INSERT INTO)\b/i);
+  });
+});
+
 describe("Supabase Admin Guard (src/lib/db/supabase-admin.ts)", () => {
   it("refuses to run in a browser context", async () => {
     const { createSupabaseAdminClient } = await import("@/lib/db/supabase-admin");
