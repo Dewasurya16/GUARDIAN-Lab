@@ -14,6 +14,8 @@ export interface SnippetGenerationInput {
   informationLeakHeaders: string[];
   tlsExpired?: boolean;
   tlsWeakProtocol?: boolean;
+  tlsWeakCipher?: boolean;
+  hasDeprecatedXssHeader?: boolean;
   insecureCookieCount?: number;
   corsStatus?: "pass" | "warn" | "fail";
   emailAuthMissing?: string[];
@@ -84,7 +86,17 @@ export function generateWebRemediationSnippets(
   }
   if (input.tlsWeakProtocol) {
     summaryNotes.push(
-      "Nonaktifkan TLSv1.0/TLSv1.1 dan gunakan hanya TLSv1.2 serta TLSv1.3.",
+      "Nonaktifkan TLSv1.0/TLSv1.1 dan gunakan hanya TLSv1.2 serta TLSv1.3 (RFC 8996 / OWASP ASVS V9.1.2).",
+    );
+  }
+  if (input.tlsWeakCipher) {
+    summaryNotes.push(
+      "Perkuat daftar ssl_ciphers agar hanya memakai cipher AEAD ber-Forward Secrecy (ECDHE + AES-GCM / ChaCha20-Poly1305) sesuai NIST SP 800-52.",
+    );
+  }
+  if (input.hasDeprecatedXssHeader) {
+    summaryNotes.push(
+      "Atur X-XSS-Protection: 0 (atau hapus header tersebut) sesuai OWASP Secure Headers Project, lalu andalkan Content-Security-Policy ketat.",
     );
   }
   if (headersToFix.length > 0) {
@@ -163,6 +175,9 @@ export function generateWebRemediationSnippets(
   if (input.sensitiveCacheWarning) {
     nginxLines.push('    add_header Cache-Control "private, no-store" always;');
   }
+  if (input.hasDeprecatedXssHeader) {
+    nginxLines.push('    add_header X-XSS-Protection "0" always;');
+  }
   nginxLines.push("");
   for (const h of effectiveHeaders) {
     nginxLines.push(`    add_header ${h.label} "${h.value}" always;`);
@@ -191,6 +206,9 @@ export function generateWebRemediationSnippets(
   }
   if ((input.insecureCookieCount ?? 0) > 0) {
     apacheLines.push('    Header edit Set-Cookie ^(.*)$ "$1; HttpOnly; Secure; SameSite=Lax"');
+  }
+  if (input.hasDeprecatedXssHeader) {
+    apacheLines.push('    Header always set X-XSS-Protection "0"');
   }
   for (const h of effectiveHeaders) {
     apacheLines.push(`    Header always set ${h.label} "${h.value}"`);
