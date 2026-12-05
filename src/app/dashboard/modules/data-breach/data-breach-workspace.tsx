@@ -6,7 +6,7 @@ import { ButtonSpinner, ErrorStatePanel, LoadingSkeletonRows } from "@/component
 import { reportForPrint } from "@/features/data-breach/report-view";
 import {
   BREACH_REPORT_STORAGE_KEY, DATA_TYPE_LABEL, SEVERITIES, SEVERITY_LABEL, SOURCE_LABEL, STATUS_LABEL,
-  type BreachFinding, type BreachReport, type Severity,
+  type BreachFinding, type BreachReport, type BreachSearchMode, type Severity,
 } from "@/features/data-breach/types";
 
 const PAGE_SIZE = 50;
@@ -37,6 +37,7 @@ function PasswordCell({ finding }: { finding: BreachFinding }) {
 
 export function DataBreachWorkspace({ domains, keySet, isAdmin }: { domains: string[]; keySet: boolean; isAdmin: boolean }) {
   const [domain, setDomain] = useState(domains[0] ?? "");
+  const [mode, setMode] = useState<BreachSearchMode>(keySet && (isAdmin || domains.length) ? "osintcat" : "lunar");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<BreachReport | null>(null);
@@ -45,10 +46,11 @@ export function DataBreachWorkspace({ domains, keySet, isAdmin }: { domains: str
   const [page, setPage] = useState(0);
   const [reportError, setReportError] = useState<string | null>(null);
   const prefilled = useAssistantPrefill(params => { if (params.get("domain")) setDomain(params.get("domain")!); });
-  // An Admin SOC needs no BREACH_DOMAINS: any organisation's domain can be typed in.
-  const configured = keySet && (isAdmin || domains.length > 0);
+  const requiresListedDomain = mode === "osintcat" && !isAdmin;
+  const configured = (!requiresListedDomain || domains.length > 0) && (mode === "lunar" || keySet);
+  const aggregateOnly = report?.sources.some(source => source.id === "lunar_infostealer");
 
-  async function search(body: { domain: string; demo?: boolean }) {
+  async function search(body: { domain: string; demo?: boolean; mode?: BreachSearchMode }) {
     setError(null); setReportError(null); setLoading(true); setReport(null);
     try {
       const response = await fetch("/api/modules/data-breach", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -64,8 +66,9 @@ export function DataBreachWorkspace({ domains, keySet, isAdmin }: { domains: str
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!configured || loading) return;
     if (!domain.trim()) { setError("Masukkan domain instansi, misalnya instansi.go.id."); return; }
-    void search({ domain: domain.trim() });
+    void search({ domain: domain.trim(), mode });
   }
 
   function openReport() {
@@ -98,15 +101,15 @@ export function DataBreachWorkspace({ domains, keySet, isAdmin }: { domains: str
         </p>
         <h1 className="mt-1 text-2xl font-bold tracking-tight text-white">Data Breach</h1>
         <p className="mt-1 max-w-3xl text-sm text-slate-400">
-          Cari akun, kata sandi, dan data pribadi yang bocor untuk domain instansi dari database kebocoran dan log infostealer
-          (OsintCat). Kata sandi selalu disamarkan. Hasilnya menjadi laporan PDF untuk menutup kebocoran.
+          Cari indikasi kebocoran untuk domain instansi. Gunakan Lunar untuk ringkasan paparan infostealer gratis,
+          atau OsintCat untuk temuan per akun dengan kata sandi tersamarkan.
         </p>
       </div>
 
       {!configured ? (
         <p role="status" className="rounded-xl border border-amber-500/40 bg-amber-950/50 px-4 py-3 text-sm text-amber-100">
-          {!isAdmin && !domains.length
-            ? <>Belum ada domain instansi yang diizinkan untuk SOC Analyst. Minta Admin SOC menjalankan pencarian, atau mengisi <code className="font-mono-data">BREACH_DOMAINS</code> di <code className="font-mono-data">.env.local</code>.</>
+          {requiresListedDomain && !domains.length
+            ? <>Belum ada domain instansi yang diizinkan. Minta Admin SOC mengisi <code className="font-mono-data">BREACH_DOMAINS</code> di <code className="font-mono-data">.env.local</code>.</>
             : <>Kunci <code className="font-mono-data">OSINTCAT_API_KEY</code> belum diisi, jadi pencarian sungguhan belum bisa berjalan.</>}
           {" "}Data contoh tetap bisa dicoba.
         </p>
@@ -114,20 +117,33 @@ export function DataBreachWorkspace({ domains, keySet, isAdmin }: { domains: str
 
       <form onSubmit={handleSubmit} className="space-y-4 rounded-2xl border border-slate-800 bg-[#0b1220]/95 p-5 shadow-xl backdrop-blur-md sm:p-6">
         <div>
+          <label htmlFor="breach-mode" className="block text-sm font-semibold text-slate-200">Sumber pencarian</label>
+          <select id="breach-mode" value={mode} disabled={loading} onChange={e => setMode(e.target.value === "lunar" ? "lunar" : "osintcat")}
+            className="mt-1.5 block min-h-11 w-full rounded-lg border border-slate-700 bg-[#060b16] px-3.5 py-2 text-sm text-white">
+            <option value="lunar">Lunar — log infostealer (gratis)</option>
+            <option value="osintcat" disabled={!keySet}>OsintCat — detail per akun{keySet ? "" : " (perlu kunci API)"}</option>
+          </select>
+          <p className="mt-1.5 text-xs text-slate-400">
+            {mode === "lunar" ? "Lunar menerima nama domain dan mengembalikan jumlah kejadian 12 bulan terakhir, tanpa detail akun."
+              : "Setiap pencarian memakai 2 lookup OsintCat."}
+          </p>
+        </div>
+        <div>
           <label htmlFor="breach-domain" className="block text-sm font-semibold text-slate-200">Domain instansi</label>
           <input id="breach-domain" type="text" list="breach-domains" value={domain} onChange={e => setDomain(e.target.value)}
             placeholder="mis. instansi.go.id" autoComplete="off" spellCheck={false}
             className="font-mono-data mt-1.5 block min-h-11 w-full rounded-lg border border-slate-700 bg-[#060b16] px-3.5 py-2 text-sm text-white placeholder:text-slate-500" />
           <datalist id="breach-domains">{domains.map(d => <option key={d} value={d} />)}</datalist>
           <p className="mt-1.5 text-xs text-slate-400">
-            {isAdmin
-              ? "Sebagai Admin SOC, ketik domain instansi mana pun (bukan akhiran umum seperti go.id); pencarian di luar daftar dicatat di log audit."
-              : `Hanya domain milik instansi${domains.length ? ` (${domains.join(", ")})` : ""} dan subdomainnya.`}
-            {" "}Setiap pencarian memakai 2 lookup OsintCat.
+            {mode === "lunar"
+              ? "Masukkan domain organisasi atau subdomainnya. Domain tidak harus terdaftar."
+              : isAdmin
+                ? "Sebagai Admin SOC, ketik domain instansi mana pun (bukan akhiran umum seperti go.id); pencarian di luar daftar dicatat di log audit."
+                : `Hanya domain milik instansi${domains.length ? ` (${domains.join(", ")})` : ""} dan subdomainnya.`}
           </p>
         </div>
         <div className="flex flex-wrap gap-3">
-          <button type="submit" disabled={loading} data-assistant-action="run" data-assistant-label="Cari kebocoran data domain"
+          <button type="submit" disabled={loading || !configured} data-assistant-action="run" data-assistant-label="Cari kebocoran data domain"
             className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-fuchsia-500 px-5 py-2 text-sm font-bold text-white transition hover:bg-fuchsia-400 disabled:opacity-50">
             {loading ? <ButtonSpinner /> : null}Cari kebocoran
           </button>
@@ -157,7 +173,10 @@ export function DataBreachWorkspace({ domains, keySet, isAdmin }: { domains: str
             <ul className="mt-3 flex flex-wrap gap-2">
               {report.sources.map(s => (
                 <li key={s.id} title={s.message} className="rounded-full border border-slate-700 bg-[#060b16] px-3 py-1 text-xs text-slate-200">
-                  {SOURCE_LABEL[s.id]}: <strong>{STATUS_LABEL[s.status]}</strong>{s.records ? ` · ${s.records} catatan` : ""}
+                  {SOURCE_LABEL[s.id]}: <strong>{STATUS_LABEL[s.status]}</strong>
+                  {s.id === "lunar_infostealer"
+                    ? (s.status === "berhasil" || s.status === "tidak_ada_hasil") && ` · ${s.records} kejadian`
+                    : s.records > 0 && ` · ${s.records} catatan`}
                   <span className="block text-[11px] text-slate-400">{s.message}</span>
                 </li>
               ))}
@@ -165,7 +184,7 @@ export function DataBreachWorkspace({ domains, keySet, isAdmin }: { domains: str
             {report.capped ? <p className="mt-2 text-xs text-amber-200">Hasil dibatasi 5.000 catatan per sumber.</p> : null}
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-4">
+          {!aggregateOnly && <div className="grid gap-3 sm:grid-cols-4">
             {SEVERITIES.map(s => (
               <div key={s} className={`rounded-xl border bg-[#0b1220]/95 px-4 py-3 ${SEVERITY_STYLE[s].card}`}>
                 <SeverityBadge severity={s} />
@@ -173,7 +192,7 @@ export function DataBreachWorkspace({ domains, keySet, isAdmin }: { domains: str
                 <p className="text-xs text-slate-400">akun</p>
               </div>
             ))}
-          </div>
+          </div>}
 
           {report.generalActions.length ? (
             <div className="rounded-2xl border border-slate-800 bg-[#0b1220]/95 px-5 py-4">

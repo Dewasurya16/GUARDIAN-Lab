@@ -35,8 +35,8 @@ function BreachReportDocument({ view }: { view: BreachReportView }) {
     <section className="pr-section pr-keep">
       <h2 className="pr-h2"><span className="pr-no">01</span>Ringkasan</h2>
       <p className={`pr-lead br-conclusion${view.complete ? "" : " br-incomplete"}`}>{view.complete ? "✓ " : "! "}{view.conclusion}</p>
-      <dl className="pr-tiles br-tiles">{view.summary.map(s => <div key={s.severity} className="pr-tile">
-        <dt><Level severity={s.severity} /></dt><dd className="pr-num">{s.count} <small>akun</small></dd></div>)}</dl>
+      {view.summary.length > 0 && <dl className="pr-tiles br-tiles">{view.summary.map(s => <div key={s.severity} className="pr-tile">
+        <dt><Level severity={s.severity} /></dt><dd className="pr-num">{s.count} <small>akun</small></dd></div>)}</dl>}
     </section>
 
     <section className="pr-section">
@@ -51,8 +51,8 @@ function BreachReportDocument({ view }: { view: BreachReportView }) {
     </section>
 
     <section className="pr-section">
-      <h2 className="pr-h2"><span className="pr-no">03</span>Daftar temuan <small>{view.findings.length + view.omitted} akun · kata sandi disamarkan</small></h2>
-      {view.findings.length ? <table className="pr-table br-findings">
+      <h2 className="pr-h2"><span className="pr-no">03</span>Daftar temuan {!view.aggregateOnly && <small>{view.findings.length + view.omitted} akun · kata sandi disamarkan</small>}</h2>
+      {view.aggregateOnly ? <p className="pr-note">Pencarian Lunar tidak menyediakan detail per akun.</p> : view.findings.length ? <table className="pr-table br-findings">
         <thead><tr><th>Akun</th><th>Bahaya</th><th>Data bocor</th><th>Kata sandi</th><th>Sistem / sumber</th><th>Terakhir</th></tr></thead>
         <tbody>{view.findings.map(f => <tr key={f.account}>
           <td><b className="br-account">{f.account}</b>{f.name ? <><br />{f.name}</> : null}{f.phoneMasked ? <><br /><span className="br-mono">{f.phoneMasked}</span></> : null}</td>
@@ -70,8 +70,8 @@ function BreachReportDocument({ view }: { view: BreachReportView }) {
     <section className="pr-section pr-keep">
       <h2 className="pr-h2"><span className="pr-no">04</span>Sumber &amp; keterbatasan</h2>
       <table className="pr-table br-sources">
-        <thead><tr><th>Sumber</th><th>Status</th><th className="pr-r">Catatan</th><th>Keterangan</th></tr></thead>
-        <tbody>{view.sources.map(s => <tr key={s.label}><td>{s.label}</td><td>{s.status}</td><td className="pr-r pr-num">{s.records}</td><td>{s.message}</td></tr>)}</tbody>
+        <thead><tr><th>Sumber</th><th>Status</th><th className="pr-r">{view.aggregateOnly ? "Kejadian" : "Catatan"}</th><th>Keterangan</th></tr></thead>
+        <tbody>{view.sources.map(s => <tr key={s.label}><td>{s.label}</td><td>{s.status}</td><td className="pr-r pr-num">{s.records ?? "—"}</td><td>{s.message}</td></tr>)}</tbody>
       </table>
       <ul className="br-limits">{view.limits.map(l => <li key={l}>{l}</li>)}</ul>
     </section>

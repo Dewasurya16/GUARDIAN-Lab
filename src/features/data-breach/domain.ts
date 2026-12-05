@@ -2,9 +2,8 @@ import { domainToASCII } from "node:url";
 import { parse } from "tldts";
 
 /**
- * A SOC Analyst searches only the institution's own domains (`BREACH_DOMAINS`) and their subdomains. An
- * Admin SOC may search any organisation's domain without editing the environment; the audit log marks
- * those searches as unlisted.
+ * With OsintCat, a SOC Analyst can search only configured domains (`BREACH_DOMAINS`) and their
+ * subdomains. The audit log marks searches outside that list as unlisted.
  */
 
 const HOSTNAME = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
