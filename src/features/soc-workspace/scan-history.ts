@@ -1,4 +1,6 @@
 import crypto from "node:crypto";
+import { fileFinding, shouldAutoFile } from "@/features/cases/file-finding";
+import { summarizeScanJob } from "@/features/scan-history/summarize";
 import { appendSimulationScanJob } from "@/features/soc-workspace/sim-store";
 import { isSupabaseConfigured } from "@/lib/db/connection-mode";
 import type { Json } from "@/lib/db/database.types";
@@ -30,14 +32,7 @@ export function toHistoryJobId(queueName: string, jobId: string | number | undef
   return /^\d+$/.test(raw) ? `${queueName}:${raw}` : raw;
 }
 
-/**
- * Writes a finished scan to `scan_jobs` (Supabase) or the local simulation store and
- * returns the new row's id. Returns null instead of throwing: history is supplementary
- * and must never turn a completed scan into an error response.
- */
-export async function recordCompletedScanJob(
-  input: CompletedScanJobInput,
-): Promise<{ id: string } | null> {
+async function saveHistoryRow(input: CompletedScanJobInput): Promise<{ id: string } | null> {
   const completedAt = input.completedAt ?? new Date().toISOString();
   const startedAt = input.startedAt ?? completedAt;
 
@@ -93,4 +88,30 @@ export async function recordCompletedScanJob(
     );
     return null;
   }
+}
+
+/**
+ * Writes a finished scan to `scan_jobs` (Supabase) or the local simulation store and
+ * returns the new row's id, then files high and critical findings into cases.
+ * Returns null instead of throwing: history is supplementary and must never turn a
+ * completed scan into an error response. A failed filing only leaves a log line.
+ */
+export async function recordCompletedScanJob(
+  input: CompletedScanJobInput,
+): Promise<{ id: string } | null> {
+  const saved = await saveHistoryRow(input);
+  if (!saved) return null;
+
+  const summary = summarizeScanJob(input);
+  if (shouldAutoFile(summary)) {
+    try {
+      await fileFinding({ scanJobId: saved.id, summary, actorId: input.requestedBy, manual: false });
+    } catch (err) {
+      historyLogger.warn(
+        { module: input.module, scanJobId: saved.id, errorMessage: err instanceof Error ? err.message : String(err) },
+        "Failed to file finding into a case",
+      );
+    }
+  }
+  return saved;
 }

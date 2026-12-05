@@ -4,6 +4,12 @@ const mocks = vi.hoisted(() => ({
   supabaseConfigured: false,
   insertResult: { data: { id: "row-1" } as { id: string } | null, error: null as { message: string } | null },
   appendSimulationScanJob: vi.fn(() => ({ id: "sim-1" })),
+  fileFinding: vi.fn(async () => ({ caseId: "case-1", created: true })),
+}));
+
+vi.mock("@/features/cases/file-finding", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/features/cases/file-finding")>()),
+  fileFinding: mocks.fileFinding,
 }));
 
 vi.mock("@/lib/db/connection-mode", () => ({ isSupabaseConfigured: () => mocks.supabaseConfigured }));
@@ -29,6 +35,36 @@ beforeEach(() => {
   mocks.supabaseConfigured = false;
   mocks.insertResult = { data: { id: "row-1" }, error: null };
   mocks.appendSimulationScanJob.mockClear();
+  mocks.fileFinding.mockReset();
+  mocks.fileFinding.mockResolvedValue({ caseId: "case-1", created: true });
+});
+
+const dangerous = {
+  ...input,
+  payload: { scanType: "qr_link", url: "https://a.bank-x-login.com/1" },
+  result: { qrReport: { inputUrl: "https://a.bank-x-login.com/1", finalUrl: "https://a.bank-x-login.com/1", verdict: "malicious", riskScore: 92 } },
+};
+
+describe("recordCompletedScanJob filing into cases", () => {
+  it("files a dangerous finding automatically with the saved row id", async () => {
+    expect(await recordCompletedScanJob(dangerous)).toEqual({ id: "sim-1" });
+    expect(mocks.fileFinding).toHaveBeenCalledWith({
+      scanJobId: "sim-1",
+      summary: expect.objectContaining({ indicator: "bank-x-login.com", severity: "critical" }),
+      actorId: "u1",
+      manual: false,
+    });
+  });
+
+  it("does not file harmless findings", async () => {
+    await recordCompletedScanJob(input);
+    expect(mocks.fileFinding).not.toHaveBeenCalled();
+  });
+
+  it("keeps the history row when filing fails", async () => {
+    mocks.fileFinding.mockRejectedValue(new Error("db down"));
+    expect(await recordCompletedScanJob(dangerous)).toEqual({ id: "sim-1" });
+  });
 });
 
 describe("recordCompletedScanJob", () => {
