@@ -73,6 +73,12 @@ export function conclusionFor(sources: SourceResult[], accounts: number, capped 
     ...(capped ? ["hasil dibatasi 5.000 catatan per sumber"] : []),
   ];
   const found = accounts ? `Ditemukan ${accounts} akun terdampak.` : "";
+  const exposure = sources.find(s => s.id === "lunar_infostealer");
+  if (!gaps.length && exposure) {
+    return { complete: true, text: exposure.records
+      ? `Lunar mencatat ${exposure.records} kejadian paparan infostealer dalam 12 bulan terakhir.`
+      : "Lunar tidak mencatat kejadian paparan infostealer dalam cakupannya selama 12 bulan terakhir; ini bukan bukti bahwa domain aman." };
+  }
   if (!gaps.length) return { complete: true, text: found || "Tidak ditemukan kebocoran untuk domain ini." };
   return { complete: false, text: `${found ? `${found} ` : ""}Hasil belum lengkap: ${gaps.join(", ")}. Jangan simpulkan aman.` };
 }

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ auth: vi.fn(), lookup: vi.fn(), audit: vi.fn() }));
 vi.mock("@/lib/auth/session", () => ({ getCurrentAnalystSession: mocks.auth }));
@@ -6,6 +6,7 @@ vi.mock("@/features/soc-workspace/repository", () => ({ getSocWorkspaceRepositor
 vi.mock("@/lib/tools/osintcat-breach", () => ({ fetchDomainLeaks: mocks.lookup }));
 import { POST } from "@/app/api/modules/data-breach/route";
 import { POST as EXPORT } from "@/app/api/modules/data-breach/export/route";
+import { buildBreachReportView } from "@/features/data-breach/report-view";
 
 const PASSWORD = "Rahasia!2024";
 let user = 0;
@@ -25,6 +26,7 @@ beforeEach(() => {
     breachRows: [{ email: "budi@instansi.go.id", password: PASSWORD, source_db: "Leak 2024" }], stealerRows: [], capped: false,
   });
 });
+afterEach(() => vi.unstubAllGlobals());
 
 describe("data breach search route", () => {
   it.each([["unauthenticated", 401], ["inactive", 403]])("rejects %s sessions before any lookup", async (status, code) => {
@@ -63,13 +65,16 @@ describe("data breach search route", () => {
       metadata: expect.objectContaining({ actorRole: "admin", listed: false }) });
   });
 
-  it("refuses a public suffix even for an admin", async () => {
+  it.each(["osintcat", "lunar"])("refuses a public suffix in %s mode even for an admin", async mode => {
+    const lunarFetch = vi.fn();
+    vi.stubGlobal("fetch", lunarFetch);
     mocks.auth.mockResolvedValue({ status: "authenticated", session: { userId: `admin-${++user}`, role: "admin" } });
-    for (const domain of ["go.id", "co.id"]) expect((await POST(request({ domain }))).status).toBe(422);
+    for (const domain of ["go.id", "co.id"]) expect((await POST(request({ domain, mode }))).status).toBe(422);
     expect(mocks.lookup).not.toHaveBeenCalled();
+    expect(lunarFetch).not.toHaveBeenCalled();
   });
 
-  it("refuses every real search when the list is empty", async () => {
+  it("refuses an analyst's OsintCat search when the list is empty", async () => {
     process.env.BREACH_DOMAINS = "";
     const response = await POST(request({ domain: "instansi.go.id" }));
     expect(response.status).toBe(403);
@@ -122,6 +127,63 @@ describe("data breach search route", () => {
     const body = await response.json();
     expect(body.data).toMatchObject({ demo: true, domain: "instansi.example" });
     expect(mocks.lookup).not.toHaveBeenCalled();
+  });
+
+  it("uses only Lunar in free mode and retains only the aggregate infostealer count", async () => {
+    const lunarFetch = vi.fn().mockResolvedValue(Response.json({
+      domain: "mail.instansi.go.id", status: "REPORT_READY",
+      report: { summary: { total_events: 30, infostealer_events: 8 }, extra: "should-not-leave-provider" },
+    }));
+    vi.stubGlobal("fetch", lunarFetch);
+    const response = await POST(request({ domain: "Mail.Instansi.GO.ID", mode: "lunar" }));
+    expect(response.status).toBe(200);
+    const payload = await response.text();
+    expect(payload).not.toContain("should-not-leave-provider");
+    expect(lunarFetch).toHaveBeenCalledOnce();
+    const [url, options] = lunarFetch.mock.calls[0]!;
+    expect(String(url)).toBe("https://api.lunarcyber.com/domain-exposure?domain=mail.instansi.go.id");
+    expect(options.headers).toEqual({ accept: "application/json" });
+    expect(mocks.lookup).not.toHaveBeenCalled();
+
+    const { data } = JSON.parse(payload);
+    expect(data).toMatchObject({ complete: true, findings: [], sources: [{ id: "lunar_infostealer", records: 8 }] });
+    expect(data.conclusion).toContain("8 kejadian");
+    expect(buildBreachReportView(data, "SOC")).toMatchObject({ aggregateOnly: true, summary: [], sources: [{ records: 8 }] });
+    expect(mocks.audit.mock.calls[0]?.[0].metadata).toMatchObject({ mode: "lunar", accounts: 0, sources: [{ id: "lunar_infostealer", records: 8 }] });
+  });
+
+  it.each(["soc_analyst", "admin"])("lets %s use Lunar without a domain list or OsintCat key", async role => {
+    process.env.BREACH_DOMAINS = "";
+    delete process.env.OSINTCAT_API_KEY;
+    const domain = "outside.example.com";
+    const lunarFetch = vi.fn().mockResolvedValue(Response.json({
+      domain, status: "REPORT_READY", report: { summary: { infostealer_events: 3 } },
+    }));
+    vi.stubGlobal("fetch", lunarFetch);
+    mocks.auth.mockResolvedValue({ status: "authenticated", session: { userId: `user-${++user}`, role } });
+
+    const response = await POST(request({ domain, mode: "lunar" }));
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).data).toMatchObject({
+      domain, complete: true, findings: [], sources: [{ id: "lunar_infostealer", records: 3 }],
+    });
+    expect(lunarFetch).toHaveBeenCalledOnce();
+    expect(mocks.lookup).not.toHaveBeenCalled();
+    expect(mocks.audit.mock.calls[0]?.[0]).toMatchObject({
+      action: "data_breach_search_executed", resourceId: domain,
+      metadata: { actorRole: role, mode: "lunar", listed: false, accounts: 0 },
+    });
+  });
+
+  it.each([
+    ["GENERATING_REPORT", undefined, "diproses"],
+    ["REPORT_READY", { summary: { total_events: 8 } }, "gangguan"],
+  ])("does not render a zero count for an unavailable Lunar result (%s)", async (status, report, expectedStatus) => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ domain: "instansi.go.id", status, report })));
+    const { data } = await (await POST(request({ domain: "instansi.go.id", mode: "lunar" }))).json();
+    expect(data).toMatchObject({ complete: false, sources: [{ status: expectedStatus }] });
+    expect(buildBreachReportView(data, "SOC").sources[0]?.records).toBeNull();
   });
 });
 

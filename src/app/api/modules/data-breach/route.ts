@@ -8,19 +8,21 @@ import { buildBreachReport } from "@/features/data-breach/report";
 import type { BreachReport, SourceResult } from "@/features/data-breach/types";
 import { getSocWorkspaceRepository } from "@/features/soc-workspace/repository";
 import { createChildLogger } from "@/lib/logger";
+import { fetchInfostealerExposure } from "@/lib/tools/lunar-infostealer";
 import { fetchDomainLeaks } from "@/lib/tools/osintcat-breach";
 import { checkAnalyst, errorResponse } from "./access";
 
 export const runtime = "nodejs";
 
 /**
- * Data Breach search. Only the institution's domains (BREACH_DOMAINS) are searched; results are masked
- * by buildBreachReport before they leave the server, and the audit log keeps counts, never accounts.
+ * Lunar returns aggregate exposure counts. OsintCat checks domain scope by role and masks findings
+ * before returning them. The audit log keeps counts, never accounts.
  */
 
 const RequestSchema = z.object({
   domain: z.string().trim().max(253).default(""),
   demo: z.boolean().default(false),
+  mode: z.enum(["osintcat", "lunar"]).default("osintcat"),
 });
 const LIMIT = 3;
 const WINDOW_MS = 10 * 60_000;
@@ -68,32 +70,42 @@ export async function POST(request: Request) {
       if (!domain || !isOrganisationDomain(domain)) {
         return errorResponse(422, "VALIDATION_ERROR", "Masukkan domain instansi yang valid, misalnya instansi.go.id (bukan akhiran umum seperti go.id).", requestId);
       }
-      // A SOC Analyst is held to BREACH_DOMAINS; an Admin SOC may search any organisation's domain.
+      const { mode } = parsed.data;
       listed = isAllowedDomain(domain, parseAllowedDomains(process.env.BREACH_DOMAINS));
-      if (!listed && session.role !== "admin") {
-        try { await audit({ actorId: session.userId, action: "data_breach_search_refused", domain, metadata: { actorRole: session.role, reason: "domain_not_allowed" } }); }
+      if (mode === "osintcat" && !listed && session.role !== "admin") {
+        try { await audit({ actorId: session.userId, action: "data_breach_search_refused", domain, metadata: { actorRole: session.role, mode, reason: "domain_not_allowed" } }); }
         catch { createChildLogger({ route: "/api/modules/data-breach", requestId }).warn("Data breach audit storage unavailable"); }
-        return errorResponse(403, "DOMAIN_NOT_ALLOWED", "Domain ini tidak terdaftar sebagai domain instansi. Minta Admin SOC menjalankan pencarian ini atau menambahkannya ke BREACH_DOMAINS.", requestId);
+        return errorResponse(403, "DOMAIN_NOT_ALLOWED",
+          "Domain ini tidak terdaftar sebagai domain instansi. Minta Admin SOC menjalankan pencarian ini atau menambahkannya ke BREACH_DOMAINS.",
+          requestId);
       }
 
       const now = Date.now();
       const previous = limits.get(session.userId);
       const limit = previous && previous.resetAt > now ? previous : { count: 0, resetAt: now + WINDOW_MS };
       if (limit.count >= LIMIT) {
-        return errorResponse(429, "RATE_LIMITED", "Maksimal tiga pencarian per 10 menit, untuk menjaga kuota OsintCat. Coba lagi nanti.", requestId,
+        return errorResponse(429, "RATE_LIMITED", "Maksimal tiga pencarian per 10 menit. Coba lagi nanti.", requestId,
           { "Retry-After": String(Math.ceil((limit.resetAt - now) / 1000)) });
       }
       if (limits.size >= 1024) for (const [id, entry] of limits) if (entry.resetAt <= now) limits.delete(id);
       limit.count++;
       limits.set(session.userId, limit);
 
-      const leaks = await fetchDomainLeaks(domain, { apiKey: process.env.OSINTCAT_API_KEY });
-      report = reportFrom(domain, false, leaks.sources, leaks.breachRows, leaks.stealerRows, leaks.capped);
+      if (mode === "lunar") {
+        const exposure = await fetchInfostealerExposure(domain);
+        report = buildBreachReport({ domain, demo: false, sources: [exposure], records: [], capped: false });
+        if (exposure.records > 0) {
+          report.generalActions.push("Periksa telemetri endpoint dan log autentikasi instansi untuk memvalidasi indikasi paparan infostealer.");
+        }
+      } else {
+        const leaks = await fetchDomainLeaks(domain, { apiKey: process.env.OSINTCAT_API_KEY });
+        report = reportFrom(domain, false, leaks.sources, leaks.breachRows, leaks.stealerRows, leaks.capped);
+      }
     }
 
     try {
       await audit({ actorId: session.userId, action: "data_breach_search_executed", domain: report.domain, metadata: {
-        actorRole: session.role, demo: report.demo, ...(listed === undefined ? {} : { listed }), reportId: report.id, accounts: report.findings.length, counts: report.counts,
+        actorRole: session.role, demo: report.demo, ...(listed === undefined ? {} : { listed, mode: parsed.data.mode }), reportId: report.id, accounts: report.findings.length, counts: report.counts,
         complete: report.complete, capped: report.capped, sources: sourceSummary(report.sources),
       } });
     } catch {

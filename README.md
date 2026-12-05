@@ -113,7 +113,8 @@
    - Recorded audio, speech and page content go to Aivene.
 
 7. **Data Breach (`/dashboard/modules/data-breach`)**
-   - A SOC Analyst enters one of the institution's domains: only domains in `BREACH_DOMAINS` and their subdomains are searched, and any other domain is refused and audited. An Admin SOC may search any organisation's domain without editing the environment (not a bare public suffix such as `go.id`); the audit marks those searches as unlisted.
+   - Lunar returns aggregate exposure counts for valid organisation domains without an API key or an entry in `BREACH_DOMAINS`.
+   - For OsintCat, a SOC Analyst can search only domains in `BREACH_DOMAINS` and their subdomains. An Admin SOC can also search unlisted organisation domains. The audit records refused and unlisted searches. Neither mode accepts a bare public suffix such as `go.id`.
    - Two OsintCat sources per search (`OSINTCAT_API_KEY`, scope `osint:read`):
      - breach databases: e-mail, username, password or hash, name, phone and the breach name;
      - infostealer logs and combo lists: login URL, username, password and the date it was stolen.
