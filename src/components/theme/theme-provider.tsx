@@ -9,12 +9,12 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { flushSync } from "react-dom";
 import {
   CONTRAST_STORAGE_KEY,
   TEXTURE_STORAGE_KEY,
   THEME_MATERIAL_META,
   THEME_STORAGE_KEY,
-  computeRadialRevealRadius,
   getThemeMetaColor,
   isEditableTargetElement,
   parseThemeContrast,
@@ -27,6 +27,8 @@ import {
   type ThemeTexture,
   type ThemeTransitionOrigin,
 } from "@/components/theme/theme-config";
+
+export const THEME_SNAP_EVENT = "guardians-theme-snap";
 
 export type {
   GuardiansTheme,
@@ -103,71 +105,37 @@ function writeDocumentAttributes(
   syncMetaThemeColor(theme);
 }
 
+function dispatchThemeSnap(theme: GuardiansTheme) {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent(THEME_SNAP_EVENT, { detail: { theme } }));
+}
+
 function applyThemeWithTransition(
   theme: GuardiansTheme,
   preference: ThemePreference,
   contrast: ThemeContrast,
   texture: ThemeTexture,
   animate: boolean,
-  origin?: ThemeTransitionOrigin,
+  commitReactState?: () => void,
 ) {
   const root = document.documentElement;
   const reducedMotion =
     typeof window !== "undefined" &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
   const doc = document as ViewTransitionDocument;
-  const themeChanged = root.dataset.theme !== theme;
 
-  if (
-    animate &&
-    themeChanged &&
-    origin &&
-    !reducedMotion &&
-    typeof doc.startViewTransition === "function"
-  ) {
-    const radius = computeRadialRevealRadius(
-      origin.x,
-      origin.y,
-      window.innerWidth,
-      window.innerHeight,
-    );
-    root.style.setProperty("--theme-reveal-x", `${Math.round(origin.x)}px`);
-    root.style.setProperty("--theme-reveal-y", `${Math.round(origin.y)}px`);
-    root.style.setProperty("--theme-reveal-radius", `${radius}px`);
-    root.classList.add("theme-radial-transition");
-
+  if (animate && !reducedMotion && typeof doc.startViewTransition === "function") {
     try {
-      const transition = doc.startViewTransition(() => {
+      doc.startViewTransition(() => {
         writeDocumentAttributes(theme, preference, contrast, texture);
+        if (commitReactState) {
+          flushSync(commitReactState);
+        }
+        dispatchThemeSnap(theme);
       });
-
-      transition.ready
-        .then(() => {
-          root.animate(
-            {
-              clipPath: [
-                `circle(0px at ${Math.round(origin.x)}px ${Math.round(origin.y)}px)`,
-                `circle(${radius}px at ${Math.round(origin.x)}px ${Math.round(origin.y)}px)`,
-              ],
-            },
-            {
-              duration: 420,
-              easing: "cubic-bezier(0.22, 1, 0.36, 1)",
-              pseudoElement: "::view-transition-new(root)",
-            },
-          );
-        })
-        .catch(() => undefined);
-
-      transition.finished
-        .catch(() => undefined)
-        .finally(() => {
-          root.classList.remove("theme-radial-transition");
-        });
       return;
     } catch {
-      root.classList.remove("theme-radial-transition");
+      // Fall through cleanly if another transition is active or interrupted.
     }
   }
 
@@ -176,13 +144,18 @@ function applyThemeWithTransition(
       window.clearTimeout(themeTransitionTimer);
     }
     root.classList.add("theme-transitioning");
+    writeDocumentAttributes(theme, preference, contrast, texture);
+    commitReactState?.();
     themeTransitionTimer = window.setTimeout(() => {
       root.classList.remove("theme-transitioning");
       themeTransitionTimer = null;
-    }, 260);
+    }, 280);
+    return;
   }
 
   writeDocumentAttributes(theme, preference, contrast, texture);
+  commitReactState?.();
+  dispatchThemeSnap(theme);
 }
 
 function safeStorageSet(key: string, value: string) {
@@ -303,15 +276,14 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setPreference = useCallback(
-    (nextPref: ThemePreference, origin?: ThemeTransitionOrigin) => {
+    (nextPref: ThemePreference, _origin?: ThemeTransitionOrigin) => {
+      void _origin;
       const systemDark =
         typeof window !== "undefined" &&
         window.matchMedia("(prefers-color-scheme: dark)").matches;
       const nextResolved = resolveThemePreference(nextPref, systemDark);
       const { contrast: curContrast, texture: curTexture } = latestRef.current;
 
-      setPreferenceState(nextPref);
-      setThemeState(nextResolved);
       safeStorageSet(THEME_STORAGE_KEY, nextPref);
       applyThemeWithTransition(
         nextResolved,
@@ -319,7 +291,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         curContrast,
         curTexture,
         true,
-        origin,
+        () => {
+          setPreferenceState(nextPref);
+          setThemeState(nextResolved);
+        },
       );
 
       const meta = THEME_MATERIAL_META[nextResolved];
@@ -359,9 +334,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     (nextContrast: ThemeContrast) => {
       const { theme: curTheme, preference: curPref, texture: curTexture } =
         latestRef.current;
-      setContrastState(nextContrast);
       safeStorageSet(CONTRAST_STORAGE_KEY, nextContrast);
-      applyThemeWithTransition(curTheme, curPref, nextContrast, curTexture, true);
+      applyThemeWithTransition(curTheme, curPref, nextContrast, curTexture, true, () => {
+        setContrastState(nextContrast);
+      });
       showToast(
         nextContrast === "high" ? "Kontras Baca: Tinggi" : "Kontras Baca: Standar",
         nextContrast === "high"

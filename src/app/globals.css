@@ -23,9 +23,18 @@
   --radius-lg: 8px;
 }
 
+@property --scrim-color {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #f5f6f4;
+}
+
 /* Light Mode — Mineral Paper & Deep Forest (Editorial Minimalist) */
 :root,
 html[data-theme="light"] {
+  --scrim-color: #f5f6f4;
+  --theme-duration: 280ms;
+  --theme-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --bg-base: #f5f6f4;
   --bg-surface: #ffffff;
   --bg-surface-subtle: #edf0ec;
@@ -85,6 +94,7 @@ html[data-theme="light"] {
 
 /* Dark Mode — Raw Iron / Dark Basalt / Muted Terracotta */
 html[data-theme="dark"] {
+  --scrim-color: #141312;
   --bg-base: #141312;
   --bg-surface: #201e1c;
   --bg-surface-subtle: #1a1816;
@@ -174,7 +184,10 @@ body {
   overflow-x: hidden;
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
   scrollbar-width: thin;
-  transition: background-color 220ms ease, color 220ms ease;
+  transition:
+    background-color var(--theme-duration) var(--theme-ease),
+    color var(--theme-duration) var(--theme-ease),
+    --scrim-color var(--theme-duration) var(--theme-ease);
 }
 
 * {
@@ -201,32 +214,42 @@ body {
   background-color: var(--text-secondary);
 }
 
-/* Silky synchronized theme cross-fade applied briefly on theme toggle */
+/* Lightweight fallback cross-fade (only when View Transitions API is unavailable) */
 html.theme-transitioning,
-html.theme-transitioning *,
-html.theme-transitioning *::before,
-html.theme-transitioning *::after {
+html.theme-transitioning body,
+html.theme-transitioning header,
+html.theme-transitioning aside,
+html.theme-transitioning main,
+html.theme-transitioning section,
+html.theme-transitioning article,
+html.theme-transitioning footer,
+html.theme-transitioning button,
+html.theme-transitioning a {
   transition:
-    background-color 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    color 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    fill 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    stroke 240ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+    background-color 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 260ms cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
-/* Tactile radial curtain reveal via View Transitions API */
-::view-transition-old(root),
-::view-transition-new(root) {
+/* GPU-composited 60/120fps soft optical cross-dissolve (zero per-element repaint) */
+@keyframes theme-dissolve-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+::view-transition-old(root) {
   animation: none;
   mix-blend-mode: normal;
-}
-
-html.theme-radial-transition::view-transition-old(root) {
   z-index: 1;
 }
 
-html.theme-radial-transition::view-transition-new(root) {
+::view-transition-new(root) {
+  animation: theme-dissolve-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  mix-blend-mode: normal;
   z-index: 2;
 }
 
@@ -717,14 +740,16 @@ html[data-theme="light"] [class*="bg-[#070d19]"] {
     0 4px 12px -4px rgba(22, 24, 23, 0.04) !important;
 }
 
-/* Lighter readability scrim on Hero/Login so 3D sculpture stays crisp on mineral paper */
-html[data-theme="light"] [class*="from-[#040710]"] {
+/* Smoothly animated Hero & Login readability scrim via registered @property --scrim-color */
+html[data-theme="light"] [class*="from-[#040710]"],
+html[data-theme="dark"] [class*="from-[#040710]"] {
   background-image: linear-gradient(
     to right,
-    rgba(245, 246, 244, 0.92) 0%,
-    rgba(245, 246, 244, 0.56) 52%,
-    rgba(245, 246, 244, 0.06) 100%
+    color-mix(in srgb, var(--scrim-color) 93%, transparent) 0%,
+    color-mix(in srgb, var(--scrim-color) 57%, transparent) 53%,
+    color-mix(in srgb, var(--scrim-color) 7%, transparent) 100%
   ) !important;
+  transition: --scrim-color var(--theme-duration) var(--theme-ease);
 }
 
 /* Crisp form inputs & selects so fields stay clearly defined on pure white cards */
@@ -853,16 +878,6 @@ html[data-theme="dark"] select:focus,
 html[data-theme="dark"] textarea:focus {
   border-color: #b24f3f !important;
   box-shadow: 0 0 0 3px rgba(178, 79, 63, 0.22) !important;
-}
-
-/* Warm Raw Iron readability scrim on Dark Mode Hero & Login (replaces cold blue-black) */
-html[data-theme="dark"] [class*="from-[#040710]"] {
-  background-image: linear-gradient(
-    to right,
-    rgba(20, 19, 18, 0.94) 0%,
-    rgba(20, 19, 18, 0.58) 54%,
-    rgba(20, 19, 18, 0.08) 100%
-  ) !important;
 }
 
 /* Sculpted hover highlight on interactive dark cards */

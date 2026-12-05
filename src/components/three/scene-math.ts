@@ -88,3 +88,15 @@ export function clampPointerParallax(
     rotY: Number((clampedX * limit).toFixed(4)),
   };
 }
+
+/**
+ * Frame-rate-independent exponential smoothing factor for silky 3D theme transitions.
+ * Clamps deltaMs to avoid visual jumps after background tab suspension.
+ */
+export function computeSmoothBlendFactor(deltaMs: number, speed = 6.2): number {
+  if (!Number.isFinite(deltaMs) || deltaMs <= 0 || !Number.isFinite(speed) || speed <= 0) {
+    return 0;
+  }
+  const clampedSeconds = Math.min(deltaMs, 100) / 1000;
+  return 1 - Math.exp(-clampedSeconds * speed);
+}

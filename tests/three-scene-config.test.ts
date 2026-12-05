@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   clampPointerParallax,
+  computeSmoothBlendFactor,
   createOrbitalModuleNodes,
 } from "@/components/three/scene-math";
 
@@ -31,5 +32,21 @@ describe("Three.js Tactical Scene Math (src/components/three/scene-math.ts)", ()
 
     const safeNan = clampPointerParallax(Number.NaN, Number.POSITIVE_INFINITY, 0.35);
     expect(safeNan).toEqual({ rotX: 0, rotY: 0 });
+  });
+
+  it("computes bounded exponential blend factors for frame-rate-independent 3D theme transitions", () => {
+    const step20ms = computeSmoothBlendFactor(20, 6.2);
+    expect(step20ms).toBeGreaterThan(0.08);
+    expect(step20ms).toBeLessThan(0.18);
+
+    // Clamps giant background-tab wake spikes to 100ms
+    expect(computeSmoothBlendFactor(5000, 6.2)).toBeCloseTo(
+      computeSmoothBlendFactor(100, 6.2),
+      6,
+    );
+
+    expect(computeSmoothBlendFactor(0)).toBe(0);
+    expect(computeSmoothBlendFactor(-16)).toBe(0);
+    expect(computeSmoothBlendFactor(Number.NaN)).toBe(0);
   });
 });

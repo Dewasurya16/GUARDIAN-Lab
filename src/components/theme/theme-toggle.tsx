@@ -156,14 +156,40 @@ export function ThemeToggle({ compact = false }: { compact?: boolean }) {
     };
   }, [panelOpen]);
 
-  const activeGlyph =
-    activePref === "system" ? (
-      <SystemGlyph />
-    ) : isLight ? (
-      <SunGlyph />
-    ) : (
-      <MoonGlyph />
-    );
+  const activeGlyph = (
+    <span
+      aria-hidden="true"
+      className="relative inline-flex h-4 w-4 shrink-0 items-center justify-center"
+    >
+      <span
+        className={`absolute inset-0 inline-flex items-center justify-center transition-all duration-300 ease-out ${
+          activePref !== "system" && isLight
+            ? "scale-100 rotate-0 opacity-100"
+            : "scale-50 -rotate-90 opacity-0"
+        }`}
+      >
+        <SunGlyph />
+      </span>
+      <span
+        className={`absolute inset-0 inline-flex items-center justify-center transition-all duration-300 ease-out ${
+          activePref !== "system" && !isLight
+            ? "scale-100 rotate-0 opacity-100"
+            : "scale-50 rotate-90 opacity-0"
+        }`}
+      >
+        <MoonGlyph />
+      </span>
+      <span
+        className={`absolute inset-0 inline-flex items-center justify-center transition-all duration-300 ease-out ${
+          activePref === "system"
+            ? "scale-100 rotate-0 opacity-100"
+            : "scale-50 rotate-45 opacity-0"
+        }`}
+      >
+        <SystemGlyph />
+      </span>
+    </span>
+  );
 
   const activeLabel =
     activePref === "system" ? "Auto" : isLight ? "Light" : "Dark";
