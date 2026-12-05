@@ -212,7 +212,7 @@ describe("runAssistant actions", () => {
     const deps = agent("x");
     expect((await runAssistant("buka tab riwayat", [], deps, tabsPage)).press).toEqual({ id: "c1", label: "Riwayat", confirm: false });
     expect((await runAssistant("pindah ke tab antrean", [], deps, tabsPage)).press).toEqual({ id: "c3", label: "Antrean Aktif", confirm: false });
-    // Without the word "tab", a control on this page wins over a page with the same keyword (Log Audit: "riwayat").
+    // Without the word "tab", a control on this page wins over a page with the same keyword (Riwayat Scan: "riwayat").
     expect((await runAssistant("buka riwayat", [], deps, tabsPage)).press?.id).toBe("c1");
     expect(deps.respond).not.toHaveBeenCalled();
   });

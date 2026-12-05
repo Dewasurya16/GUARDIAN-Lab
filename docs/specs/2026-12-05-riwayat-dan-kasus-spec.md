@@ -79,7 +79,7 @@ Alasan memakai ulang `incidents`: kolom `code`, `title`, `severity`, `status`, `
 ### Endpoint
 | Method & path | Auth | Validasi |
 |---|---|---|
-| `GET /api/modules/jobs?module&severity&limit` | analyst login | Zod: `module` enum, `severity` enum, `limit` 1 sampai 200 (default 50) |
+| `GET /api/modules/jobs?module&severity&limit` | analyst login | Zod: `module` enum, `severity` enum, `limit` 1 sampai 200 (default 20, dipakai panel riwayat di halaman modul) |
 | `GET /api/cases?status&limit` | analyst login | Zod: `status` enum kasus, `limit` 1 sampai 100 |
 | `POST /api/cases` body `{ scanJobId }` | analyst login, same-origin | Zod: UUID. `404` jika scan tidak ada, `409` jika scan sudah punya kasus |
 | `GET /api/cases/[id]` | analyst login | Zod: UUID |

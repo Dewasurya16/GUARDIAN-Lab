@@ -10,9 +10,10 @@ import { AiAssistant } from "@/components/assistant/ai-assistant";
 
 const CORE_NAV_ITEMS = [
   { href: "/dashboard", label: "Ringkasan SOC", code: "01", exact: true },
-  { href: "/dashboard/audit-logs", label: "Log Audit", code: "02", exact: false },
-  { href: "/dashboard/telegram", label: "Telegram Bot", code: "03", exact: false },
-  { href: "/dashboard/mcp", label: "Akses MCP", code: "04", exact: false },
+  { href: "/dashboard/riwayat", label: "Riwayat Scan", code: "02", exact: false },
+  { href: "/dashboard/audit-logs", label: "Log Audit", code: "03", exact: false },
+  { href: "/dashboard/telegram", label: "Telegram Bot", code: "04", exact: false },
+  { href: "/dashboard/mcp", label: "Akses MCP", code: "05", exact: false },
 ] as const;
 
 interface ModuleNavItem {
