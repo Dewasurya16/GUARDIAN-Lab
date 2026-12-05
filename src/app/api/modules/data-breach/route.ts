@@ -71,14 +71,8 @@ export async function POST(request: Request) {
         return errorResponse(422, "VALIDATION_ERROR", "Masukkan domain instansi yang valid, misalnya instansi.go.id (bukan akhiran umum seperti go.id).", requestId);
       }
       const { mode } = parsed.data;
+      // Record whether the queried organisation domain is listed in BREACH_DOMAINS for audit visibility.
       listed = isAllowedDomain(domain, parseAllowedDomains(process.env.BREACH_DOMAINS));
-      if (mode === "osintcat" && !listed && session.role !== "admin") {
-        try { await audit({ actorId: session.userId, action: "data_breach_search_refused", domain, metadata: { actorRole: session.role, mode, reason: "domain_not_allowed" } }); }
-        catch { createChildLogger({ route: "/api/modules/data-breach", requestId }).warn("Data breach audit storage unavailable"); }
-        return errorResponse(403, "DOMAIN_NOT_ALLOWED",
-          "Domain ini tidak terdaftar sebagai domain instansi. Minta Admin SOC menjalankan pencarian ini atau menambahkannya ke BREACH_DOMAINS.",
-          requestId);
-      }
 
       const now = Date.now();
       const previous = limits.get(session.userId);
@@ -98,7 +92,7 @@ export async function POST(request: Request) {
           report.generalActions.push("Periksa telemetri endpoint dan log autentikasi instansi untuk memvalidasi indikasi paparan infostealer.");
         }
       } else {
-        const leaks = await fetchDomainLeaks(domain, { apiKey: process.env.OSINTCAT_API_KEY });
+        const leaks = await fetchDomainLeaks(domain, { apiKey: process.env.OSINTCAT_API_KEY?.trim() });
         report = reportFrom(domain, false, leaks.sources, leaks.breachRows, leaks.stealerRows, leaks.capped);
       }
     }

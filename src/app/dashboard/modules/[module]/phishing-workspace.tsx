@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/state-views";
 import type { OsintPhishingResult } from "@/features/osint-phishing/types";
 import type { AiScanSummary } from "@/lib/ai/scan-summarizer";
+import { downloadPhishingOfficialPdf } from "@/lib/reports/official-pdf";
 import type { OsintExternalIntel } from "@/lib/tools/threat-intel-enrichment";
 
 interface PhishingApiResponse {
@@ -73,11 +74,10 @@ export function PhishingWorkspace({ queueName }: { queueName: string }) {
   const [fromAddress, setFromAddress] = useState("");
   const [replyToAddress, setReplyToAddress] = useState("");
   const [returnPath, setReturnPath] = useState("");
-  const [spfResult, setSpfResult] = useState<"pass" | "fail" | "softfail" | "unknown">("unknown");
-  const [dkimResult, setDkimResult] = useState<"pass" | "fail" | "unknown">("unknown");
-  const [dmarcResult, setDmarcResult] = useState<"pass" | "fail" | "unknown">("unknown");
 
   const [loading, setLoading] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<PhishingApiResponse | null>(null);
   const prefilled = useAssistantPrefill(params => {
@@ -111,6 +111,7 @@ export function PhishingWorkspace({ queueName }: { queueName: string }) {
     activeAbortRef.current = controller;
 
     setError(null);
+    setPdfError(null);
     setResult(null);
     setLoading(true);
 
@@ -226,9 +227,9 @@ export function PhishingWorkspace({ queueName }: { queueName: string }) {
       from: fromAddress,
       replyTo: replyToAddress,
       returnPath,
-      spf: spfResult,
-      dkim: dkimResult,
-      dmarc: dmarcResult,
+      spf: "unknown",
+      dkim: "unknown",
+      dmarc: "unknown",
     });
   }
 
@@ -247,9 +248,6 @@ export function PhishingWorkspace({ queueName }: { queueName: string }) {
     setFromAddress(demoFrom);
     setReplyToAddress(demoReplyTo);
     setReturnPath("");
-    setSpfResult("fail");
-    setDkimResult("fail");
-    setDmarcResult("fail");
 
     await executePhishingCheck({
       target: demoUrl,
@@ -277,9 +275,6 @@ export function PhishingWorkspace({ queueName }: { queueName: string }) {
     setFromAddress(demoEmail);
     setReplyToAddress("");
     setReturnPath("");
-    setSpfResult("unknown");
-    setDkimResult("unknown");
-    setDmarcResult("unknown");
 
     await executePhishingCheck({
       target: demoEmail,
@@ -291,6 +286,27 @@ export function PhishingWorkspace({ queueName }: { queueName: string }) {
       dkim: "unknown",
       dmarc: "unknown",
     });
+  }
+
+  async function handleExportPdf() {
+    if (!result || exportingPdf) return;
+    setPdfError(null);
+    setExportingPdf(true);
+    try {
+      await downloadPhishingOfficialPdf({
+        analysis: result.analysis,
+        externalIntel: result.externalIntel ?? null,
+        aiSummary: result.aiSummary ?? null,
+      });
+    } catch (err) {
+      setPdfError(
+        err instanceof Error
+          ? err.message
+          : "Gagal menyusun dokumen PDF resmi. Silakan coba lagi.",
+      );
+    } finally {
+      setExportingPdf(false);
+    }
   }
 
   function handleExportJson() {
@@ -391,9 +407,6 @@ export function PhishingWorkspace({ queueName }: { queueName: string }) {
   );
   const hasAuthHeaders = Boolean(
     (emailInfo?.authFailures.length ?? 0) > 0 ||
-      spfResult !== "unknown" ||
-      dkimResult !== "unknown" ||
-      dmarcResult !== "unknown" ||
       (inputMode === "raw" && /authentication-results:|received-spf:/i.test(rawEmailText)),
   );
 
@@ -603,70 +616,6 @@ export function PhishingWorkspace({ queueName }: { queueName: string }) {
                   />
                 </div>
               </div>
-
-              <div className="grid gap-3 sm:grid-cols-3">
-                <div>
-                  <label
-                    htmlFor="phish-spf"
-                    className="block text-xs font-semibold text-slate-300"
-                  >
-                    Hasil SPF
-                  </label>
-                  <select
-                    id="phish-spf"
-                    value={spfResult}
-                    onChange={(e) =>
-                      setSpfResult(e.target.value as "pass" | "fail" | "softfail" | "unknown")
-                    }
-                    className="mt-1 block min-h-11 w-full rounded-lg border border-slate-700 bg-[#060b16] px-3 py-2 text-sm text-white"
-                  >
-                    <option value="unknown">Tidak Diketahui</option>
-                    <option value="pass">PASS</option>
-                    <option value="softfail">SOFTFAIL</option>
-                    <option value="fail">FAIL</option>
-                  </select>
-                </div>
-                <div>
-                  <label
-                    htmlFor="phish-dkim"
-                    className="block text-xs font-semibold text-slate-300"
-                  >
-                    Hasil DKIM
-                  </label>
-                  <select
-                    id="phish-dkim"
-                    value={dkimResult}
-                    onChange={(e) =>
-                      setDkimResult(e.target.value as "pass" | "fail" | "unknown")
-                    }
-                    className="mt-1 block min-h-11 w-full rounded-lg border border-slate-700 bg-[#060b16] px-3 py-2 text-sm text-white"
-                  >
-                    <option value="unknown">Tidak Diketahui</option>
-                    <option value="pass">PASS</option>
-                    <option value="fail">FAIL</option>
-                  </select>
-                </div>
-                <div>
-                  <label
-                    htmlFor="phish-dmarc"
-                    className="block text-xs font-semibold text-slate-300"
-                  >
-                    Hasil DMARC
-                  </label>
-                  <select
-                    id="phish-dmarc"
-                    value={dmarcResult}
-                    onChange={(e) =>
-                      setDmarcResult(e.target.value as "pass" | "fail" | "unknown")
-                    }
-                    className="mt-1 block min-h-11 w-full rounded-lg border border-slate-700 bg-[#060b16] px-3 py-2 text-sm text-white"
-                  >
-                    <option value="unknown">Tidak Diketahui</option>
-                    <option value="pass">PASS</option>
-                    <option value="fail">FAIL</option>
-                  </select>
-                </div>
-              </div>
             </div>
           </div>
         ) : (
@@ -755,19 +704,32 @@ export function PhishingWorkspace({ queueName }: { queueName: string }) {
               <button
                 type="button"
                 onClick={handleExportJson}
-                className="inline-flex min-h-11 items-center rounded-lg border border-slate-700 px-3 text-xs font-semibold text-slate-200 transition hover:border-slate-500 hover:text-white"
+                className="inline-flex min-h-11 items-center rounded-lg border border-slate-700 px-3 text-xs font-semibold text-slate-200 transition hover:border-teal-400 hover:text-white focus-visible:outline-2 focus-visible:outline-teal-300/80"
               >
                 Unduh JSON
               </button>
               <button
                 type="button"
+                disabled={exportingPdf}
+                onClick={() => void handleExportPdf()}
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-sky-400/50 bg-sky-950/60 px-3.5 text-xs font-bold text-sky-200 transition hover:bg-sky-950/90 focus-visible:outline-2 focus-visible:outline-sky-300/80 disabled:opacity-60"
+              >
+                {exportingPdf ? <ButtonSpinner /> : null}
+                <span>{exportingPdf ? "Menyusun PDF..." : "Unduh PDF Resmi"}</span>
+              </button>
+              <button
+                type="button"
                 onClick={handleExportMarkdown}
-                className="inline-flex min-h-11 items-center rounded-lg border border-slate-700 bg-slate-900 px-3 text-xs font-bold text-slate-100 transition hover:border-slate-500 hover:text-white"
+                className="inline-flex min-h-11 items-center rounded-lg border border-teal-500/45 bg-teal-950/60 px-3 text-xs font-bold text-teal-200 transition hover:bg-teal-900/70 focus-visible:outline-2 focus-visible:outline-teal-300/80"
               >
                 Unduh Laporan (.md)
               </button>
             </div>
           </div>
+
+          {pdfError ? (
+            <ErrorStatePanel title="Gagal mengunduh PDF resmi" message={pdfError} />
+          ) : null}
 
           {/* Persistent Verdict & Score Header */}
           <div
