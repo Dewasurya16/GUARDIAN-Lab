@@ -43,7 +43,7 @@ function speakShared(key: string, text: string, model: string, voice: string): P
   return audio;
 }
 
-/** Nara's voice: the reply text spoken by the TTS model (gemini-3.8-flash-lite-tts), as WAV. */
+/** Nara's voice: the reply text spoken by the configured TTS model, as WAV. */
 export async function POST(request: Request) {
   const guard = await guardAssistant(request, "speech", 40);
   if (!guard.ok) return guard.response;

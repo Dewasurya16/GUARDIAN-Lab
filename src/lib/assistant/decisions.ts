@@ -1,7 +1,7 @@
 import { assistantModels, createAiveneDecision, type DecisionQuestion } from "@/lib/ai/aivene";
 
 /**
- * Small yes/no and pick-one decisions for the voice assistant, made by the decision model (d1.3-ultra).
+ * Small yes/no and pick-one decisions for the voice assistant, made by the configured decision model.
  * The fast regexes in the client decide the obvious phrases; these run only when they do not match.
  * Every failure is the safe outcome: nothing approved, the session kept, dictated text typed.
  */

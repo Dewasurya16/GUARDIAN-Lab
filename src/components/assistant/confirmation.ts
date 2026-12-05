@@ -1,4 +1,4 @@
-/** Instant local reading of a spoken confirmation; anything unclear goes to the decision model (d1.3-ultra). */
+/** Instant local reading of a spoken confirmation; anything unclear goes to the decision model. */
 export const YES = /^(ya|iya|yes|oke|ok|lanjut|lanjutkan|jalankan|tekan|benar|betul|silakan|boleh)\b/i;
 export const NO = /^(tidak|nggak|ngga|enggak|engga|gak|ga|jangan|batal|batalkan|stop|cancel|bukan|nanti)\b/i;
 /** "tidak apa-apa / gak apa-apa, jalankan" is a yes in disguise: let the decision model read it. */

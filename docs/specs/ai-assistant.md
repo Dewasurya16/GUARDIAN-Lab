@@ -88,3 +88,10 @@ Bila pengguna berkata "jalankan/mulai" tetapi model lupa memanggil `run_feature`
 - 20 permintaan/menit per analis; pemeriksaan same-origin.
 
 Pengujian: `tests/assistant.test.ts` (28 tes). Uji live tambahan: pindah tab, mulai dikte catatan, ekspor laporan (konfirmasi), daftar tombol. Uji live Aivene 4 Des 2026: salam, simpan memori, salam dengan nama, isi kolom + run, "apa yang kamu ingat", navigasi, pamit (≈0,7–2,7 dtk per giliran). Pengenalan suara/text-to-speech belum diuji di browser nyata.
+
+```
+ASSISTANT_AGENT_MODEL=gpt-6-luna
+ASSISTANT_STT_MODEL=gemini-3.5-transcribe
+ASSISTANT_TTS_MODEL=gemini-3.8-flash-tts
+ASSISTANT_DECISION_MODEL=gemini-decision-1
+```
