@@ -251,7 +251,7 @@ function QueueDispatchWorkspace({
           fileName: fileName.trim(),
           fileSizeBytes,
           quarantineStorageKey: storageKey.trim(),
-          classification: "public_ioc",
+          classification: "internal_sensitive",
           enableClamAv: true,
           enableYara: true,
           allowExternalHashLookup: true,

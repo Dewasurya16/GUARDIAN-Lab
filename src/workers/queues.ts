@@ -34,6 +34,10 @@ export const DEFAULT_JOB_OPTIONS: JobsOptions = {
 
 const SHA256_REGEX = /^[a-fA-F0-9]{64}$/;
 
+// File and host data never leave the local model: the server decides, whatever the client sends,
+// so an old or tampered client cannot downgrade it to public_ioc and route it to a cloud model.
+const InternalOnlyClassification = DataClassificationSchema.optional().transform(() => "internal_sensitive" as const);
+
 const OsintJobPayloadSchema = z.object({
   module: z.literal("osint_phishing"),
   iocId: z.string().uuid().optional(),
@@ -50,7 +54,7 @@ const MalwareJobPayloadSchema = z.object({
   mimeType: z.string().trim().optional(),
   fileSizeBytes: z.number().int().positive(),
   quarantineStorageKey: z.string().trim().min(1).max(1024),
-  classification: DataClassificationSchema.default("internal_sensitive"),
+  classification: InternalOnlyClassification,
   enableClamAv: z.boolean().default(true),
   enableYara: z.boolean().default(true),
   allowExternalHashLookup: z.boolean().default(false),
@@ -95,7 +99,7 @@ const OsHardeningJobPayloadSchema = z.object({
     )
     .max(20)
     .default([]),
-  classification: DataClassificationSchema.default("internal_sensitive"),
+  classification: InternalOnlyClassification,
 });
 
 export const ScanJobPayloadSchema = z.union([

@@ -1,3 +1,4 @@
+import type { DataClassification } from "@/lib/schemas/security";
 import type { AssetProfile, OsFamily } from "@/features/os-hardening/types";
 
 export interface OsHardeningDemoPreset {
@@ -313,4 +314,12 @@ export function generateReadOnlyCollectorScript(
       "Unggah file guardians-snapshot-*.txt yang dihasilkan atau tempel isinya langsung ke GUARDIANS.",
     ],
   };
+}
+
+/** A request naming a real host or carrying failed controls from a scan describes an internal asset. */
+export function classifyScriptGenerationRequest(input: {
+  hostname?: string | null;
+  failedControls: readonly unknown[];
+}): DataClassification {
+  return input.hostname?.trim() || input.failedControls.length > 0 ? "internal_sensitive" : "public_ioc";
 }

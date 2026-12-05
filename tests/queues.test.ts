@@ -96,3 +96,29 @@ describe("BullMQ Security Queues (src/workers/queues.ts)", () => {
     );
   });
 });
+
+describe("server-side data classification lock", () => {
+  const malware = {
+    module: "malware_scan",
+    sha256: "c".repeat(64),
+    fileName: "gaji-2026.xlsx",
+    fileSizeBytes: 2048,
+    quarantineStorageKey: "quarantine/x.bin",
+  };
+  const osHardening = {
+    module: "os_hardening",
+    hostname: "srv-keuangan-01",
+    osVersion: "Ubuntu 24.04",
+    configSnapshot: "PermitRootLogin yes",
+  };
+
+  it("keeps malware and OS hardening data internal even when the client says public_ioc", () => {
+    expect(ScanJobPayloadSchema.parse({ ...malware, classification: "public_ioc" }).classification).toBe("internal_sensitive");
+    expect(ScanJobPayloadSchema.parse({ ...osHardening, classification: "public_ioc" }).classification).toBe("internal_sensitive");
+    expect(ScanJobPayloadSchema.parse(malware).classification).toBe("internal_sensitive");
+  });
+
+  it("still lets the client raise phishing data to internal_sensitive", () => {
+    expect(ScanJobPayloadSchema.parse({ module: "osint_phishing", target: "intranet.go.id", classification: "internal_sensitive" }).classification).toBe("internal_sensitive");
+  });
+});

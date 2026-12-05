@@ -10,6 +10,7 @@ import {
 } from "@/lib/ai/hybrid-router";
 import { getCurrentAnalystSession } from "@/lib/auth/session";
 import { createChildLogger } from "@/lib/logger";
+import { classifyScriptGenerationRequest } from "@/lib/tools/os-hardening-scripts";
 
 export const runtime = "nodejs";
 
@@ -200,7 +201,7 @@ export async function POST(request: Request) {
 
       const outcome = await executeWithHybridRouter(
         {
-          declaredClassification: "public_ioc",
+          declaredClassification: classifyScriptGenerationRequest(input),
           contentToInspect: promptPayload,
           runWithTarget: async (target) => {
             const model = createLanguageModelForTarget(target, routerConfig);
