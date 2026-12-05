@@ -74,7 +74,7 @@ export function PhishingForensicsPanel({
     {
       label: "Header SPF / DKIM / DMARC",
       done: hasAuthHeaders,
-      hint: hasAuthHeaders ? "Diverifikasi" : "Tempel .eml / isi SPF-DMARC",
+      hint: hasAuthHeaders ? "Diverifikasi" : "Tempel .eml / Show Original",
     },
     {
       label: "Subjek & Isi Pesan",

@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   buildMalwareOfficialPdf,
   buildOsHardeningOfficialPdf,
+  buildPhishingOfficialPdf,
 } from "@/lib/reports/official-pdf";
 import {
   extractDocumentMetadataForensics,
@@ -10,6 +11,10 @@ import {
 } from "@/lib/tools/file-forensics";
 import { runMalwareFileBufferScan } from "@/lib/tools/malware-scan";
 import { runOsHardeningAudit } from "@/lib/tools/os-hardening";
+import {
+  analyzeOsintPhishing,
+  applyExternalThreatIntelToAnalysis,
+} from "@/lib/tools/osint-phishing";
 
 function buildSyntheticPeBuffer(): Buffer {
   const buf = Buffer.alloc(1024, 0);
@@ -160,5 +165,109 @@ describe("Digital Forensics Engine (File & Host DFIR)", () => {
     expect(pdfHeader).toBe("%PDF-");
     expect(pdfBytes.byteLength).toBeGreaterThan(2000);
     expect(malwarePdfName).toMatch(/^GUARDIANS-Laporan-Malware-[a-f0-9]{12}\.pdf$/);
+  });
+
+  it("generates a valid official PDF binary for Phishing & Email scans (full & minimal payloads)", async () => {
+    const rawEml = [
+      'From: "HRD PT WinGlobal Logistics" <hr.winglobal.logistics@gmail.com>',
+      "Reply-To: konfirmasi@win-gl0bal-rekrutmen.xyz",
+      "Return-Path: <bounce@mailer-unknown.top>",
+      "Authentication-Results: mx.google.com; spf=fail; dkim=fail; dmarc=fail",
+      "Subject: Undangan Wawancara Kerja - Konfirmasi Dalam 24 Jam",
+      "",
+      'Harap segera konfirmasi panggilan interview melalui <a href="https://bit.ly/3fakehr">https://winglobal-logistics.com/karir</a>.',
+    ].join("\r\n");
+
+    const baseAnalysis = await analyzeOsintPhishing(
+      {
+        rawEmail: rawEml,
+        protectedBrands: ["instansi.go.id", "google.com"],
+        includeRdap: true,
+      },
+      {
+        dnsResolver: {
+          resolveA: vi.fn(async () => ["142.250.190.5"]),
+          resolveAAAA: vi.fn(async () => []),
+          resolveMx: vi.fn(async () => [{ exchange: "gmail-smtp-in.l.google.com", priority: 5 }]),
+          resolveTxt: vi.fn(async () => [["v=spf1 redirect=_spf.google.com"]]),
+        },
+        rdapClient: {
+          lookupDomain: vi.fn(async () => ({
+            registrar: "MarkMonitor Inc.",
+            registrationDate: "1995-08-13T04:00:00Z",
+            statuses: ["clientTransferProhibited"],
+          })),
+        },
+      },
+    );
+
+    const externalIntel = {
+      virusTotal: {
+        queried: true,
+        found: true,
+        malicious: 3,
+        suspicious: 1,
+        harmless: 65,
+      },
+      urlhaus: {
+        queried: true,
+        found: true,
+        threat: "phishing_payload",
+        urlStatus: "online",
+        tags: ["phishing", "bec"],
+      },
+      sourcesUsed: ["virustotal_v3", "urlhaus_abuse_ch"],
+      sourcesSkipped: [],
+    };
+
+    const fullAnalysis = applyExternalThreatIntelToAnalysis(baseAnalysis, externalIntel);
+
+    const { doc: fullPdf, fileName: fullPdfName } = await buildPhishingOfficialPdf({
+      analysis: fullAnalysis,
+      externalIntel,
+      aiSummary: {
+        summary: "Terdeteksi percobaan phising rekrutmen BEC dengan spoofing Reply-To dan kegagalan SPF/DKIM/DMARC.",
+        recommendedActions: [
+          "Blokir alamat pengirim dan domain balasan pada Email Gateway.",
+          "Lakukan hunting log email penerima menggunakan kueri KQL pada SIEM.",
+        ],
+        provider: "groq",
+        modelName: "openai/gpt-oss-120b",
+        fallbackUsed: false,
+      },
+    });
+
+    const fullBytes = fullPdf.output("arraybuffer");
+    expect(Buffer.from(fullBytes).subarray(0, 5).toString("ascii")).toBe("%PDF-");
+    expect(fullBytes.byteLength).toBeGreaterThan(2000);
+    expect(fullPdf.getNumberOfPages()).toBeGreaterThanOrEqual(1);
+    expect(fullPdfName).toBe("GUARDIANS-Laporan-Phising-hr.winglobal.logistics_gmail.com.pdf");
+
+    const minimalAnalysis = await analyzeOsintPhishing(
+      {
+        target: "http://192.0.2.45/login.php",
+        includeRdap: false,
+      },
+      {
+        dnsResolver: {
+          resolveA: vi.fn(async () => []),
+          resolveAAAA: vi.fn(async () => []),
+          resolveMx: vi.fn(async () => []),
+          resolveTxt: vi.fn(async () => []),
+        },
+        rdapClient: { lookupDomain: vi.fn(async () => null) },
+      },
+    );
+
+    const { doc: minPdf, fileName: minPdfName } = await buildPhishingOfficialPdf({
+      analysis: minimalAnalysis,
+      externalIntel: null,
+      aiSummary: null,
+    });
+
+    const minBytes = minPdf.output("arraybuffer");
+    expect(Buffer.from(minBytes).subarray(0, 5).toString("ascii")).toBe("%PDF-");
+    expect(minBytes.byteLength).toBeGreaterThan(2000);
+    expect(minPdfName).toBe("GUARDIANS-Laporan-Phising-192.0.2.45.pdf");
   });
 });

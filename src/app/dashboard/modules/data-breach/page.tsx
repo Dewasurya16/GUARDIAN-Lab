@@ -11,5 +11,5 @@ export default async function DataBreachPage() {
   const domains = parseAllowedDomains(process.env.BREACH_DOMAINS);
   const check = await getCurrentAnalystSession();
   const isAdmin = check.status === "authenticated" && check.session.role === "admin";
-  return <DataBreachWorkspace domains={domains} keySet={!!process.env.OSINTCAT_API_KEY} isAdmin={isAdmin} />;
+  return <DataBreachWorkspace domains={domains} keySet={!!process.env.OSINTCAT_API_KEY?.trim()} isAdmin={isAdmin} />;
 }

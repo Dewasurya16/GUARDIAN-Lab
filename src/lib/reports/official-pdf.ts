@@ -4,10 +4,15 @@ import type { CommandBriefing } from "@/features/command-center/briefing";
 import type { CommandStats } from "@/features/command-center/stats";
 import { SCAN_MODULE_LABEL } from "@/features/scan-history/labels";
 import type { OsHardeningReport } from "@/features/os-hardening/types";
+import type {
+  OsintPhishingResult,
+  PhishingScoreFactor,
+} from "@/features/osint-phishing/types";
 import { VERDICT_TEXT } from "@/features/qr-phishing/labels";
 import type { QrLinkReport, QrSourceResult } from "@/features/qr-phishing/types";
 import type { AiScanSummary } from "@/lib/ai/scan-summarizer";
 import type { MalwareScanReport } from "@/lib/tools/malware-scan";
+import type { OsintExternalIntel } from "@/lib/tools/threat-intel-enrichment";
 
 const PAGE_W = 210;
 const PAGE_H = 297;
@@ -1281,5 +1286,418 @@ export async function buildSummaryOfficialPdf({ stats, summary, briefing }: Summ
 
 export async function downloadSummaryOfficialPdf(input: SummaryPdfInput): Promise<void> {
   const { doc, fileName } = await buildSummaryOfficialPdf(input);
+  doc.save(fileName);
+}
+
+const PHISHING_SCORE_CATEGORY_LABELS: Record<PhishingScoreFactor["category"], string> = {
+  sender: "PENGIRIM",
+  header: "HEADER AUTH",
+  content: "KONTEN",
+  domain: "DOMAIN",
+  url: "URL",
+  threat_intel: "THREAT INTEL",
+};
+
+function computeShortRefHex(seed: string): string {
+  // Dual FNV-1a 32-bit hash keeps reference IDs deterministic in both browser and Node runtimes.
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (let i = 0; i < seed.length; i += 1) {
+    const ch = seed.charCodeAt(i);
+    h1 ^= ch;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= ch + i;
+    h2 = Math.imul(h2, 0x85ebca6b);
+  }
+  const part1 = (h1 >>> 0).toString(16).padStart(8, "0");
+  const part2 = (h2 >>> 0).toString(16).padStart(8, "0");
+  return `${part1}${part2}`.slice(0, 12).toUpperCase();
+}
+
+function truncatePdfTitle(value: string, maxLength: number): string {
+  if (value.length <= maxLength) return value;
+  return `${value.slice(0, Math.max(4, maxLength - 3))}...`;
+}
+
+export async function buildPhishingOfficialPdf(params: {
+  analysis: OsintPhishingResult;
+  externalIntel?: OsintExternalIntel | null;
+  aiSummary: AiScanSummary | null;
+}): Promise<{ doc: jsPDF; fileName: string }> {
+  const { analysis, externalIntel = null, aiSummary } = params;
+  const { JsPDF, autoTable } = await loadPdfModules();
+  const doc = new JsPDF({ orientation: "portrait", unit: "mm", format: "a4" }) as JsPdfWithAutoTable;
+
+  const email = analysis.emailAssessment;
+  const displayTarget =
+    email?.fromAddress ||
+    analysis.etldPlusOne ||
+    analysis.normalizedDomain ||
+    analysis.target.replace(/^https?:\/\//i, "");
+  const refSeed = `${analysis.target}|${email?.fromAddress ?? ""}|${email?.subject ?? ""}|${analysis.verdict}|${analysis.riskScore}`;
+  const evidenceId = `EVD-PHISH-${computeShortRefHex(refSeed)}`;
+  const generatedAt = formatDateId(new Date());
+
+  let y = drawDocumentHeader(doc, {
+    kicker: "GUARDIANS SOC - Laporan Teknis Deteksi Phising & Forensik Email",
+    title: `Laporan Analisis Phising: ${truncatePdfTitle(displayTarget, 36)}`,
+    subtitle: `Verdict: ${analysis.verdict.toUpperCase()} | Skor Risiko: ${analysis.riskScore}/100 | Analisis Phising & Forensik Email`,
+    documentId: evidenceId,
+    generatedAt,
+  });
+
+  // 1. Rincian Identitas Target & Autentikasi Email
+  y = drawSectionTitle(doc, y, "1", "Rincian Identitas Target & Autentikasi Email");
+  const domainLabelParts: string[] = [
+    pdfText(analysis.etldPlusOne ?? analysis.normalizedDomain),
+  ];
+  if (analysis.subdomain) {
+    domainLabelParts.push(`Subdomain: ${pdfText(analysis.subdomain)}`);
+  }
+  if (email?.isFreeWebmail) {
+    domainLabelParts.push("Webmail Publik (bukan domain korporat)");
+  }
+
+  const identityRows: Array<[string, string]> = [
+    ["Target Pemeriksaan", pdfText(analysis.target)],
+    ["Verdict & Skor Risiko", `${analysis.verdict.toUpperCase()} (${analysis.riskScore} / 100)`],
+    ["Domain Utama (eTLD+1)", domainLabelParts.join(" | ")],
+  ];
+
+  if (analysis.blockedBySsrfGuard) {
+    identityRows.push([
+      "Status SSRF Guard",
+      `DIBLOKIR (${pdfText(analysis.blockReason, "Target mengarah ke jaringan internal/privat")})`,
+    ]);
+  }
+
+  if (email) {
+    identityRows.push([
+      "Pengirim (From)",
+      `${pdfText(email.fromAddress, "Tidak tersedia")}${
+        email.displayName ? ` | Display Name: ${pdfText(email.displayName)}` : ""
+      }`,
+    ]);
+    if (email.subject) {
+      identityRows.push(["Subjek Email", pdfText(email.subject)]);
+    }
+
+    const replyParts: string[] = [];
+    if (email.replyToAddress) replyParts.push(`Reply-To: ${email.replyToAddress}`);
+    if (email.returnPathAddress) replyParts.push(`Return-Path: ${email.returnPathAddress}`);
+    if (email.replyToMismatch || email.returnPathMismatch) {
+      replyParts.push("[DOMAIN TIDAK COCOK]");
+    }
+    identityRows.push([
+      "Reply-To / Return-Path",
+      replyParts.length > 0 ? pdfText(replyParts.join(" | ")) : "Sama dengan pengirim / Tidak diisi",
+    ]);
+
+    const authFlags: string[] = [];
+    if (email.freemailImpersonation) authFlags.push("BEC / Freemail Impersonation");
+    if (email.displayNameSpoofing) authFlags.push("Display Name Spoofing");
+    if (email.disposableEmailDetected) authFlags.push("Disposable Email");
+    if (email.authFailures.length > 0) {
+      authFlags.push(...email.authFailures.map((f) => f.toUpperCase()));
+    }
+    identityRows.push([
+      "Sinyal Identitas & Auth",
+      authFlags.length > 0 ? pdfText(authFlags.join(" | ")) : "Tidak ada anomali header terdeteksi",
+    ]);
+
+    identityRows.push([
+      "Konfigurasi DNS Email",
+      email.isFreeWebmail
+        ? "Webmail Publik (SPF/DMARC mengikuti penyedia webmail)"
+        : email.domainEmailAuth
+          ? `SPF: ${email.domainEmailAuth.hasSpf ? "ADA" : "TIDAK"} | DMARC: ${email.domainEmailAuth.hasDmarc ? "ADA" : "TIDAK"} | MX: ${email.domainEmailAuth.hasMx ? "ADA" : "TIDAK"}`
+          : "DNS tidak merespons / tidak diperiksa",
+    ]);
+
+    identityRows.push([
+      "Tautan & Lampiran",
+      `Tautan terekstrak: ${email.extractedUrlCount} | Hash lampiran: ${email.attachmentHashCount}`,
+    ]);
+  }
+
+  identityRows.push([
+    "Deteksi Typosquatting",
+    analysis.typosquatting.isSuspected
+      ? pdfText(
+          `TERDETEKSI (Mirip: ${analysis.typosquatting.matchedBrand ?? "-"}${
+            analysis.typosquatting.editDistance !== null
+              ? `, Edit Distance: ${analysis.typosquatting.editDistance}`
+              : ""
+          }${
+            analysis.typosquatting.signals.length > 0
+              ? ` | Sinyal: ${analysis.typosquatting.signals.join(", ")}`
+              : ""
+          })`,
+        )
+      : "Tidak terdeteksi",
+  ]);
+
+  autoTable(doc, {
+    ...baseTableOptions(y),
+    head: [["Atribut Pemeriksaan", "Nilai Rincian"]],
+    body: identityRows,
+    columnStyles: {
+      0: { cellWidth: 52, fontStyle: "bold" },
+      1: { cellWidth: "auto" },
+    },
+  });
+  y = (doc.lastAutoTable?.finalY ?? y) + 6;
+
+  // 2. Rincian Analisis AI SOC & Rekomendasi Aksi
+  y = drawSectionTitle(doc, y, "2", "Rincian Analisis AI SOC & Rekomendasi Aksi");
+  y = drawParagraph(
+    doc,
+    y,
+    aiSummary?.summary ??
+      `Target ${analysis.target} menghasilkan verdict ${analysis.verdict.toUpperCase()} dengan skor risiko ${analysis.riskScore}/100 berdasarkan pemeriksaan indikator phising, domain, dan autentikasi email.`,
+  );
+  if (aiSummary && aiSummary.recommendedActions.length > 0) {
+    y = drawParagraph(doc, y, "Tindakan yang Direkomendasikan:", { bold: true, fontSize: 8.3 });
+    aiSummary.recommendedActions.forEach((act, idx) => {
+      y = drawParagraph(doc, y, `${idx + 1}. ${act}`, { fontSize: 8.1, indentMm: 3 });
+    });
+  }
+
+  // 3. Rincian Intelijen Ancaman Eksternal & Infrastruktur Domain
+  y = drawSectionTitle(doc, y, "3", "Rincian Intelijen Ancaman Eksternal & Infrastruktur Domain");
+  const vtStatus = !externalIntel || !externalIntel.virusTotal.queried
+    ? "TIDAK DIPERIKSA"
+    : externalIntel.virusTotal.found
+      ? externalIntel.virusTotal.malicious > 0
+        ? "TERDETEKSI"
+        : "AMAN"
+      : externalIntel.virusTotal.error
+        ? "PERLU CEK"
+        : "TIDAK TERINDEKS";
+
+  const vtDetail = !externalIntel
+    ? "API eksternal tidak dikonsultasikan pada pemeriksaan ini."
+    : !externalIntel.virusTotal.queried
+      ? pdfText(
+          externalIntel.sourcesSkipped.find((s) => s.toLowerCase().includes("virustotal")) ??
+            "VIRUSTOTAL_API_KEY belum dikonfigurasi.",
+        )
+      : externalIntel.virusTotal.found
+        ? `Malicious: ${externalIntel.virusTotal.malicious} | Suspicious: ${externalIntel.virusTotal.suspicious} | Harmless: ${externalIntel.virusTotal.harmless}`
+        : pdfText(externalIntel.virusTotal.error ?? "Domain/IP belum tercatat pada VirusTotal.");
+
+  const urlhausStatus = !externalIntel || !externalIntel.urlhaus.queried
+    ? "TIDAK DIPERIKSA"
+    : externalIntel.urlhaus.found
+      ? "TERDETEKSI"
+      : externalIntel.urlhaus.error
+        ? "PERLU CEK"
+        : "BERSIH";
+
+  const urlhausDetail = !externalIntel
+    ? "API eksternal tidak dikonsultasikan pada pemeriksaan ini."
+    : externalIntel.urlhaus.found
+      ? `Ancaman: ${externalIntel.urlhaus.threat ?? "-"} | Status URL: ${externalIntel.urlhaus.urlStatus ?? "-"} | Tags: ${externalIntel.urlhaus.tags.join(", ") || "-"}`
+      : pdfText(externalIntel.urlhaus.error ?? "Tidak tercatat pada database URLhaus.");
+
+  const infraParts: string[] = [];
+  if (analysis.dns.a.length > 0) {
+    infraParts.push(`A: ${analysis.dns.a.slice(0, 4).join(", ")}`);
+  }
+  if (analysis.dns.mx.length > 0) {
+    infraParts.push(
+      `MX: ${analysis.dns.mx
+        .slice(0, 3)
+        .map((m) => `${m.exchange} (prio ${m.priority})`)
+        .join(", ")}`,
+    );
+  }
+  if (analysis.rdap?.registrar) {
+    infraParts.push(`Registrar: ${analysis.rdap.registrar}`);
+  }
+  if (analysis.rdap?.registrationDate) {
+    infraParts.push(`Terdaftar: ${analysis.rdap.registrationDate}`);
+  }
+
+  autoTable(doc, {
+    ...baseTableOptions(y),
+    head: [["Sumber Intelijen", "Status", "Rincian Temuan"]],
+    body: [
+      ["VirusTotal (Domain/IP)", vtStatus, vtDetail],
+      ["URLhaus (abuse.ch)", urlhausStatus, urlhausDetail],
+      [
+        "DNS & RDAP Domain",
+        infraParts.length > 0 ? "TERCATAT" : "TIDAK TERSEDIA",
+        infraParts.length > 0
+          ? pdfText(infraParts.join(" | "))
+          : "Data DNS/RDAP tidak tersedia pada pemeriksaan ini.",
+      ],
+    ],
+    columnStyles: {
+      0: { cellWidth: 42, fontStyle: "bold" },
+      1: { cellWidth: 28, fontStyle: "bold", halign: "center" },
+      2: { cellWidth: "auto" },
+    },
+    didParseCell: (data: {
+      section: string;
+      column: { index: number };
+      cell: { text: string[]; styles: { textColor?: [number, number, number] } };
+    }) => {
+      if (data.section === "body" && data.column.index === 1) {
+        const col = getStatusColor(data.cell.text.join(" "));
+        if (col) data.cell.styles.textColor = col;
+      }
+    },
+  });
+  y = (doc.lastAutoTable?.finalY ?? y) + 6;
+
+  let secNum = 4;
+
+  // Rincian Bobot Skor Risiko
+  const scoreBreakdown = analysis.scoreBreakdown ?? [];
+  if (scoreBreakdown.length > 0) {
+    y = drawSectionTitle(
+      doc,
+      y,
+      String(secNum),
+      `Rincian Bobot Skor Risiko (${analysis.riskScore}/100)`,
+    );
+    secNum += 1;
+    autoTable(doc, {
+      ...baseTableOptions(y),
+      head: [["Kategori", "Faktor Indikator Terpicu", "Bobot"]],
+      body: scoreBreakdown.map((factor) => [
+        PHISHING_SCORE_CATEGORY_LABELS[factor.category] ?? factor.category.toUpperCase(),
+        pdfText(factor.label),
+        `+${factor.points}`,
+      ]),
+      columnStyles: {
+        0: { cellWidth: 32, fontStyle: "bold" },
+        1: { cellWidth: "auto" },
+        2: { cellWidth: 20, font: "courier", fontStyle: "bold", halign: "center" },
+      },
+      didParseCell: (data: {
+        section: string;
+        column: { index: number };
+        cell: { styles: { textColor?: [number, number, number] } };
+      }) => {
+        if (data.section === "body" && data.column.index === 2) {
+          data.cell.styles.textColor = STATUS_FAIL;
+        }
+      },
+    });
+    y = (doc.lastAutoTable?.finalY ?? y) + 6;
+  }
+
+  // Temuan Indikator Phising & Tautan Terekstrak
+  const findingRows: Array<[string, string]> = [
+    ...analysis.warnings.map((w): [string, string] => ["Indikator Phising", pdfText(w)]),
+    ...(email?.extractedUrls ?? []).map((u): [string, string] => ["Tautan dalam Email", pdfText(u)]),
+  ];
+  if (findingRows.length > 0) {
+    y = drawSectionTitle(
+      doc,
+      y,
+      String(secNum),
+      `Rincian Indikator Phising & Tautan Terekstrak (${findingRows.length} Temuan)`,
+    );
+    secNum += 1;
+    autoTable(doc, {
+      ...baseTableOptions(y),
+      head: [["Kategori", "Detail Temuan"]],
+      body: findingRows,
+      columnStyles: { 0: { cellWidth: 38, fontStyle: "bold" }, 1: { cellWidth: "auto" } },
+    });
+    y = (doc.lastAutoTable?.finalY ?? y) + 6;
+  }
+
+  // Pemetaan MITRE ATT&CK
+  const mitreTechniques = analysis.mitreTechniques ?? [];
+  if (mitreTechniques.length > 0) {
+    y = drawSectionTitle(
+      doc,
+      y,
+      String(secNum),
+      `Rincian Pemetaan MITRE ATT&CK (${mitreTechniques.length} Teknik)`,
+    );
+    secNum += 1;
+    autoTable(doc, {
+      ...baseTableOptions(y),
+      head: [["ID Teknik", "Taktik", "Nama Teknik", "Alasan Deteksi"]],
+      body: mitreTechniques.map((m) => [
+        pdfText(m.techniqueId),
+        pdfText(m.tactic),
+        pdfText(m.name),
+        pdfText(m.reason),
+      ]),
+      columnStyles: {
+        0: { cellWidth: 22, font: "courier", fontStyle: "bold" },
+        1: { cellWidth: 28 },
+        2: { cellWidth: 40, fontStyle: "bold" },
+        3: { cellWidth: "auto" },
+      },
+    });
+    y = (doc.lastAutoTable?.finalY ?? y) + 6;
+  }
+
+  // IOC Defanged
+  const defangedIocs = analysis.defangedIocs ?? [];
+  if (defangedIocs.length > 0) {
+    y = drawSectionTitle(
+      doc,
+      y,
+      String(secNum),
+      `Rincian IOC Defanged (${defangedIocs.length} Indikator)`,
+    );
+    secNum += 1;
+    autoTable(doc, {
+      ...baseTableOptions(y),
+      head: [["No", "Indikator IOC (Format Aman / Defanged)"]],
+      body: defangedIocs.map((ioc, idx) => [String(idx + 1), pdfText(ioc)]),
+      columnStyles: {
+        0: { cellWidth: 14, halign: "center", fontStyle: "bold" },
+        1: { cellWidth: "auto", font: "courier", fontSize: 7.4 },
+      },
+    });
+    y = (doc.lastAutoTable?.finalY ?? y) + 6;
+  }
+
+  // Lampiran Aturan Blokir Email Gateway & SIEM KQL
+  if (analysis.defenseRules) {
+    y = drawSectionTitle(
+      doc,
+      y,
+      String(secNum),
+      "Lampiran Aturan Blokir Email Gateway & SIEM KQL",
+    );
+    y = drawCodeBlock(
+      doc,
+      y,
+      "Aturan Blokir Email Gateway (terapkan setelah verifikasi SOC):",
+      analysis.defenseRules.emailGatewayRule,
+    );
+    drawCodeBlock(
+      doc,
+      y,
+      "Kueri SIEM / EDR KQL Hunting:",
+      analysis.defenseRules.siemKqlQuery,
+    );
+  }
+
+  stampCleanFooters(doc, evidenceId);
+  const safeSlug =
+    displayTarget
+      .replace(/[^a-zA-Z0-9.-]+/g, "_")
+      .replace(/^_+|_+$/g, "")
+      .slice(0, 40) || "target";
+  return { doc, fileName: `GUARDIANS-Laporan-Phising-${safeSlug}.pdf` };
+}
+
+export async function downloadPhishingOfficialPdf(params: {
+  analysis: OsintPhishingResult;
+  externalIntel?: OsintExternalIntel | null;
+  aiSummary: AiScanSummary | null;
+}): Promise<void> {
+  const { doc, fileName } = await buildPhishingOfficialPdf(params);
   doc.save(fileName);
 }
