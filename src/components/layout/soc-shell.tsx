@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { startGuardianPageLoader } from "@/components/theme/guardian-loader-script";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { DashboardAmbientCanvas } from "@/components/three/dashboard-ambient-canvas";
 import type { AnalystSession } from "@/lib/auth/session";
@@ -73,6 +74,7 @@ export function SocShell({ session, children }: SocShellProps) {
     setSigningOut(true);
     try {
       await fetch("/api/auth/logout", { method: "POST" });
+      startGuardianPageLoader();
       router.push("/login");
       router.refresh();
     } finally {

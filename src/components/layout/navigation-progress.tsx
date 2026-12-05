@@ -1,26 +1,19 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { usePathname } from "next/navigation";
-import { Gyro3DSpinner } from "@/components/ui/loader-3d";
+import { Suspense, useEffect, useRef } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import {
+  markGuardianPageLoaderReady,
+  startGuardianPageLoader,
+} from "@/components/theme/guardian-loader-script";
 
-/**
- * Thin top progress bar shown the instant an internal link is clicked, so slow
- * server-rendered dashboard pages (Supabase queries) never feel frozen.
- */
-export function NavigationProgress() {
+function RouteTransitionListener() {
   const pathname = usePathname();
-  const [phase, setPhase] = useState<"idle" | "loading" | "done">("idle");
-  const safetyTimerRef = useRef<number | null>(null);
+  const searchParams = useSearchParams();
+  const routeKey = `${pathname}?${searchParams.toString()}`;
+  const prevRouteRef = useRef<string | null>(null);
 
   useEffect(() => {
-    function clearSafetyTimer() {
-      if (safetyTimerRef.current !== null) {
-        window.clearTimeout(safetyTimerRef.current);
-        safetyTimerRef.current = null;
-      }
-    }
-
     function handleClick(event: MouseEvent) {
       if (event.defaultPrevented || event.button !== 0) return;
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -29,7 +22,9 @@ export function NavigationProgress() {
       if (!anchor || anchor.target === "_blank" || anchor.hasAttribute("download")) return;
 
       const href = anchor.getAttribute("href");
-      if (!href || href.startsWith("#") || href.startsWith("mailto:")) return;
+      if (!href || href.startsWith("#") || href.startsWith("mailto:") || href.startsWith("tel:")) {
+        return;
+      }
 
       let url: URL;
       try {
@@ -37,57 +32,51 @@ export function NavigationProgress() {
       } catch {
         return;
       }
+
       if (url.origin !== window.location.origin) return;
+      if (url.pathname.startsWith("/api/")) return;
       if (url.pathname === window.location.pathname && url.search === window.location.search) {
         return;
       }
 
-      setPhase("loading");
-      clearSafetyTimer();
-      safetyTimerRef.current = window.setTimeout(() => setPhase("idle"), 12_000);
+      startGuardianPageLoader();
+    }
+
+    function handlePopState() {
+      startGuardianPageLoader();
     }
 
     document.addEventListener("click", handleClick, true);
+    window.addEventListener("popstate", handlePopState);
     return () => {
       document.removeEventListener("click", handleClick, true);
-      clearSafetyTimer();
+      window.removeEventListener("popstate", handlePopState);
     };
   }, []);
 
   useEffect(() => {
-    setPhase((prev) => (prev === "loading" ? "done" : prev));
-    const timer = window.setTimeout(() => setPhase("idle"), 320);
-    return () => window.clearTimeout(timer);
-  }, [pathname]);
+    const changed = prevRouteRef.current !== null && prevRouteRef.current !== routeKey;
+    prevRouteRef.current = routeKey;
+    if (!changed) return;
 
-  if (phase === "idle") return null;
+    const rafId = window.requestAnimationFrame(() => {
+      markGuardianPageLoaderReady();
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [routeKey]);
 
+  return null;
+}
+
+/**
+ * Triggers the identical GUARDIAN WebGL powder loader on every client-side route
+ * transition (internal links, browser back/forward, and programmatic redirects)
+ * without duplicating shaders or mutating React-managed DOM nodes.
+ */
+export function NavigationProgress() {
   return (
-    <>
-      <div
-        role="progressbar"
-        aria-label="Memuat halaman"
-        aria-busy={phase === "loading"}
-        className="pointer-events-none fixed inset-x-0 top-0 z-[100] h-[2px] overflow-hidden bg-hairline"
-      >
-        <div
-          className={`h-full bg-terracotta ${
-            phase === "loading" ? "nav-progress-loading" : "nav-progress-done"
-          }`}
-        />
-      </div>
-
-      {phase === "loading" ? (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none fixed right-5 bottom-5 z-[100] flex items-center gap-2.5 rounded-full border border-hairline bg-surface px-3.5 py-2 text-ink"
-        >
-          <Gyro3DSpinner className="h-4 w-4 text-terracotta" />
-          <span className="font-mono-data text-[11px] font-semibold tracking-[0.14em] uppercase">
-            Memuat Ruang Kerja...
-          </span>
-        </div>
-      ) : null}
-    </>
+    <Suspense fallback={null}>
+      <RouteTransitionListener />
+    </Suspense>
   );
 }
