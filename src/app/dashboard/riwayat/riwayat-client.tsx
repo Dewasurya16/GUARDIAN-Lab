@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SeverityBadge } from "@/components/ui/badges";
-import { EmptyStatePanel, ErrorStatePanel, LoadingSkeletonRows } from "@/components/ui/state-views";
+import { ButtonSpinner, EmptyStatePanel, ErrorStatePanel, LoadingSkeletonRows } from "@/components/ui/state-views";
 import { toScanHistoryCsv } from "@/features/scan-history/csv";
 import { SCAN_MODULE_LABEL, VERDICT_LABEL, formatScanTime } from "@/features/scan-history/labels";
 import type { ScanSeverity, ScanSummary } from "@/features/scan-history/summarize";
@@ -13,6 +13,7 @@ interface HistoryRow {
   created_at: string;
   completed_at: string | null;
   caseId: string | null;
+  caseCode: string | null;
   summary: ScanSummary;
 }
 
@@ -36,7 +37,7 @@ const PAGE_SIZE = 100;
 const FIELD_CLASS = "mt-1 block min-h-11 w-full rounded-md border border-hairline bg-canvas px-3 py-2 text-sm text-ink";
 
 function downloadCsv(rows: HistoryRow[]) {
-  const csv = toScanHistoryCsv(rows.map((row) => ({ completedAt: row.completed_at, summary: row.summary, caseCode: null })));
+  const csv = toScanHistoryCsv(rows.map((row) => ({ completedAt: row.completed_at, summary: row.summary, caseCode: row.caseCode })));
   // The BOM makes Excel read the file as UTF-8.
   const blob = new Blob([`﻿${csv}`], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
@@ -54,6 +55,8 @@ export function RiwayatClient() {
   const [moduleFilter, setModuleFilter] = useState("");
   const [severityFilter, setSeverityFilter] = useState<"" | ScanSeverity>("");
   const inFlight = useRef<AbortController | null>(null);
+  const [filing, setFiling] = useState<string | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
 
   const fetchRows = useCallback(async () => {
     inFlight.current?.abort();
@@ -83,6 +86,48 @@ export function RiwayatClient() {
   }, [fetchRows]);
 
   const hasFilter = Boolean(moduleFilter || severityFilter);
+
+  async function fileAsCase(scanJobId: string) {
+    setFiling(scanJobId);
+    setFileError(null);
+    try {
+      const response = await fetch("/api/cases", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ scanJobId }),
+      });
+      const body = (await response.json().catch(() => ({}))) as { error?: { message?: string } };
+      // 409 means the scan was filed meanwhile; reloading shows its case.
+      if (!response.ok && response.status !== 409) throw new Error(body.error?.message ?? "Kasus gagal dibuat. Coba lagi.");
+      await fetchRows();
+    } catch (err) {
+      setFileError(err instanceof Error ? err.message : "Kasus gagal dibuat. Coba lagi.");
+    } finally {
+      setFiling(null);
+    }
+  }
+
+  function caseCell(row: HistoryRow) {
+    if (row.caseId) {
+      return (
+        <Link href={`/dashboard/kasus/${row.caseId}`} className="font-mono-data inline-flex min-h-11 items-center text-xs font-bold text-terracotta underline-offset-2 hover:underline">
+          {row.caseCode ?? "Lihat Kasus"}
+        </Link>
+      );
+    }
+    return (
+      <button
+        type="button"
+        onClick={() => void fileAsCase(row.id)}
+        disabled={filing !== null}
+        aria-label={`Jadikan kasus: ${row.summary.title}`}
+        className="btn-editorial-secondary inline-flex min-h-11 items-center gap-2 rounded-md px-3 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {filing === row.id ? <ButtonSpinner /> : null}
+        Jadikan Kasus
+      </button>
+    );
+  }
 
   return (
     <div className="space-y-5">
@@ -159,8 +204,13 @@ export function RiwayatClient() {
           <p className="font-mono-data text-xs text-stone" aria-live="polite">
             {rows.length} hasil{rows.length === PAGE_SIZE ? ` (menampilkan ${PAGE_SIZE} terbaru)` : ""}
           </p>
+          {fileError ? (
+            <p role="alert" className="rounded-md border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-4 py-3 text-sm text-[var(--status-danger-text)]">
+              {fileError}
+            </p>
+          ) : null}
 
-          <ul className="space-y-3 md:hidden">
+          <ul className="grid gap-3 md:grid-cols-2 xl:hidden">
             {rows.map((row) => (
               <li key={row.id} className="rounded-lg border border-hairline bg-surface p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -181,20 +231,22 @@ export function RiwayatClient() {
                     <dd className="font-mono-data text-ink">{formatScanTime(row.completed_at)}</dd>
                   </div>
                 </dl>
+                <div className="mt-2">{caseCell(row)}</div>
               </li>
             ))}
           </ul>
 
-          <div className="hidden overflow-hidden rounded-lg border border-hairline bg-surface md:block">
+          <div className="hidden overflow-hidden rounded-lg border border-hairline bg-surface xl:block">
             <table className="w-full table-fixed border-collapse text-left text-sm">
               <caption className="sr-only">Riwayat scan lintas modul</caption>
               <thead>
                 <tr className="border-b border-hairline bg-canvas text-xs font-semibold text-stone uppercase">
-                  <th scope="col" className="w-40 px-4 py-3">Selesai</th>
-                  <th scope="col" className="w-36 px-4 py-3">Modul</th>
+                  <th scope="col" className="w-36 px-4 py-3">Selesai</th>
+                  <th scope="col" className="w-32 px-4 py-3">Modul</th>
                   <th scope="col" className="px-4 py-3">Temuan</th>
-                  <th scope="col" className="w-32 px-4 py-3">Verdict</th>
-                  <th scope="col" className="w-28 px-4 py-3">Severity</th>
+                  <th scope="col" className="w-28 px-4 py-3">Verdict</th>
+                  <th scope="col" className="w-24 px-4 py-3">Severity</th>
+                  <th scope="col" className="w-36 px-4 py-3">Kasus</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-hairline)]">
@@ -208,6 +260,7 @@ export function RiwayatClient() {
                     </td>
                     <td className="px-4 py-3 align-top text-xs text-ink">{VERDICT_LABEL[row.summary.verdict]}</td>
                     <td className="px-4 py-3 align-top"><SeverityBadge severity={row.summary.severity} /></td>
+                    <td className="px-4 py-2 align-top">{caseCell(row)}</td>
                   </tr>
                 ))}
               </tbody>

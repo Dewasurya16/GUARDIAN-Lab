@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ auth: vi.fn(), listJobs: vi.fn() }));
+const mocks = vi.hoisted(() => ({ auth: vi.fn(), listJobs: vi.fn(), codesByIds: vi.fn() }));
 
 vi.mock("@/lib/auth/session", () => ({ getCurrentAnalystSession: mocks.auth }));
 vi.mock("@/lib/db/connection-mode", () => ({ isSupabaseConfigured: () => false }));
 vi.mock("@/features/soc-workspace/sim-store", () => ({ listSimulationScanJobs: mocks.listJobs }));
+vi.mock("@/features/cases/repository", () => ({ getCasesRepository: () => ({ codesByIds: mocks.codesByIds }) }));
 
 const { GET } = await import("@/app/api/modules/jobs/route");
 
@@ -27,6 +28,8 @@ const get = (query = "") => GET(new Request(`http://localhost/api/modules/jobs${
 beforeEach(() => {
   mocks.auth.mockResolvedValue({ status: "authenticated", session: { userId: "u1", role: "soc_analyst" } });
   mocks.listJobs.mockReset();
+  mocks.codesByIds.mockReset();
+  mocks.codesByIds.mockResolvedValue({ "case-1": "KS-20261205-AB12" });
   mocks.listJobs.mockReturnValue([
     row("a", 95, "malicious", "case-1"),
     row("b", 75, "suspicious"),
@@ -49,8 +52,15 @@ describe("GET /api/modules/jobs", () => {
   it("adds a summary and the linked case id to every row", async () => {
     const body = await (await get()).json();
     expect(body.data).toHaveLength(4);
-    expect(body.data[0]).toMatchObject({ id: "a", caseId: "case-1", summary: { severity: "critical", indicator: SHA } });
-    expect(body.data[2]).toMatchObject({ caseId: null, summary: { severity: "low", verdict: "benign" } });
+    expect(body.data[0]).toMatchObject({ id: "a", caseId: "case-1", caseCode: "KS-20261205-AB12", summary: { severity: "critical", indicator: SHA } });
+    expect(body.data[2]).toMatchObject({ caseId: null, caseCode: null, summary: { severity: "low", verdict: "benign" } });
+  });
+
+  it("still returns rows when case codes cannot be read", async () => {
+    mocks.codesByIds.mockRejectedValue(new Error("db down"));
+    const response = await get();
+    expect(response.status).toBe(200);
+    expect((await response.json()).data[0]).toMatchObject({ caseId: "case-1", caseCode: null });
   });
 
   it("filters by severity after summarizing and then applies the limit", async () => {

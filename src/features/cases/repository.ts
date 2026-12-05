@@ -178,6 +178,13 @@ function createSupabaseCasesRepository(): CasesRepository {
       if (!data) return null;
       return { id: data.id, caseId: data.incident_id, summary: summarizeScanJob(data) };
     },
+
+    async codesByIds(ids) {
+      if (ids.length === 0) return {};
+      const { data, error } = await admin.from("incidents").select("id, code").in("id", ids);
+      if (error) throw new Error(`Gagal membaca kode kasus: ${error.message}`);
+      return Object.fromEntries((data ?? []).map((row) => [row.id, row.code]));
+    },
   };
 }
 

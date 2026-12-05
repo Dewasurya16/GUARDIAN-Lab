@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { getCasesRepository } from "@/features/cases/repository";
 import { listSimulationScanJobs } from "@/features/soc-workspace/sim-store";
 import { getCurrentAnalystSession } from "@/lib/auth/session";
 import { isSupabaseConfigured } from "@/lib/db/connection-mode";
@@ -31,11 +32,23 @@ interface ScanJobRow {
   result: unknown;
 }
 
-function withSummaries<T extends ScanJobRow>(rows: T[], severity: ScanSeverity | undefined, limit: number) {
-  return rows
+async function withSummaries<T extends ScanJobRow>(requestId: string, rows: T[], severity: ScanSeverity | undefined, limit: number) {
+  const summarized = rows
     .map((row) => ({ ...row, caseId: row.incident_id ?? null, summary: summarizeScanJob({ module: row.module, payload: row.payload ?? null, result: row.result }) }))
     .filter((row) => !severity || row.summary.severity === severity)
     .slice(0, limit);
+
+  const caseIds = [...new Set(summarized.flatMap((row) => (row.caseId ? [row.caseId] : [])))];
+  let codes: Record<string, string> = {};
+  if (caseIds.length > 0) {
+    try {
+      codes = await getCasesRepository().codesByIds(caseIds);
+    } catch (error) {
+      // History stays usable without case codes.
+      jobsLogger.warn({ requestId, errorMessage: error instanceof Error ? error.message : String(error) }, "Failed to load case codes");
+    }
+  }
+  return summarized.map((row) => ({ ...row, caseCode: row.caseId ? codes[row.caseId] ?? null : null }));
 }
 
 export async function GET(request: Request) {
@@ -87,7 +100,7 @@ export async function GET(request: Request) {
       queue: queueFilter,
       limit: fetchLimit,
     });
-    return NextResponse.json({ requestId, data: withSummaries(rows, severity, limit) }, { status: 200 });
+    return NextResponse.json({ requestId, data: await withSummaries(requestId, rows, severity, limit) }, { status: 200 });
   }
 
   try {
@@ -119,7 +132,7 @@ export async function GET(request: Request) {
       throw new Error(error.message);
     }
 
-    return NextResponse.json({ requestId, data: withSummaries(data ?? [], severity, limit) }, { status: 200 });
+    return NextResponse.json({ requestId, data: await withSummaries(requestId, data ?? [], severity, limit) }, { status: 200 });
   } catch (error) {
     jobsLogger.error(
       { requestId, errorMessage: error instanceof Error ? error.message : String(error) },

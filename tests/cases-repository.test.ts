@@ -103,6 +103,7 @@ describe("simulation cases repository", () => {
     expect(detail?.timeline[1]).toMatchObject({ scanJobId: scan.id, summary: { indicator: "bank-x-login.com", verdict: "malicious" } });
     expect(detail?.timeline[2]).toMatchObject({ status: "resolved", note: "Domain sudah diblokir.", actorId: "u1" });
     expect(await repo.findScan(scan.id)).toMatchObject({ id: scan.id, caseId: created.id, summary: { severity: "high" } });
+    expect(await repo.codesByIds([created.id, "missing"])).toEqual({ [created.id]: created.code });
     expect(await repo.get("missing")).toBeNull();
   });
 

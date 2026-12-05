@@ -146,5 +146,10 @@ export function createSimulationCasesRepository(
         summary: summarizeScanJob({ module: scan.module, payload: scan.payload ?? null, result: scan.result }),
       };
     },
+
+    async codesByIds(ids) {
+      const wanted = new Set(ids);
+      return Object.fromEntries((read().cases ?? []).filter((record) => wanted.has(record.id)).map((record) => [record.id, record.code]));
+    },
   };
 }
