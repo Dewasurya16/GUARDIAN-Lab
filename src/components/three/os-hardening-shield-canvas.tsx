@@ -2,7 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
-import { useTheme } from "@/components/theme/theme-provider";
+import {
+  THEME_SNAP_EVENT,
+  useTheme,
+  type GuardiansTheme,
+} from "@/components/theme/theme-provider";
+import { computeSmoothBlendFactor } from "@/components/three/scene-math";
 
 export type OsShieldVisualState =
   | "idle"
@@ -81,6 +86,7 @@ export function OsHardeningShieldCanvas({
 }: OsHardeningShieldCanvasProps) {
   const { theme } = useTheme();
   const themeRef = useRef(theme);
+  const themeBlendUntilRef = useRef(0);
   const hostRef = useRef<HTMLDivElement | null>(null);
   const stateRef = useRef<OsShieldVisualState>(state);
   const domainsRef = useRef<DomainNodeStatus[]>(domainStatuses);
@@ -91,6 +97,9 @@ export function OsHardeningShieldCanvas({
 
   useEffect(() => {
     themeRef.current = theme;
+    if (typeof performance !== "undefined") {
+      themeBlendUntilRef.current = performance.now() + 420;
+    }
   }, [theme]);
 
   useEffect(() => {
@@ -153,45 +162,47 @@ export function OsHardeningShieldCanvas({
     const disposableMats: THREE.Material[] = [];
 
     // Studio Lighting Rig — Harmonized to Light (Deep Forest Ceramic) & Dark (Raw Iron Terracotta)
-    const isLight = theme === "light";
+    const isLightInit = themeRef.current === "light";
     const initPal = SHIELD_PALETTE[stateRef.current];
     const initCoreHex =
-      isLight && (stateRef.current === "idle" || stateRef.current === "scanning")
+      isLightInit && (stateRef.current === "idle" || stateRef.current === "scanning")
         ? 0x1e4635
         : initPal.core;
     const initWireHex =
-      isLight && (stateRef.current === "idle" || stateRef.current === "scanning")
+      isLightInit && (stateRef.current === "idle" || stateRef.current === "scanning")
         ? 0x22543e
         : initPal.wire;
     const initRingAHex =
-      isLight && (stateRef.current === "idle" || stateRef.current === "scanning")
+      isLightInit && (stateRef.current === "idle" || stateRef.current === "scanning")
         ? 0x5f6662
         : initPal.ringA;
     const initRingBHex =
-      isLight && (stateRef.current === "idle" || stateRef.current === "scanning")
+      isLightInit && (stateRef.current === "idle" || stateRef.current === "scanning")
         ? 0x1e4635
         : initPal.ringB;
 
-    scene.add(
-      new THREE.AmbientLight(isLight ? 0xdbe7df : 0x6b6359, isLight ? 0.74 : 0.9),
+    const ambientLight = new THREE.AmbientLight(
+      isLightInit ? 0xdbe7df : 0x6b6359,
+      isLightInit ? 0.74 : 0.9,
     );
+    scene.add(ambientLight);
     const hemi = new THREE.HemisphereLight(
-      isLight ? 0xeef5f0 : 0xebe6dc,
-      isLight ? 0x153326 : 0x141312,
-      isLight ? 0.78 : 0.95,
+      isLightInit ? 0xeef5f0 : 0xebe6dc,
+      isLightInit ? 0x153326 : 0x141312,
+      isLightInit ? 0.78 : 0.95,
     );
     scene.add(hemi);
 
     const keyLight = new THREE.DirectionalLight(
-      isLight ? 0xf7faf8 : 0xfaf9f6,
-      isLight ? 1.35 : 1.75,
+      isLightInit ? 0xf7faf8 : 0xfaf9f6,
+      isLightInit ? 1.35 : 1.75,
     );
     keyLight.position.set(5, 6, 7);
     scene.add(keyLight);
 
     const accentLight = new THREE.PointLight(
-      isLight ? 0x3a946e : initCoreHex,
-      isLight ? 36 : 30,
+      isLightInit ? 0x3a946e : initCoreHex,
+      isLightInit ? 36 : 30,
       22,
     );
     accentLight.position.set(-3.5, 2.2, 4.0);
@@ -203,13 +214,13 @@ export function OsHardeningShieldCanvas({
     // 1. Inner OS Kernel Core (Sculpted Architectural Dodecahedron)
     const coreGeo = new THREE.DodecahedronGeometry(0.95, 0);
     const coreMat = new THREE.MeshPhysicalMaterial({
-      color: isLight ? 0x1e4635 : 0x201e1c,
+      color: isLightInit ? 0x1e4635 : 0x201e1c,
       emissive: initCoreHex,
-      emissiveIntensity: isLight ? 0.24 : 0.22,
-      metalness: isLight ? 0.2 : 0.38,
-      roughness: isLight ? 0.46 : 0.58,
-      clearcoat: isLight ? 0.34 : 0.18,
-      clearcoatRoughness: isLight ? 0.36 : 0.52,
+      emissiveIntensity: isLightInit ? 0.24 : 0.22,
+      metalness: isLightInit ? 0.2 : 0.38,
+      roughness: isLightInit ? 0.46 : 0.58,
+      clearcoat: isLightInit ? 0.34 : 0.18,
+      clearcoatRoughness: isLightInit ? 0.36 : 0.52,
     });
     const coreMesh = new THREE.Mesh(coreGeo, coreMat);
     fortressRig.add(coreMesh);
@@ -222,7 +233,7 @@ export function OsHardeningShieldCanvas({
     const cageMat = new THREE.LineBasicMaterial({
       color: initWireHex,
       transparent: true,
-      opacity: isLight ? 0.78 : 0.62,
+      opacity: isLightInit ? 0.78 : 0.62,
     });
     const cageMesh = new THREE.LineSegments(cageEdgesGeo, cageMat);
     fortressRig.add(cageMesh);
@@ -234,8 +245,8 @@ export function OsHardeningShieldCanvas({
     const ringAMat = new THREE.MeshStandardMaterial({
       color: initRingAHex,
       emissive: initRingAHex,
-      emissiveIntensity: isLight ? 0.14 : 0.2,
-      metalness: isLight ? 0.32 : 0.45,
+      emissiveIntensity: isLightInit ? 0.14 : 0.2,
+      metalness: isLightInit ? 0.32 : 0.45,
       roughness: 0.52,
     });
     const ringA = new THREE.Mesh(ringAGeo, ringAMat);
@@ -248,8 +259,8 @@ export function OsHardeningShieldCanvas({
     const ringBMat = new THREE.MeshStandardMaterial({
       color: initRingBHex,
       emissive: initRingBHex,
-      emissiveIntensity: isLight ? 0.14 : 0.18,
-      metalness: isLight ? 0.32 : 0.42,
+      emissiveIntensity: isLightInit ? 0.14 : 0.18,
+      metalness: isLightInit ? 0.32 : 0.42,
       roughness: 0.54,
     });
     const ringB = new THREE.Mesh(ringBGeo, ringBMat);
@@ -261,9 +272,9 @@ export function OsHardeningShieldCanvas({
 
     const ringCGeo = new THREE.TorusGeometry(2.45, 0.01, 10, 96);
     const ringCMat = new THREE.MeshBasicMaterial({
-      color: isLight ? 0x5f6662 : 0x91877a,
+      color: isLightInit ? 0x5f6662 : 0x91877a,
       transparent: true,
-      opacity: isLight ? 0.42 : 0.32,
+      opacity: isLightInit ? 0.42 : 0.32,
     });
     const ringC = new THREE.Mesh(ringCGeo, ringCMat);
     ringC.rotation.x = Math.PI / 2;
@@ -306,11 +317,11 @@ export function OsHardeningShieldCanvas({
       const yOffset = (i % 2 === 0 ? 1 : -1) * 0.55;
       const initStatus = domainsRef.current[i] ?? "idle";
       const initNodeHex =
-        initStatus === "idle" && isLight ? 0x5f6662 : NODE_STATUS_HEX[initStatus];
+        initStatus === "idle" && isLightInit ? 0x5f6662 : NODE_STATUS_HEX[initStatus];
       const mat = new THREE.MeshStandardMaterial({
         color: initNodeHex,
         emissive: initNodeHex,
-        emissiveIntensity: isLight ? 0.25 : 0.45,
+        emissiveIntensity: isLightInit ? 0.25 : 0.45,
         metalness: 0.35,
         roughness: 0.45,
       });
@@ -345,10 +356,10 @@ export function OsHardeningShieldCanvas({
     const dustGeo = new THREE.BufferGeometry();
     dustGeo.setAttribute("position", new THREE.BufferAttribute(dustPos, 3));
     const dustMat = new THREE.PointsMaterial({
-      color: isLight ? 0x5f6662 : 0x91877a,
+      color: isLightInit ? 0x5f6662 : 0x91877a,
       size: 0.042,
       transparent: true,
-      opacity: isLight ? 0.5 : 0.48,
+      opacity: isLightInit ? 0.5 : 0.48,
     });
     const dust = new THREE.Points(dustGeo, dustMat);
     scene.add(dust);
@@ -391,18 +402,13 @@ export function OsHardeningShieldCanvas({
     const targetRingA = new THREE.Color();
     const targetRingB = new THREE.Color();
     const targetNode = new THREE.Color();
+    const targetAmbient = new THREE.Color();
+    const targetHemiSky = new THREE.Color();
+    const targetHemiGround = new THREE.Color();
+    const targetKey = new THREE.Color();
+    const targetNeutral = new THREE.Color();
 
-    let frameId = 0;
-    let elapsed = 0;
-    let lastFrameTime = 0;
-    const MIN_FRAME_MS = 22; // ~45 fps GPU-friendly cap
-
-    const animate = (now: number) => {
-      frameId = window.requestAnimationFrame(animate);
-      if (document.hidden || pausedRef.current) return;
-      if (now - lastFrameTime < MIN_FRAME_MS) return;
-      lastFrameTime = now;
-
+    const applyThemeColors = (blend: number) => {
       const curState = stateRef.current;
       const basePal = SHIELD_PALETTE[curState];
       const isLight = themeRef.current === "light";
@@ -416,10 +422,6 @@ export function OsHardeningShieldCanvas({
               ringB: 0x1e4635,
             }
           : basePal;
-      const isScanning = curState === "scanning";
-      const speedMult = isScanning ? 2.5 : curState === "critical" ? 1.45 : 1.0;
-
-      elapsed += 0.016 * speedMult;
 
       targetCore.setHex(pal.core);
       targetAccentLight.setHex(pal.core);
@@ -430,60 +432,132 @@ export function OsHardeningShieldCanvas({
       targetRingA.setHex(pal.ringA);
       targetRingB.setHex(pal.ringB);
 
-      coreMat.color.lerp(isLight ? targetCore : darkBasaltCore, 0.06);
-      coreMat.emissive.lerp(targetCore, 0.07);
-      accentLight.color.lerp(targetAccentLight, 0.07);
-      cageMat.color.lerp(targetWire, 0.07);
-      scanRingMat.color.lerp(targetWire, 0.1);
-      ringAMat.color.lerp(targetRingA, 0.07);
-      ringAMat.emissive.lerp(targetRingA, 0.07);
-      ringBMat.color.lerp(targetRingB, 0.07);
-      ringBMat.emissive.lerp(targetRingB, 0.07);
+      targetAmbient.setHex(isLight ? 0xdbe7df : 0x6b6359);
+      targetHemiSky.setHex(isLight ? 0xeef5f0 : 0xebe6dc);
+      targetHemiGround.setHex(isLight ? 0x153326 : 0x141312);
+      targetKey.setHex(isLight ? 0xf7faf8 : 0xfaf9f6);
+      targetNeutral.setHex(isLight ? 0x5f6662 : 0x91877a);
 
-      // Core & Shield rotations
-      coreMesh.rotation.y = elapsed * 0.55;
-      coreMesh.rotation.x = Math.sin(elapsed * 0.6) * 0.25;
-      const breathe = 1 + Math.sin(elapsed * 2.2) * (isScanning ? 0.07 : 0.03);
-      coreMesh.scale.setScalar(breathe);
+      ambientLight.color.lerp(targetAmbient, blend);
+      ambientLight.intensity += ((isLight ? 0.74 : 0.9) - ambientLight.intensity) * blend;
+      hemi.color.lerp(targetHemiSky, blend);
+      hemi.groundColor.lerp(targetHemiGround, blend);
+      hemi.intensity += ((isLight ? 0.78 : 0.95) - hemi.intensity) * blend;
+      keyLight.color.lerp(targetKey, blend);
+      keyLight.intensity += ((isLight ? 1.35 : 1.75) - keyLight.intensity) * blend;
+      accentLight.intensity += ((isLight ? 36 : 30) - accentLight.intensity) * blend;
 
-      cageMesh.rotation.y = -elapsed * 0.32;
-      cageMesh.rotation.z = elapsed * 0.18;
+      coreMat.color.lerp(isLight ? targetCore : darkBasaltCore, blend);
+      coreMat.emissive.lerp(targetCore, blend);
+      coreMat.emissiveIntensity += ((isLight ? 0.24 : 0.22) - coreMat.emissiveIntensity) * blend;
+      coreMat.metalness += ((isLight ? 0.2 : 0.38) - coreMat.metalness) * blend;
+      coreMat.roughness += ((isLight ? 0.46 : 0.58) - coreMat.roughness) * blend;
+      coreMat.clearcoat += ((isLight ? 0.34 : 0.18) - coreMat.clearcoat) * blend;
+      coreMat.clearcoatRoughness +=
+        ((isLight ? 0.36 : 0.52) - coreMat.clearcoatRoughness) * blend;
 
-      ringA.rotation.z = elapsed * 0.65;
-      ringA.rotation.y = elapsed * 0.25;
-      ringB.rotation.z = -elapsed * 0.52;
-      ringB.rotation.x = -Math.PI / 4 + Math.sin(elapsed * 0.7) * 0.2;
-      ringC.rotation.z = elapsed * 0.22;
+      accentLight.color.lerp(targetAccentLight, blend);
+      cageMat.color.lerp(targetWire, blend);
+      cageMat.opacity += ((isLight ? 0.78 : 0.62) - cageMat.opacity) * blend;
+      scanRingMat.color.lerp(targetWire, blend);
+      ringAMat.color.lerp(targetRingA, blend);
+      ringAMat.emissive.lerp(targetRingA, blend);
+      ringBMat.color.lerp(targetRingB, blend);
+      ringBMat.emissive.lerp(targetRingB, blend);
+      ringCMat.color.lerp(targetNeutral, blend);
+      ringCMat.opacity += ((isLight ? 0.42 : 0.32) - ringCMat.opacity) * blend;
+      dustMat.color.lerp(targetNeutral, blend);
+      dustMat.opacity += ((isLight ? 0.5 : 0.48) - dustMat.opacity) * blend;
 
-      // Laser sweep during scanning
-      const desiredScanOpacity = isScanning ? 0.92 : 0;
-      scanRingMat.opacity += (desiredScanOpacity - scanRingMat.opacity) * 0.12;
-      if (scanRingMat.opacity > 0.02) {
-        scanRing.position.y = Math.sin(elapsed * 3.4) * 1.45;
-        const s = 1 - Math.abs(scanRing.position.y) * 0.18;
-        scanRing.scale.setScalar(Math.max(0.55, s));
-      }
-
-      // 6 Orbiting Health Domain Nodes
       const statuses = domainsRef.current;
-      nodeGroup.rotation.y = elapsed * 0.3;
       for (let i = 0; i < domainNodes.length; i += 1) {
         const node = domainNodes[i];
         if (!node) continue;
         const st = statuses[i] ?? "idle";
-        targetNode.setHex(NODE_STATUS_HEX[st]);
-        node.mat.color.lerp(targetNode, 0.08);
-        node.mat.emissive.lerp(targetNode, 0.08);
-        node.haloMat.color.lerp(targetNode, 0.08);
-        node.mesh.position.y = node.yOffset + Math.sin(elapsed * 1.8 + i) * 0.14;
-        node.halo.position.y = node.mesh.position.y;
-        node.mesh.rotation.y = elapsed * 1.2 + i;
+        targetNode.setHex(st === "idle" && isLight ? 0x5f6662 : NODE_STATUS_HEX[st]);
+        node.mat.color.lerp(targetNode, blend);
+        node.mat.emissive.lerp(targetNode, blend);
+        node.mat.emissiveIntensity +=
+          ((isLight ? 0.25 : 0.45) - node.mat.emissiveIntensity) * blend;
+        node.haloMat.color.lerp(targetNode, blend);
       }
+    };
 
-      dust.rotation.y = -elapsed * 0.06;
+    const handleThemeSnap = (event: Event) => {
+      const nextTheme = (event as CustomEvent<{ theme?: GuardiansTheme }>).detail?.theme;
+      if (nextTheme !== "dark" && nextTheme !== "light") return;
+      themeRef.current = nextTheme;
+      applyThemeColors(1);
+      renderer.render(scene, camera);
+    };
+    window.addEventListener(THEME_SNAP_EVENT, handleThemeSnap);
 
-      fortressRig.rotation.x += (targetRotX - fortressRig.rotation.x) * 0.07;
-      fortressRig.rotation.y += (targetRotY - fortressRig.rotation.y) * 0.07;
+    let frameId = 0;
+    let elapsed = 0;
+    let lastFrameTime = 0;
+    const MIN_FRAME_MS = 22; // ~45 fps GPU-friendly cap
+
+    const animate = (now: number) => {
+      frameId = window.requestAnimationFrame(animate);
+      if (document.hidden) return;
+      const blendingTheme = now < themeBlendUntilRef.current;
+      if (pausedRef.current && !blendingTheme) {
+        lastFrameTime = now;
+        return;
+      }
+      if (now - lastFrameTime < MIN_FRAME_MS) return;
+      const deltaMs = lastFrameTime > 0 ? now - lastFrameTime : MIN_FRAME_MS;
+      lastFrameTime = now;
+
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const blend = reducedMotion ? 1 : computeSmoothBlendFactor(deltaMs, 14);
+      const curState = stateRef.current;
+      const isScanning = curState === "scanning";
+      const speedMult = isScanning ? 2.5 : curState === "critical" ? 1.45 : 1.0;
+
+      applyThemeColors(blend);
+
+      if (!pausedRef.current) {
+        elapsed += 0.016 * speedMult;
+
+        // Core & Shield rotations
+        coreMesh.rotation.y = elapsed * 0.55;
+        coreMesh.rotation.x = Math.sin(elapsed * 0.6) * 0.25;
+        const breathe = 1 + Math.sin(elapsed * 2.2) * (isScanning ? 0.07 : 0.03);
+        coreMesh.scale.setScalar(breathe);
+
+        cageMesh.rotation.y = -elapsed * 0.32;
+        cageMesh.rotation.z = elapsed * 0.18;
+
+        ringA.rotation.z = elapsed * 0.65;
+        ringA.rotation.y = elapsed * 0.25;
+        ringB.rotation.z = -elapsed * 0.52;
+        ringB.rotation.x = -Math.PI / 4 + Math.sin(elapsed * 0.7) * 0.2;
+        ringC.rotation.z = elapsed * 0.22;
+
+        // Laser sweep during scanning
+        const desiredScanOpacity = isScanning ? 0.92 : 0;
+        scanRingMat.opacity += (desiredScanOpacity - scanRingMat.opacity) * 0.12;
+        if (scanRingMat.opacity > 0.02) {
+          scanRing.position.y = Math.sin(elapsed * 3.4) * 1.45;
+          const s = 1 - Math.abs(scanRing.position.y) * 0.18;
+          scanRing.scale.setScalar(Math.max(0.55, s));
+        }
+
+        nodeGroup.rotation.y = elapsed * 0.3;
+        for (let i = 0; i < domainNodes.length; i += 1) {
+          const node = domainNodes[i];
+          if (!node) continue;
+          node.mesh.position.y = node.yOffset + Math.sin(elapsed * 1.8 + i) * 0.14;
+          node.halo.position.y = node.mesh.position.y;
+          node.mesh.rotation.y = elapsed * 1.2 + i;
+        }
+
+        dust.rotation.y = -elapsed * 0.06;
+
+        fortressRig.rotation.x += (targetRotX - fortressRig.rotation.x) * 0.07;
+        fortressRig.rotation.y += (targetRotY - fortressRig.rotation.y) * 0.07;
+      }
 
       renderer.render(scene, camera);
     };
@@ -496,6 +570,7 @@ export function OsHardeningShieldCanvas({
       host.removeEventListener("mousemove", handlePointerMove);
       host.removeEventListener("mouseleave", handlePointerLeave);
       window.removeEventListener("resize", handleResize);
+      window.removeEventListener(THEME_SNAP_EVENT, handleThemeSnap);
       for (const g of disposableGeos) g.dispose();
       for (const m of disposableMats) m.dispose();
       renderer.dispose();
@@ -503,7 +578,7 @@ export function OsHardeningShieldCanvas({
         host.removeChild(renderer.domElement);
       }
     };
-  }, [theme]);
+  }, []);
 
   const pal = SHIELD_PALETTE[state];
 

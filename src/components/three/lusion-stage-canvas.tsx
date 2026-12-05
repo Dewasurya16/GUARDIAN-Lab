@@ -2,8 +2,15 @@
 
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
-import { useTheme } from "@/components/theme/theme-provider";
-import { clampPointerParallax } from "@/components/three/scene-math";
+import {
+  THEME_SNAP_EVENT,
+  useTheme,
+  type GuardiansTheme,
+} from "@/components/theme/theme-provider";
+import {
+  clampPointerParallax,
+  computeSmoothBlendFactor,
+} from "@/components/three/scene-math";
 
 interface LusionStageCanvasProps {
   paused: boolean;
@@ -25,6 +32,101 @@ interface ShockwaveRing {
   active: boolean;
 }
 
+interface StageThemeSpec {
+  bg: THREE.Color;
+  terracotta: THREE.Color;
+  stone: THREE.Color;
+  hairline: THREE.Color;
+  ochre: THREE.Color;
+  safe: THREE.Color;
+  coreBase: THREE.Color;
+  ambient: THREE.Color;
+  ambientIntensity: number;
+  hemiSky: THREE.Color;
+  hemiGround: THREE.Color;
+  hemiIntensity: number;
+  key: THREE.Color;
+  keyIntensity: number;
+  accentPointIntensity: number;
+  rimCyan: THREE.Color;
+  rimCyanIntensity: number;
+  rimAmberIntensity: number;
+  exposure: number;
+  gridOpacity: number;
+  fluidEmissiveIntensity: number;
+  fluidMetalness: number;
+  fluidRoughness: number;
+  fluidClearcoat: number;
+  fluidClearcoatRoughness: number;
+  cageOpacity: number;
+  stars: THREE.Color;
+  starsOpacity: number;
+}
+
+function buildStageSpec(mode: GuardiansTheme): StageThemeSpec {
+  const isDark = mode === "dark";
+  return {
+    bg: new THREE.Color(isDark ? 0x141312 : 0xf5f6f4),
+    terracotta: new THREE.Color(isDark ? 0xb24f3f : 0x1e4635),
+    stone: new THREE.Color(isDark ? 0x91877a : 0x454d48),
+    hairline: new THREE.Color(isDark ? 0x33302c : 0xd0d6d0),
+    ochre: new THREE.Color(isDark ? 0xdab478 : 0x7c5c19),
+    safe: new THREE.Color(isDark ? 0x98bd9f : 0x2a5639),
+    coreBase: new THREE.Color(isDark ? 0x201e1c : 0x1e4635),
+    ambient: new THREE.Color(isDark ? 0x6b6359 : 0xdbe7df),
+    ambientIntensity: isDark ? 0.9 : 0.72,
+    hemiSky: new THREE.Color(isDark ? 0xebe6dc : 0xeef5f0),
+    hemiGround: new THREE.Color(isDark ? 0x141312 : 0x153326),
+    hemiIntensity: isDark ? 1.0 : 0.78,
+    key: new THREE.Color(isDark ? 0xfaf9f6 : 0xf7faf8),
+    keyIntensity: isDark ? 1.8 : 1.35,
+    accentPointIntensity: isDark ? 34 : 44,
+    rimCyan: new THREE.Color(isDark ? 0x91877a : 0x22543e),
+    rimCyanIntensity: isDark ? 20 : 28,
+    rimAmberIntensity: isDark ? 16 : 18,
+    exposure: isDark ? 1.05 : 1.0,
+    gridOpacity: isDark ? 0.25 : 0.56,
+    fluidEmissiveIntensity: isDark ? 0.16 : 0.24,
+    fluidMetalness: isDark ? 0.35 : 0.18,
+    fluidRoughness: isDark ? 0.65 : 0.46,
+    fluidClearcoat: isDark ? 0.15 : 0.34,
+    fluidClearcoatRoughness: isDark ? 0.55 : 0.36,
+    cageOpacity: isDark ? 0.58 : 0.82,
+    stars: new THREE.Color(isDark ? 0x94a3b8 : 0x5f6662),
+    starsOpacity: isDark ? 0.72 : 0.52,
+  };
+}
+
+function createDualHorizonGrid(
+  size: number,
+  divisions: number,
+  primaryMat: THREE.LineBasicMaterial,
+  secondaryMat: THREE.LineBasicMaterial,
+): { group: THREE.Group; geometries: THREE.BufferGeometry[] } {
+  const half = size / 2;
+  const step = size / divisions;
+  const centerIdx = Math.round(divisions / 2);
+  const primaryVerts: number[] = [];
+  const secondaryVerts: number[] = [];
+
+  for (let i = 0; i <= divisions; i += 1) {
+    const k = -half + i * step;
+    const target = i === centerIdx ? primaryVerts : secondaryVerts;
+    target.push(-half, 0, k, half, 0, k);
+    target.push(k, 0, -half, k, 0, half);
+  }
+
+  const primaryGeo = new THREE.BufferGeometry();
+  primaryGeo.setAttribute("position", new THREE.Float32BufferAttribute(primaryVerts, 3));
+  const secondaryGeo = new THREE.BufferGeometry();
+  secondaryGeo.setAttribute("position", new THREE.Float32BufferAttribute(secondaryVerts, 3));
+
+  const group = new THREE.Group();
+  group.add(new THREE.LineSegments(secondaryGeo, secondaryMat));
+  group.add(new THREE.LineSegments(primaryGeo, primaryMat));
+  return { group, geometries: [primaryGeo, secondaryGeo] };
+}
+
 function clamp01(value: number): number {
   return Math.max(0, Math.min(1, value));
 }
@@ -41,6 +143,8 @@ export function LusionStageCanvas({
 }: LusionStageCanvasProps) {
   const { theme } = useTheme();
   const hostRef = useRef<HTMLDivElement | null>(null);
+  const themeRef = useRef<GuardiansTheme>(theme);
+  const themeBlendUntilRef = useRef(0);
   const pausedRef = useRef(paused);
   const accentColorRef = useRef(new THREE.Color(accentHex));
   const triggerShockwaveRef = useRef<(() => void) | null>(null);
@@ -49,6 +153,19 @@ export function LusionStageCanvas({
   useEffect(() => {
     pausedRef.current = paused;
   }, [paused]);
+
+  const accentHexRef = useRef(accentHex);
+
+  useEffect(() => {
+    accentHexRef.current = accentHex;
+  }, [accentHex]);
+
+  useEffect(() => {
+    themeRef.current = theme;
+    if (typeof performance !== "undefined") {
+      themeBlendUntilRef.current = performance.now() + 420;
+    }
+  }, [theme]);
 
   useEffect(() => {
     try {
@@ -60,7 +177,7 @@ export function LusionStageCanvas({
             : accentHex;
       accentColorRef.current = new THREE.Color(resolvedHex);
     } catch {
-      accentColorRef.current = new THREE.Color(theme === "dark" ? "#9e3d2f" : "#1e4635");
+      accentColorRef.current = new THREE.Color(theme === "dark" ? "#b24f3f" : "#1e4635");
     }
   }, [accentHex, theme]);
 
@@ -93,20 +210,18 @@ export function LusionStageCanvas({
     const width = window.innerWidth || 1280;
     const height = window.innerHeight || 800;
 
-    const isDark = theme === "dark";
-    const bgHex = isDark ? 0x141312 : 0xf5f6f4;
-    const terracottaHex = isDark ? 0xb24f3f : 0x1e4635;
-    const accentLightHex = isDark ? 0xb24f3f : 0x3a946e;
-    const stoneHex = isDark ? 0x91877a : 0x454d48;
-    const hairlineHex = isDark ? 0x33302c : 0xd0d6d0;
-    const ochreHex = isDark ? 0xdab478 : 0x7c5c19;
-    const coreBaseHex = isDark ? 0x201e1c : 0x1e4635;
+    const specs: Record<GuardiansTheme, StageThemeSpec> = {
+      dark: buildStageSpec("dark"),
+      light: buildStageSpec("light"),
+    };
+    const initSpec = specs[themeRef.current];
+    const currentBgColor = initSpec.bg.clone();
 
     renderer.setPixelRatio(cappedPixelRatio);
     renderer.setSize(width, height);
-    renderer.setClearColor(bgHex, 1);
+    renderer.setClearColor(currentBgColor, 1);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = isDark ? 1.05 : 1.0;
+    renderer.toneMappingExposure = initSpec.exposure;
     renderer.domElement.style.display = "block";
     renderer.domElement.style.width = "100%";
     renderer.domElement.style.height = "100%";
@@ -115,8 +230,9 @@ export function LusionStageCanvas({
     host.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(bgHex);
-    scene.fog = new THREE.FogExp2(bgHex, 0.046);
+    scene.background = currentBgColor;
+    const fog = new THREE.FogExp2(currentBgColor.getHex(), 0.046);
+    scene.fog = fog;
 
     const camera = new THREE.PerspectiveCamera(
       44,
@@ -129,61 +245,65 @@ export function LusionStageCanvas({
     const disposableGeometries: THREE.BufferGeometry[] = [];
     const disposableMaterials: THREE.Material[] = [];
 
-    // Calm Architectural Studio Lighting Rig (Dark: warm iron/clay, Light: sculpted forest jade ceramic)
-    const ambientLight = new THREE.AmbientLight(
-      isDark ? 0x6b6359 : 0xdbe7df,
-      isDark ? 0.9 : 0.72,
-    );
+    // Calm Architectural Studio Lighting Rig (smoothly interpolates between Light & Dark)
+    const ambientLight = new THREE.AmbientLight(initSpec.ambient, initSpec.ambientIntensity);
     scene.add(ambientLight);
 
     const hemiLight = new THREE.HemisphereLight(
-      isDark ? 0xebe6dc : 0xeef5f0,
-      isDark ? 0x141312 : 0x153326,
-      isDark ? 1.0 : 0.78,
+      initSpec.hemiSky,
+      initSpec.hemiGround,
+      initSpec.hemiIntensity,
     );
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(
-      isDark ? 0xfaf9f6 : 0xf7faf8,
-      isDark ? 1.8 : 1.35,
-    );
+    const keyLight = new THREE.DirectionalLight(initSpec.key, initSpec.keyIntensity);
     keyLight.position.set(6, 8, 7);
     scene.add(keyLight);
 
-    const accentPoint = new THREE.PointLight(accentLightHex, isDark ? 34 : 44, 30);
+    const initAccentLight = initSpec.terracotta.clone();
+    if (themeRef.current === "light") {
+      initAccentLight.offsetHSL(0, 0.06, 0.18);
+    }
+    const accentPoint = new THREE.PointLight(
+      initAccentLight,
+      initSpec.accentPointIntensity,
+      30,
+    );
     accentPoint.position.set(4.5, 2.6, 5.0);
     scene.add(accentPoint);
 
-    const rimCyan = new THREE.PointLight(isDark ? stoneHex : 0x22543e, isDark ? 20 : 28, 28);
+    const rimCyan = new THREE.PointLight(initSpec.rimCyan, initSpec.rimCyanIntensity, 28);
     rimCyan.position.set(-4.5, -2.5, 4.0);
     scene.add(rimCyan);
 
-    const rimAmber = new THREE.PointLight(ochreHex, isDark ? 16 : 18, 24);
+    const rimAmber = new THREE.PointLight(initSpec.ochre, initSpec.rimAmberIntensity, 24);
     rimAmber.position.set(2.0, -3.2, 3.0);
     scene.add(rimAmber);
 
     // =========================================================================
-    // 1. ARCHITECTURAL HORIZON DRAFTING GRID
+    // 1. ARCHITECTURAL HORIZON DRAFTING GRID (Separate mats for silky color lerp)
     // =========================================================================
     const gridGroup = new THREE.Group();
     gridGroup.position.set(0, -3.15, -4);
     scene.add(gridGroup);
 
-    const gridA = new THREE.GridHelper(52, 38, terracottaHex, hairlineHex);
-    const gridB = new THREE.GridHelper(52, 38, terracottaHex, hairlineHex);
-    gridB.position.z = -52;
-    gridGroup.add(gridA, gridB);
+    const gridPrimaryMat = new THREE.LineBasicMaterial({
+      color: initSpec.terracotta,
+      transparent: true,
+      opacity: initSpec.gridOpacity,
+    });
+    const gridSecondaryMat = new THREE.LineBasicMaterial({
+      color: initSpec.hairline,
+      transparent: true,
+      opacity: initSpec.gridOpacity,
+    });
+    disposableMaterials.push(gridPrimaryMat, gridSecondaryMat);
 
-    const gridMaterials = [
-      ...(Array.isArray(gridA.material) ? gridA.material : [gridA.material]),
-      ...(Array.isArray(gridB.material) ? gridB.material : [gridB.material]),
-    ];
-    for (const mat of gridMaterials) {
-      mat.transparent = true;
-      mat.opacity = isDark ? 0.25 : 0.56;
-      disposableMaterials.push(mat);
-    }
-    disposableGeometries.push(gridA.geometry, gridB.geometry);
+    const gridA = createDualHorizonGrid(52, 38, gridPrimaryMat, gridSecondaryMat);
+    const gridB = createDualHorizonGrid(52, 38, gridPrimaryMat, gridSecondaryMat);
+    gridB.group.position.z = -52;
+    gridGroup.add(gridA.group, gridB.group);
+    disposableGeometries.push(...gridA.geometries, ...gridB.geometries);
 
     // =========================================================================
     // 2. OCTAGONAL ARCHITECTURAL TUNNEL RINGS
@@ -194,10 +314,17 @@ export function LusionStageCanvas({
     const tunnelPortalGeo = new THREE.TorusGeometry(4.4, 0.016, 6, 8);
     disposableGeometries.push(tunnelPortalGeo);
 
-    const tunnelPortals: Array<{ mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; baseZ: number }> = [];
+    const tunnelPortals: Array<{
+      mesh: THREE.Mesh;
+      mat: THREE.MeshBasicMaterial;
+      baseZ: number;
+      slot: 0 | 1 | 2;
+    }> = [];
     for (let i = 0; i < 18; i += 1) {
+      const slot = (i % 3) as 0 | 1 | 2;
       const mat = new THREE.MeshBasicMaterial({
-        color: i % 3 === 0 ? terracottaHex : i % 3 === 1 ? stoneHex : hairlineHex,
+        color:
+          slot === 0 ? initSpec.terracotta : slot === 1 ? initSpec.stone : initSpec.hairline,
         transparent: true,
         opacity: 0,
       });
@@ -207,7 +334,7 @@ export function LusionStageCanvas({
       mesh.position.z = baseZ;
       mesh.rotation.z = i * 0.22;
       tunnelGroup.add(mesh);
-      tunnelPortals.push({ mesh, mat, baseZ });
+      tunnelPortals.push({ mesh, mat, baseZ, slot });
     }
 
     // =========================================================================
@@ -224,13 +351,13 @@ export function LusionStageCanvas({
     baseFluidPositions.set(posAttr.array);
 
     const fluidMat = new THREE.MeshPhysicalMaterial({
-      color: coreBaseHex,
-      emissive: isDark ? terracottaHex : 0x184d32,
-      emissiveIntensity: isDark ? 0.16 : 0.24,
-      metalness: isDark ? 0.35 : 0.18,
-      roughness: isDark ? 0.65 : 0.46,
-      clearcoat: isDark ? 0.15 : 0.34,
-      clearcoatRoughness: isDark ? 0.55 : 0.36,
+      color: initSpec.coreBase,
+      emissive: initSpec.terracotta,
+      emissiveIntensity: initSpec.fluidEmissiveIntensity,
+      metalness: initSpec.fluidMetalness,
+      roughness: initSpec.fluidRoughness,
+      clearcoat: initSpec.fluidClearcoat,
+      clearcoatRoughness: initSpec.fluidClearcoatRoughness,
     });
     const fluidMesh = new THREE.Mesh(fluidGeo, fluidMat);
     reactorRig.add(fluidMesh);
@@ -240,9 +367,9 @@ export function LusionStageCanvas({
     const cageGeo = new THREE.IcosahedronGeometry(1.48, 1);
     const cageEdgesGeo = new THREE.EdgesGeometry(cageGeo);
     const cageEdgesMat = new THREE.LineBasicMaterial({
-      color: terracottaHex,
+      color: initSpec.terracotta,
       transparent: true,
-      opacity: isDark ? 0.58 : 0.82,
+      opacity: initSpec.cageOpacity,
     });
     const cageMesh = new THREE.LineSegments(cageEdgesGeo, cageEdgesMat);
     reactorRig.add(cageMesh);
@@ -251,8 +378,8 @@ export function LusionStageCanvas({
 
     const gyroRing1Geo = new THREE.TorusGeometry(1.92, 0.016, 16, 128);
     const gyroRing1Mat = new THREE.MeshStandardMaterial({
-      color: stoneHex,
-      emissive: stoneHex,
+      color: initSpec.stone,
+      emissive: initSpec.stone,
       emissiveIntensity: 0.12,
       metalness: 0.45,
       roughness: 0.55,
@@ -264,8 +391,8 @@ export function LusionStageCanvas({
 
     const gyroRing2Geo = new THREE.TorusGeometry(2.26, 0.014, 16, 128);
     const gyroRing2Mat = new THREE.MeshStandardMaterial({
-      color: terracottaHex,
-      emissive: terracottaHex,
+      color: initSpec.terracotta,
+      emissive: initSpec.terracotta,
       emissiveIntensity: 0.18,
       metalness: 0.45,
       roughness: 0.5,
@@ -278,8 +405,8 @@ export function LusionStageCanvas({
 
     const gyroRing3Geo = new THREE.TorusGeometry(2.62, 0.01, 12, 128);
     const gyroRing3Mat = new THREE.MeshStandardMaterial({
-      color: ochreHex,
-      emissive: ochreHex,
+      color: initSpec.ochre,
+      emissive: initSpec.ochre,
       emissiveIntensity: 0.12,
       metalness: 0.4,
       roughness: 0.6,
@@ -296,11 +423,12 @@ export function LusionStageCanvas({
     const orbitalGroup = new THREE.Group();
     reactorRig.add(orbitalGroup);
 
-    const satellitePositions: Array<{ pos: THREE.Vector3; color: number }> = [
-      { pos: new THREE.Vector3(2.45, 0.95, 0.7), color: terracottaHex },
-      { pos: new THREE.Vector3(-2.15, 1.15, 1.05), color: ochreHex },
-      { pos: new THREE.Vector3(1.85, -1.35, -1.2), color: stoneHex },
-      { pos: new THREE.Vector3(-2.35, -0.95, -0.85), color: isDark ? 0x98bd9f : 0x2a5639 },
+    type SatRole = "terracotta" | "ochre" | "stone" | "safe";
+    const satelliteDefs: Array<{ pos: THREE.Vector3; role: SatRole }> = [
+      { pos: new THREE.Vector3(2.45, 0.95, 0.7), role: "terracotta" },
+      { pos: new THREE.Vector3(-2.15, 1.15, 1.05), role: "ochre" },
+      { pos: new THREE.Vector3(1.85, -1.35, -1.2), role: "stone" },
+      { pos: new THREE.Vector3(-2.35, -0.95, -0.85), role: "safe" },
     ];
 
     const satCoreGeo = new THREE.OctahedronGeometry(0.14, 0);
@@ -310,41 +438,49 @@ export function LusionStageCanvas({
 
     const packetTracks: PacketTrack[] = [];
     const satHalos: THREE.Mesh[] = [];
+    const satMaterialGroups: Array<{
+      role: SatRole;
+      satMat: THREE.MeshStandardMaterial;
+      haloMat: THREE.MeshBasicMaterial;
+      curveMat: THREE.LineBasicMaterial;
+      packetMats: THREE.MeshBasicMaterial[];
+    }> = [];
 
-    for (let s = 0; s < satellitePositions.length; s += 1) {
-      const spec = satellitePositions[s];
-      if (!spec) continue;
+    for (let s = 0; s < satelliteDefs.length; s += 1) {
+      const def = satelliteDefs[s];
+      if (!def) continue;
+      const initColor = initSpec[def.role];
 
       const satMat = new THREE.MeshStandardMaterial({
-        color: spec.color,
-        emissive: spec.color,
+        color: initColor,
+        emissive: initColor,
         emissiveIntensity: 0.72,
         metalness: 0.7,
         roughness: 0.2,
       });
       const satMesh = new THREE.Mesh(satCoreGeo, satMat);
-      satMesh.position.copy(spec.pos);
+      satMesh.position.copy(def.pos);
       orbitalGroup.add(satMesh);
       disposableMaterials.push(satMat);
 
       const haloMat = new THREE.MeshBasicMaterial({
-        color: spec.color,
+        color: initColor,
         transparent: true,
         opacity: 0.7,
       });
       const haloMesh = new THREE.Mesh(satHaloGeo, haloMat);
-      haloMesh.position.copy(spec.pos);
+      haloMesh.position.copy(def.pos);
       haloMesh.lookAt(0, 0, 0);
       orbitalGroup.add(haloMesh);
       satHalos.push(haloMesh);
       disposableMaterials.push(haloMat);
 
-      const controlPoint = spec.pos
+      const controlPoint = def.pos
         .clone()
         .multiplyScalar(0.55)
         .add(new THREE.Vector3(0, s % 2 === 0 ? 1.05 : -1.05, 0.8));
       const curve = new THREE.QuadraticBezierCurve3(
-        spec.pos.clone(),
+        def.pos.clone(),
         controlPoint,
         new THREE.Vector3(0, 0, 0),
       );
@@ -352,7 +488,7 @@ export function LusionStageCanvas({
       const curvePoints = curve.getPoints(36);
       const curveGeo = new THREE.BufferGeometry().setFromPoints(curvePoints);
       const curveMat = new THREE.LineBasicMaterial({
-        color: spec.color,
+        color: initColor,
         transparent: true,
         opacity: 0.34,
       });
@@ -361,9 +497,11 @@ export function LusionStageCanvas({
       disposableGeometries.push(curveGeo);
       disposableMaterials.push(curveMat);
 
+      const packetMats: THREE.MeshBasicMaterial[] = [];
       for (let p = 0; p < 6; p += 1) {
-        const pMat = new THREE.MeshBasicMaterial({ color: spec.color });
+        const pMat = new THREE.MeshBasicMaterial({ color: initColor });
         disposableMaterials.push(pMat);
+        packetMats.push(pMat);
         const pMesh = new THREE.Mesh(packetGeo, pMat);
         orbitalGroup.add(pMesh);
         packetTracks.push({
@@ -373,6 +511,14 @@ export function LusionStageCanvas({
           speed: 0.0058 + (s % 2) * 0.0018,
         });
       }
+
+      satMaterialGroups.push({
+        role: def.role,
+        satMat,
+        haloMat,
+        curveMat,
+        packetMats,
+      });
     }
 
     // =========================================================================
@@ -384,7 +530,7 @@ export function LusionStageCanvas({
 
     for (let i = 0; i < 3; i += 1) {
       const swMat = new THREE.MeshBasicMaterial({
-        color: terracottaHex,
+        color: initSpec.terracotta,
         transparent: true,
         opacity: 0,
       });
@@ -429,10 +575,10 @@ export function LusionStageCanvas({
     const starPosAttr = new THREE.BufferAttribute(starPositions, 3);
     starsGeo.setAttribute("position", starPosAttr);
     const starsMat = new THREE.PointsMaterial({
-      color: isDark ? 0x94a3b8 : 0x5f6662,
+      color: initSpec.stars,
       size: 0.052,
       transparent: true,
-      opacity: isDark ? 0.72 : 0.52,
+      opacity: initSpec.starsOpacity,
     });
     const stars = new THREE.Points(starsGeo, starsMat);
     scene.add(stars);
@@ -475,23 +621,149 @@ export function LusionStageCanvas({
     fireShockwave();
     renderer.render(scene, camera);
 
+    const scratchLightColor = new THREE.Color();
+    const blendThemeMaterials = (blend: number) => {
+      const isDarkNow = themeRef.current === "dark";
+      const target = specs[themeRef.current];
+
+      currentBgColor.lerp(target.bg, blend);
+      fog.color.copy(currentBgColor);
+      renderer.setClearColor(currentBgColor, 1);
+      renderer.toneMappingExposure +=
+        (target.exposure - renderer.toneMappingExposure) * blend;
+
+      ambientLight.color.lerp(target.ambient, blend);
+      ambientLight.intensity += (target.ambientIntensity - ambientLight.intensity) * blend;
+
+      hemiLight.color.lerp(target.hemiSky, blend);
+      hemiLight.groundColor.lerp(target.hemiGround, blend);
+      hemiLight.intensity += (target.hemiIntensity - hemiLight.intensity) * blend;
+
+      keyLight.color.lerp(target.key, blend);
+      keyLight.intensity += (target.keyIntensity - keyLight.intensity) * blend;
+
+      scratchLightColor.copy(accentColorRef.current);
+      if (!isDarkNow) {
+        scratchLightColor.offsetHSL(0, 0.06, 0.18);
+      }
+      accentPoint.color.lerp(scratchLightColor, blend);
+      accentPoint.intensity +=
+        (target.accentPointIntensity - accentPoint.intensity) * blend;
+
+      rimCyan.color.lerp(target.rimCyan, blend);
+      rimCyan.intensity += (target.rimCyanIntensity - rimCyan.intensity) * blend;
+
+      rimAmber.color.lerp(target.ochre, blend);
+      rimAmber.intensity += (target.rimAmberIntensity - rimAmber.intensity) * blend;
+
+      fluidMat.color.lerp(target.coreBase, blend);
+      fluidMat.emissive.lerp(accentColorRef.current, blend);
+      fluidMat.emissiveIntensity +=
+        (target.fluidEmissiveIntensity - fluidMat.emissiveIntensity) * blend;
+      fluidMat.metalness += (target.fluidMetalness - fluidMat.metalness) * blend;
+      fluidMat.roughness += (target.fluidRoughness - fluidMat.roughness) * blend;
+      fluidMat.clearcoat += (target.fluidClearcoat - fluidMat.clearcoat) * blend;
+      fluidMat.clearcoatRoughness +=
+        (target.fluidClearcoatRoughness - fluidMat.clearcoatRoughness) * blend;
+
+      cageEdgesMat.color.lerp(accentColorRef.current, blend);
+      cageEdgesMat.opacity += (target.cageOpacity - cageEdgesMat.opacity) * blend;
+
+      gyroRing1Mat.color.lerp(target.stone, blend);
+      gyroRing1Mat.emissive.lerp(target.stone, blend);
+      gyroRing2Mat.color.lerp(target.terracotta, blend);
+      gyroRing2Mat.emissive.lerp(target.terracotta, blend);
+      gyroRing3Mat.color.lerp(target.ochre, blend);
+      gyroRing3Mat.emissive.lerp(target.ochre, blend);
+
+      gridPrimaryMat.color.lerp(target.terracotta, blend);
+      gridSecondaryMat.color.lerp(target.hairline, blend);
+      gridPrimaryMat.opacity += (target.gridOpacity - gridPrimaryMat.opacity) * blend;
+      gridSecondaryMat.opacity += (target.gridOpacity - gridSecondaryMat.opacity) * blend;
+
+      for (const portal of tunnelPortals) {
+        const portalTarget =
+          portal.slot === 0
+            ? target.terracotta
+            : portal.slot === 1
+              ? target.stone
+              : target.hairline;
+        portal.mat.color.lerp(portalTarget, blend);
+      }
+
+      for (const grp of satMaterialGroups) {
+        const satTarget = target[grp.role];
+        grp.satMat.color.lerp(satTarget, blend);
+        grp.satMat.emissive.lerp(satTarget, blend);
+        grp.haloMat.color.lerp(satTarget, blend);
+        grp.curveMat.color.lerp(satTarget, blend);
+        for (const pMat of grp.packetMats) {
+          pMat.color.lerp(satTarget, blend);
+        }
+      }
+
+      starsMat.color.lerp(target.stars, blend);
+      starsMat.opacity += (target.starsOpacity - starsMat.opacity) * blend;
+    };
+
+    const handleThemeSnap = (event: Event) => {
+      const nextTheme = (event as CustomEvent<{ theme?: GuardiansTheme }>).detail?.theme;
+      if (nextTheme !== "dark" && nextTheme !== "light") return;
+      themeRef.current = nextTheme;
+      const rawAccent = accentHexRef.current.toLowerCase();
+      const resolvedHex =
+        nextTheme === "light" && rawAccent === "#9e3d2f"
+          ? "#1e4635"
+          : nextTheme === "light" && rawAccent === "#6b6359"
+            ? "#5f6662"
+            : nextTheme === "dark" && rawAccent === "#9e3d2f"
+              ? "#b24f3f"
+              : accentHexRef.current;
+      try {
+        accentColorRef.current.set(resolvedHex);
+      } catch {
+        accentColorRef.current.set(nextTheme === "dark" ? "#b24f3f" : "#1e4635");
+      }
+      blendThemeMaterials(1);
+      renderer.render(scene, camera);
+    };
+
+    window.addEventListener(THEME_SNAP_EVENT, handleThemeSnap);
+
     let frameId = 0;
     let elapsed = 0;
     let autoPulseTimer = 0;
     let lastFrameTime = 0;
-    const scratchLightColor = new THREE.Color();
     // ~50 fps ceiling keeps motion smooth while freeing GPU time for the UI thread.
     const MIN_FRAME_INTERVAL_MS = 20;
 
     const animate = (now: number) => {
       frameId = window.requestAnimationFrame(animate);
-      if (document.hidden || pausedRef.current) {
+      if (document.hidden) {
+        return;
+      }
+
+      const blendingTheme = now < themeBlendUntilRef.current;
+      if (pausedRef.current && !blendingTheme) {
+        lastFrameTime = now;
         return;
       }
       if (now - lastFrameTime < MIN_FRAME_INTERVAL_MS) {
         return;
       }
+      const deltaMs = lastFrameTime > 0 ? now - lastFrameTime : 20;
       lastFrameTime = now;
+
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const themeAlpha = reducedMotion
+        ? 1
+        : computeSmoothBlendFactor(deltaMs, 14);
+      blendThemeMaterials(themeAlpha);
+
+      if (pausedRef.current) {
+        renderer.render(scene, camera);
+        return;
+      }
 
       elapsed += 0.014;
       autoPulseTimer += 0.014;
@@ -513,18 +785,10 @@ export function LusionStageCanvas({
       }
 
       // Compute 4-Act Scroll Phases
-      const act2Explode = smoothstep(0.16, 0.42, scrollSmooth) * (1 - smoothstep(0.55, 0.78, scrollSmooth));
+      const act2Explode =
+        smoothstep(0.16, 0.42, scrollSmooth) * (1 - smoothstep(0.55, 0.78, scrollSmooth));
       const act3Tunnel = smoothstep(0.42, 0.68, scrollSmooth);
       const act4Finale = smoothstep(0.78, 0.98, scrollSmooth);
-
-      // Dynamic accent lighting (Light Mode lifts accent luminance so dark forest pigment casts crisp emerald specular highlights)
-      scratchLightColor.copy(accentColorRef.current);
-      if (!isDark) {
-        scratchLightColor.offsetHSL(0, 0.06, 0.18);
-      }
-      accentPoint.color.lerp(scratchLightColor, 0.06);
-      cageEdgesMat.color.lerp(accentColorRef.current, 0.06);
-      fluidMat.emissive.lerp(accentColorRef.current, 0.05);
 
       // 1. Real-time Ferrofluid Vertex Displacement (intensifies when scrolling!)
       const morphAmp = 0.12 + absVelocity * 0.08 + act2Explode * 0.05;
@@ -633,7 +897,7 @@ export function LusionStageCanvas({
       const wideScreen = window.innerWidth >= 1024;
       const heroX = wideScreen ? 2.25 : 0;
       const act2X = wideScreen ? -2.35 : 0;
-      const finaleX = wideScreen ? 0 : 0;
+      const finaleX = 0;
 
       const phase12 = smoothstep(0.15, 0.42, scrollSmooth);
       const phase23 = smoothstep(0.55, 0.85, scrollSmooth);
@@ -679,6 +943,7 @@ export function LusionStageCanvas({
       window.removeEventListener("scroll", updateScroll);
       window.removeEventListener("mousemove", handlePointerMove);
       window.removeEventListener("resize", handleResize);
+      window.removeEventListener(THEME_SNAP_EVENT, handleThemeSnap);
       triggerShockwaveRef.current = null;
       for (const geo of disposableGeometries) geo.dispose();
       for (const mat of disposableMaterials) mat.dispose();
@@ -687,7 +952,7 @@ export function LusionStageCanvas({
         host.removeChild(renderer.domElement);
       }
     };
-  }, [theme]);
+  }, []);
 
   if (!webglReady) {
     return (

@@ -2,9 +2,14 @@
 
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import * as THREE from "three";
-import { useTheme } from "@/components/theme/theme-provider";
+import {
+  THEME_SNAP_EVENT,
+  useTheme,
+  type GuardiansTheme,
+} from "@/components/theme/theme-provider";
 import {
   clampPointerParallax,
+  computeSmoothBlendFactor,
   createOrbitalModuleNodes,
 } from "@/components/three/scene-math";
 
@@ -20,6 +25,8 @@ export function CyberShieldCanvas({
   caption,
 }: CyberShieldCanvasProps) {
   const { theme } = useTheme();
+  const themeRef = useRef<GuardiansTheme>(theme);
+  const themeBlendUntilRef = useRef(0);
   const resolvedCaption =
     caption ??
     (theme === "dark"
@@ -34,6 +41,13 @@ export function CyberShieldCanvas({
 
   const [paused, setPaused] = useState(false);
   const [webglSupported, setWebglSupported] = useState(true);
+
+  useEffect(() => {
+    themeRef.current = theme;
+    if (typeof performance !== "undefined") {
+      themeBlendUntilRef.current = performance.now() + 420;
+    }
+  }, [theme]);
 
   useEffect(() => {
     pausedRef.current = paused;
@@ -88,7 +102,7 @@ export function CyberShieldCanvas({
     const disposableGeometries: THREE.BufferGeometry[] = [];
     const disposableMaterials: THREE.Material[] = [];
 
-    const isDark = theme === "dark";
+    const isDark = themeRef.current === "dark";
     const terracottaHex = isDark ? 0xb24f3f : 0x1e4635;
     const stoneHex = isDark ? 0x91877a : 0x5f6662;
     const ochreHex = isDark ? 0xdab478 : 0x6e4e10;
@@ -149,6 +163,12 @@ export function CyberShieldCanvas({
 
     const nodes = createOrbitalModuleNodes(2.35);
     const satelliteHalos: THREE.Mesh[] = [];
+    const themedSatelliteMats: Array<{
+      baseHex: number;
+      nodeMat: THREE.MeshBasicMaterial;
+      haloMat: THREE.MeshBasicMaterial;
+      beamMat: THREE.LineBasicMaterial;
+    }> = [];
 
     for (const node of nodes) {
       const [nx, ny, nz] = node.position;
@@ -191,6 +211,12 @@ export function CyberShieldCanvas({
       orbitGroup.add(beamLine);
       disposableGeometries.push(beamGeo);
       disposableMaterials.push(beamMat);
+      themedSatelliteMats.push({
+        baseHex: node.colorHex,
+        nodeMat,
+        haloMat,
+        beamMat,
+      });
     }
 
     // 4. Subtle Tactical Spatial Field
@@ -219,38 +245,84 @@ export function CyberShieldCanvas({
     // Render one initial crisp frame immediately
     renderer.render(scene, camera);
 
+    const targetTerracotta = new THREE.Color();
+    const targetStone = new THREE.Color();
+    const targetOchre = new THREE.Color();
+    const targetSat = new THREE.Color();
+
+    const blendShieldTheme = (blend: number) => {
+      const darkNow = themeRef.current === "dark";
+      targetTerracotta.setHex(darkNow ? 0xb24f3f : 0x1e4635);
+      targetStone.setHex(darkNow ? 0x91877a : 0x5f6662);
+      targetOchre.setHex(darkNow ? 0xdab478 : 0x6e4e10);
+
+      coreSolidMat.color.lerp(targetTerracotta, blend);
+      coreWireMat.color.lerp(targetTerracotta, blend);
+      primaryRingMat.color.lerp(targetStone, blend);
+      secondaryRingMat.color.lerp(targetOchre, blend);
+      dustMat.color.lerp(targetStone, blend);
+
+      for (const sat of themedSatelliteMats) {
+        targetSat.setHex(!darkNow && sat.baseHex === 0x9e3d2f ? 0x1e4635 : sat.baseHex);
+        sat.nodeMat.color.lerp(targetSat, blend);
+        sat.haloMat.color.lerp(targetSat, blend);
+        sat.beamMat.color.lerp(targetSat, blend);
+      }
+    };
+
+    const handleThemeSnap = (event: Event) => {
+      const nextTheme = (event as CustomEvent<{ theme?: GuardiansTheme }>).detail?.theme;
+      if (nextTheme !== "dark" && nextTheme !== "light") return;
+      themeRef.current = nextTheme;
+      blendShieldTheme(1);
+      renderer.render(scene, camera);
+    };
+    window.addEventListener(THEME_SNAP_EVENT, handleThemeSnap);
+
     let frameId = 0;
     let clockTime = 0;
+    let lastTime = 0;
 
-    const animate = () => {
+    const animate = (now: number) => {
       frameId = window.requestAnimationFrame(animate);
-      if (document.hidden || pausedRef.current) {
+      if (document.hidden) return;
+      const blendingTheme = now < themeBlendUntilRef.current;
+      if (pausedRef.current && !blendingTheme) {
+        lastTime = now;
         return;
       }
 
-      clockTime += 0.012;
+      const deltaMs = lastTime > 0 ? now - lastTime : 16;
+      lastTime = now;
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const blend = reducedMotion ? 1 : computeSmoothBlendFactor(deltaMs, 14);
+      blendShieldTheme(blend);
 
-      coreWireMesh.rotation.y = clockTime * 0.55;
-      coreWireMesh.rotation.x = clockTime * 0.25;
-      coreSolidMesh.scale.setScalar(1 + Math.sin(clockTime * 2.2) * 0.04);
+      if (!pausedRef.current) {
+        clockTime += 0.012;
 
-      primaryRing.rotation.z = clockTime * 0.4;
-      secondaryRing.rotation.z = -clockTime * 0.32;
-      orbitGroup.rotation.y = clockTime * 0.28;
-      dustPoints.rotation.y = -clockTime * 0.08;
+        coreWireMesh.rotation.y = clockTime * 0.55;
+        coreWireMesh.rotation.x = clockTime * 0.25;
+        coreSolidMesh.scale.setScalar(1 + Math.sin(clockTime * 2.2) * 0.04);
 
-      for (let i = 0; i < satelliteHalos.length; i += 1) {
-        const halo = satelliteHalos[i];
-        if (halo) {
-          const pulse = 1 + Math.sin(clockTime * 3 + i * 1.5) * 0.14;
-          halo.scale.setScalar(pulse);
+        primaryRing.rotation.z = clockTime * 0.4;
+        secondaryRing.rotation.z = -clockTime * 0.32;
+        orbitGroup.rotation.y = clockTime * 0.28;
+        dustPoints.rotation.y = -clockTime * 0.08;
+
+        for (let i = 0; i < satelliteHalos.length; i += 1) {
+          const halo = satelliteHalos[i];
+          if (halo) {
+            const pulse = 1 + Math.sin(clockTime * 3 + i * 1.5) * 0.14;
+            halo.scale.setScalar(pulse);
+          }
         }
-      }
 
-      rootGroup.rotation.x +=
-        (pointerTargetRef.current.rotX - rootGroup.rotation.x) * 0.08;
-      rootGroup.rotation.y +=
-        (pointerTargetRef.current.rotY - rootGroup.rotation.y) * 0.08;
+        rootGroup.rotation.x +=
+          (pointerTargetRef.current.rotX - rootGroup.rotation.x) * 0.08;
+        rootGroup.rotation.y +=
+          (pointerTargetRef.current.rotY - rootGroup.rotation.y) * 0.08;
+      }
 
       renderer.render(scene, camera);
     };
@@ -271,6 +343,7 @@ export function CyberShieldCanvas({
 
     return () => {
       window.cancelAnimationFrame(frameId);
+      window.removeEventListener(THEME_SNAP_EVENT, handleThemeSnap);
       resizeObserver.disconnect();
       for (const geo of disposableGeometries) geo.dispose();
       for (const mat of disposableMaterials) mat.dispose();
@@ -279,7 +352,7 @@ export function CyberShieldCanvas({
         container.removeChild(renderer.domElement);
       }
     };
-  }, [compact, theme]);
+  }, [compact]);
 
   function handlePointerMove(event: PointerEvent<HTMLDivElement>) {
     const rect = event.currentTarget.getBoundingClientRect();
