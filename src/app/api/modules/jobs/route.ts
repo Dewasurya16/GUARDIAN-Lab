@@ -6,17 +6,37 @@ import { getCurrentAnalystSession } from "@/lib/auth/session";
 import { isSupabaseConfigured } from "@/lib/db/connection-mode";
 import { createSupabaseServerClient } from "@/lib/db/supabase-server";
 import { createChildLogger } from "@/lib/logger";
-import { SecurityModuleSchema } from "@/lib/schemas/security";
+import { IncidentSeveritySchema, SecurityModuleSchema } from "@/lib/schemas/security";
+import { summarizeScanJob, type ScanSeverity } from "@/features/scan-history/summarize";
 
 export const runtime = "nodejs";
 
 const jobsLogger = createChildLogger({ route: "/api/modules/jobs" });
 
+// Severity is derived from each row's result, so with a severity filter the newest
+// SEVERITY_WINDOW rows are summarized first and the limit is applied afterwards.
+const SEVERITY_WINDOW = 500;
+
 const JobsQuerySchema = z.object({
   module: SecurityModuleSchema.optional(),
   queue: z.string().regex(/^guardians-[a-z-]{1,40}$/, "Nama antrean tidak valid.").optional(),
-  limit: z.coerce.number().int().min(1).max(100).default(20),
+  severity: IncidentSeveritySchema.optional(),
+  limit: z.coerce.number().int().min(1).max(200, "Maksimal 200 baris per permintaan.").default(20),
 });
+
+interface ScanJobRow {
+  incident_id?: string | null;
+  module: string;
+  payload?: unknown;
+  result: unknown;
+}
+
+function withSummaries<T extends ScanJobRow>(rows: T[], severity: ScanSeverity | undefined, limit: number) {
+  return rows
+    .map((row) => ({ ...row, caseId: row.incident_id ?? null, summary: summarizeScanJob({ module: row.module, payload: row.payload ?? null, result: row.result }) }))
+    .filter((row) => !severity || row.summary.severity === severity)
+    .slice(0, limit);
+}
 
 export async function GET(request: Request) {
   const requestId = `req_${crypto.randomUUID()}`;
@@ -39,6 +59,7 @@ export async function GET(request: Request) {
   const parsedQuery = JobsQuerySchema.safeParse({
     module: url.searchParams.get("module") || undefined,
     queue: url.searchParams.get("queue") || undefined,
+    severity: url.searchParams.get("severity") || undefined,
     limit: url.searchParams.get("limit") || undefined,
   });
   if (!parsedQuery.success) {
@@ -54,18 +75,19 @@ export async function GET(request: Request) {
       { status: 422 },
     );
   }
-  const { module: moduleFilter, queue: queueFilter, limit } = parsedQuery.data;
+  const { module: moduleFilter, queue: queueFilter, severity, limit } = parsedQuery.data;
+  const fetchLimit = severity ? SEVERITY_WINDOW : limit;
 
   if (!isSupabaseConfigured()) {
     if (process.env.NODE_ENV === "production") {
       return NextResponse.json({ requestId, data: [] }, { status: 200 });
     }
-    const data = listSimulationScanJobs({
+    const rows = listSimulationScanJobs({
       module: moduleFilter,
       queue: queueFilter,
-      limit,
+      limit: fetchLimit,
     });
-    return NextResponse.json({ requestId, data }, { status: 200 });
+    return NextResponse.json({ requestId, data: withSummaries(rows, severity, limit) }, { status: 200 });
   }
 
   try {
@@ -76,7 +98,7 @@ export async function GET(request: Request) {
         "id, incident_id, queue_name, bullmq_job_id, module, status, payload, result, created_at, completed_at",
       )
       .order("created_at", { ascending: false })
-      .limit(limit);
+      .limit(fetchLimit);
 
     if (moduleFilter) {
       query = query.eq("module", moduleFilter);
@@ -97,7 +119,7 @@ export async function GET(request: Request) {
       throw new Error(error.message);
     }
 
-    return NextResponse.json({ requestId, data: data ?? [] }, { status: 200 });
+    return NextResponse.json({ requestId, data: withSummaries(data ?? [], severity, limit) }, { status: 200 });
   } catch (error) {
     jobsLogger.error(
       { requestId, errorMessage: error instanceof Error ? error.message : String(error) },

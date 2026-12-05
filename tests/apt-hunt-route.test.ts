@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ auth: vi.fn(), audit: vi.fn(), analyze: vi.fn(), sources: vi.fn(), ai: vi.fn() }));
 vi.mock("@/lib/auth/session", () => ({ getCurrentAnalystSession: mocks.auth }));
 vi.mock("@/features/soc-workspace/repository", () => ({ getSocWorkspaceRepository: () => ({ appendAuditLog: mocks.audit }) }));
+vi.mock("@/features/soc-workspace/scan-history", () => ({ recordCompletedScanJob: async () => ({ id: "history-1" }) }));
 vi.mock("@/lib/tools/osint-phishing", () => ({ analyzeOsintPhishing: mocks.analyze }));
 vi.mock("@/lib/ai/scan-summarizer", () => ({ summarizeScanReportWithAi: mocks.ai }));
 vi.mock("@/lib/tools/hunt-sources", async importOriginal => ({ ...await importOriginal<typeof import("@/lib/tools/hunt-sources")>(), queryHuntSources: mocks.sources }));
