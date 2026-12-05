@@ -70,4 +70,4 @@ export type ToolOutcome =
   | { status: "ok"; tool: string; spoken: string; text?: string; data?: Record<string, unknown>; href?: string }
   | { status: "job"; tool: string; spoken: string; jobId: string }
   | { status: "confirm"; tool: string; spoken: string; confirmationId: string }
-  | { status: "denied" | "limited" | "error" | "approval"; tool: string; spoken: string; href?: string };
+  | { status: "denied" | "limited" | "error"; tool: string; spoken: string; href?: string };

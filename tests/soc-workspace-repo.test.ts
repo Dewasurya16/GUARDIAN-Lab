@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { isSupabaseConfigured } from "@/lib/db/connection-mode";
 import { sanitizeAuditMetadata } from "@/features/soc-workspace/audit-sanitizer";
 import {
-  ApprovalConflictError,
+  appendSimulationScanJob,
   createSimulationRepository,
 } from "@/features/soc-workspace/sim-store";
 
@@ -66,125 +66,32 @@ describe("Audit Metadata Sanitizer", () => {
 });
 
 describe("Persistent Simulation SOC Repository (src/features/soc-workspace/sim-store.ts)", () => {
-  it("persists created incidents to disk and automatically records an audit log", async () => {
-    const storeFile = createTempStoreFile();
-    const repoA = createSimulationRepository(storeFile);
-
-    const created = await repoA.createIncident(
-      {
-        title: "Indikasi phishing portal kepegawaian",
-        description: "Domain mirip instansi dilaporkan dari unit keuangan.",
-        severity: "high",
-        dataClassification: "public_ioc",
-        sourceModule: "osint_phishing",
-      },
-      {
-        userId: "11111111-1111-4111-8111-111111111111",
-        email: "analyst@instansi.local",
-        role: "soc_analyst",
-      },
-    );
-
-    // Re-instantiate against the same JSON file to prove persistence across reloads
-    const repoB = createSimulationRepository(storeFile);
-    const incidents = await repoB.listIncidents();
-    const logs = await repoB.listAuditLogs();
-
-    expect(incidents.some((item) => item.id === created.id)).toBe(true);
-    expect(logs.some((log) => log.resourceId === created.id && log.action === "incident_created")).toBe(
-      true,
-    );
-  });
-
-  it("enforces decisionReason >= 5 chars, atomic pending->approved transition, and 409 Conflict on duplicate decision", async () => {
+  it("counts scans from the last 7 days and all audit entries for the overview", async () => {
     const storeFile = createTempStoreFile();
     const repo = createSimulationRepository(storeFile);
-    const approvals = await repo.listApprovals();
-    const pendingItem = approvals.find((item) => item.status === "pending");
-    expect(pendingItem).toBeDefined();
+    const day = 86_400_000;
+    const now = Date.now();
+    for (const ageDays of [0, 3, 8]) {
+      appendSimulationScanJob(
+        { queue_name: "guardians-osint", bullmq_job_id: null, module: "osint_phishing", status: "completed", result: {}, completed_at: null,
+          created_at: new Date(now - ageDays * day).toISOString() },
+        storeFile,
+      );
+    }
+    await repo.appendAuditLog({ actorType: "user", action: "scan_done", resourceType: "scan_job", dataClassification: "public_ioc" });
 
-    const actor = {
-      userId: "11111111-1111-4111-8111-111111111111",
-      email: "analyst@instansi.local",
-      role: "soc_analyst" as const,
-    };
-
-    await expect(
-      repo.decideApproval(
-        pendingItem!.id,
-        { decision: "approved", decisionReason: "ok" },
-        actor,
-      ),
-    ).rejects.toThrow(/minimal 5 karakter/i);
-
-    const auditCountBefore = (await repo.listAuditLogs()).length;
-
-    const decided = await repo.decideApproval(
-      pendingItem!.id,
-      {
-        decision: "approved",
-        decisionReason: "Target telah diverifikasi milik instansi dan sesuai surat tugas.",
-      },
-      actor,
-    );
-
-    expect(decided.status).toBe("approved");
-    expect(decided.decidedBy).toBe(actor.userId);
-
-    const auditCountAfterFirst = (await repo.listAuditLogs()).length;
-    expect(auditCountAfterFirst).toBe(auditCountBefore + 1);
-
-    // Second decision on the same item MUST fail with 409 Conflict and write zero extra audit logs
-    await expect(
-      repo.decideApproval(
-        pendingItem!.id,
-        {
-          decision: "rejected",
-          decisionReason: "Percobaan ubah keputusan yang sudah selesai.",
-        },
-        actor,
-      ),
-    ).rejects.toBeInstanceOf(ApprovalConflictError);
-
-    const auditCountAfterConflict = (await repo.listAuditLogs()).length;
-    expect(auditCountAfterConflict).toBe(auditCountAfterFirst);
+    const metrics = await repo.getOverviewMetrics();
+    expect(metrics).toEqual({ scansLast7Days: 2, totalAuditLogs: 1, isSimulationMode: true });
   });
 
-  it("creates a pending HITL remediation approval with auto-linked incident and immutable audit entry", async () => {
+  it("keeps audit logs and scan history from a store file written before incidents and approvals were removed", async () => {
     const storeFile = createTempStoreFile();
-    const repo = createSimulationRepository(storeFile);
-    const actor = {
-      userId: "11111111-1111-4111-8111-111111111111",
-      email: "analyst@instansi.local",
-      role: "soc_analyst" as const,
-    };
+    const legacyLog = { id: "l1", incidentId: null, actorId: null, actorType: "user", action: "legacy_action", resourceType: "x", resourceId: null,
+      dataClassification: "public_ioc", modelProvider: null, modelName: null, metadata: {}, createdAt: "2026-12-01T00:00:00.000Z" };
+    fs.writeFileSync(storeFile, JSON.stringify({ version: 1, incidents: [{ id: "i1" }], approvals: [{ id: "a1" }], auditLogs: [legacyLog], scanJobs: [] }));
 
-    const approval = await repo.createApproval(
-      {
-        actionType: "os_hardening_remediation",
-        targetResource: "LAPTOP-PEGAWAI-014",
-        riskLevel: "critical",
-        actionSummary:
-          "Persetujuan penerapan skrip hardening BitLocker, Firewall, dan penonaktifan SMBv1.",
-        payload: { currentScore: 0, projectedScore: 100 },
-      },
-      actor,
-    );
-
-    expect(approval.status).toBe("pending");
-    expect(approval.targetResource).toBe("LAPTOP-PEGAWAI-014");
-    expect(approval.incidentId).toBeTruthy();
-
-    const approvals = await repo.listApprovals("pending");
-    expect(approvals.some((item) => item.id === approval.id)).toBe(true);
-
-    const logs = await repo.listAuditLogs();
-    expect(
-      logs.some(
-        (log) =>
-          log.action === "hitl_approval_requested" && log.resourceId === approval.id,
-      ),
-    ).toBe(true);
+    const logs = await createSimulationRepository(storeFile).listAuditLogs();
+    expect(logs.map((log) => log.action)).toEqual(["legacy_action"]);
   });
 
   it("hard-blocks simulation repository creation when NODE_ENV is production", () => {

@@ -2,12 +2,9 @@ import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSocWorkspaceRepository } from "@/features/soc-workspace/repository";
+import { recordCompletedScanJob } from "@/features/soc-workspace/scan-history";
 import { summarizeScanReportWithAi } from "@/lib/ai/scan-summarizer";
 import { getCurrentAnalystSession } from "@/lib/auth/session";
-import { isSupabaseConfigured } from "@/lib/db/connection-mode";
-import type { Json } from "@/lib/db/database.types";
-import { createSupabaseAdminClient } from "@/lib/db/supabase-admin";
-import { createSupabaseServerClient } from "@/lib/db/supabase-server";
 import { createChildLogger } from "@/lib/logger";
 import {
   OsHardeningAuditInputSchema,
@@ -18,15 +15,7 @@ export const runtime = "nodejs";
 
 const routeLogger = createChildLogger({ route: "/api/modules/os-hardening" });
 
-const UuidSchema = z.string().trim().uuid("Format Incident ID (UUID) tidak valid.");
-
 const OsHardeningRouteBodySchema = OsHardeningAuditInputSchema.extend({
-  incidentId: z
-    .string()
-    .trim()
-    .optional()
-    .transform((v) => (v && v.length > 0 ? v : undefined))
-    .pipe(UuidSchema.optional()),
   includeAiSummary: z.boolean().optional().default(true),
 });
 
@@ -64,7 +53,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const { incidentId, includeAiSummary, ...auditInput } = parsed.data;
+    const { includeAiSummary, ...auditInput } = parsed.data;
     const report = await runOsHardeningAudit(auditInput);
 
     // Send only privacy-safe posture summary to AI (never raw server config snapshots).
@@ -100,63 +89,23 @@ export async function POST(request: Request) {
       : null;
 
     const jobId = `cis-${crypto.randomUUID().slice(0, 8)}`;
-    let persistedToHistory = false;
-
-    if (incidentId && isSupabaseConfigured()) {
-      try {
-        const supabase = await createSupabaseServerClient();
-        const { data: visibleIncident } = await supabase
-          .from("incidents")
-          .select("id")
-          .eq("id", incidentId)
-          .maybeSingle();
-
-        if (visibleIncident) {
-          const admin = createSupabaseAdminClient();
-          const { error: insertError } = await admin.from("scan_jobs").insert({
-            incident_id: incidentId,
-            module: "os_hardening",
-            queue_name: "guardians-os-hardening",
-            bullmq_job_id: jobId,
-            status: "completed",
-            payload: {
-              osFamily: report.osFamily,
-              assetProfile: report.assetProfile,
-              hostname: report.hostname,
-              osVersion: report.osVersion,
-            } as unknown as Json,
-            result: { module: "os_hardening", report, aiSummary } as unknown as Json,
-            requested_by: sessionCheck.session.userId,
-            started_at: new Date().toISOString(),
-            completed_at: new Date().toISOString(),
-          });
-
-          if (insertError) {
-            routeLogger.warn(
-              { requestId, jobId, errorMessage: insertError.message },
-              "Failed to persist os_hardening scan_jobs row",
-            );
-          } else {
-            persistedToHistory = true;
-          }
-        }
-      } catch (persistErr) {
-        routeLogger.warn(
-          {
-            requestId,
-            jobId,
-            errorMessage:
-              persistErr instanceof Error ? persistErr.message : String(persistErr),
-          },
-          "Exception while persisting os_hardening scan_jobs row",
-        );
-      }
-    }
+    const persistedToHistory = await recordCompletedScanJob({
+      module: "os_hardening",
+      queueName: "guardians-os-hardening",
+      jobId,
+      requestedBy: sessionCheck.session.userId,
+      payload: {
+        osFamily: report.osFamily,
+        assetProfile: report.assetProfile,
+        hostname: report.hostname,
+        osVersion: report.osVersion,
+      },
+      result: { module: "os_hardening", report, aiSummary },
+    });
 
     try {
       const repo = getSocWorkspaceRepository();
       await repo.appendAuditLog({
-        incidentId: incidentId ?? null,
         actorId: sessionCheck.session.userId,
         actorType: "user",
         action: "os_hardening_audit_completed",

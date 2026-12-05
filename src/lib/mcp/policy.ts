@@ -42,8 +42,8 @@ export async function executeTool(tool: AnyTool, rawArgs: unknown, ctx: ToolCont
 
   if (tool.adminOnly && ctx.role !== "admin") return { status: "denied", tool: name, spoken: "Fitur ini hanya untuk Admin SOC." };
   const risk = riskOf(tool, args);
-  // Impactful actions are never executed by the assistant or MCP clients: they go through HITL approval.
-  if (risk === 3) return { status: "approval", tool: name, spoken: "Tindakan berdampak harus diajukan dan disetujui manusia di halaman Persetujuan HITL. Saya tidak menjalankannya.", href: "/dashboard/approvals" };
+  // Impactful actions are never executed by the assistant, MCP clients, or Telegram: an analyst runs them from the module page.
+  if (risk === 3) return { status: "denied", tool: name, spoken: "Tindakan berdampak tidak dijalankan oleh asisten. Jalankan langsung dari halaman modulnya." };
   if (ctx.entry === "mcp" && !ctx.scopes?.has(RISK_SCOPE[risk])) return { status: "denied", tool: name, spoken: `Token MCP ini tidak memiliki izin "${RISK_SCOPE[risk]}" untuk ${tool.title}.` };
   if (ctx.entry === "telegram" && risk === 2) return { status: "denied", tool: name, spoken: "Penyedia berbayar tidak dijalankan dari Telegram." };
 

@@ -75,13 +75,13 @@ const FEATURED_MODULES: FeaturedModuleCard[] = [
   {
     slug: "os-hardening",
     code: "05",
-    tags: "CIS BENCHMARK · LINUX/WIN · OSV.DEV CVE · HITL",
+    tags: "CIS BENCHMARK · LINUX/WIN · OSV.DEV CVE · SKRIP PERBAIKAN",
     title: "OS Hardening Audit",
     subtitle:
       "Audit konfigurasi Linux & Windows Server terhadap standar CIS Benchmark secara deterministik plus cek CVE nyata via OSV.dev.",
     queueKey: "os_hardening",
     accentHex: "#9e3d2f",
-    policyLabel: "CIS BENCHMARK + REMEDIASI HITL",
+    policyLabel: "CIS BENCHMARK + SKRIP PERBAIKAN",
   },
   {
     slug: "ss7",
@@ -100,8 +100,6 @@ const FEATURED_MODULES: FeaturedModuleCard[] = [
 const FLOATING_MENU_LINKS = [
   { href: "/", label: "Beranda" },
   { href: "/dashboard", label: "Ruang Komando SOC" },
-  { href: "/dashboard/incidents", label: "Insiden Keamanan" },
-  { href: "/dashboard/approvals", label: "Persetujuan HITL" },
   { href: "/dashboard/audit-logs", label: "Log Audit" },
   { href: "/login", label: "Portal Autentikasi" },
 ] as const;
@@ -116,7 +114,7 @@ const SCROLL_CHAPTERS = [
 const TICKER_ITEMS = [
   "OLLAMA LOCAL FAIL-CLOSED",
   "RFC1918 SOVEREIGN GUARD",
-  "LANGGRAPH.JS HITL WORKFLOW",
+  "ZERO ACTIVE SCAN FROM AI",
   "BULLMQ ISOLATED SANDBOX",
   "SUPABASE ROW-LEVEL SECURITY",
   "ZERO SHELL EXEC FROM LLM",
@@ -429,7 +427,7 @@ export function LusionGuardiansLanding({
               <p className="max-w-[60ch] text-base leading-relaxed text-stone sm:text-lg">
                 Analisis tautan mencurigakan, periksa berkas berisiko tanpa eksekusi, dan evaluasi
                 keamanan server dari satu ruang kerja terstruktur. Dirancang dengan kendali penuh
-                atas privasi data dan persetujuan berlapis.
+                atas privasi data dan jejak audit untuk setiap aksi.
               </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -476,7 +474,7 @@ export function LusionGuardiansLanding({
                   className="font-mono-data inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full border border-[var(--status-warn-border)] bg-surface px-3.5 text-[11px] font-semibold text-[var(--status-warn-text)] transition hover:border-terracotta hover:bg-tag"
                 >
                   <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[var(--status-warn-text)]" />
-                  Gerbang HITL
+                  Jejak Audit
                 </button>
               </div>
             </div>
@@ -535,12 +533,6 @@ export function LusionGuardiansLanding({
                       <span>Inspeksi Jejak Audit</span>
                       <span aria-hidden="true">&rarr;</span>
                     </Link>
-                    <Link
-                      href="/dashboard/approvals"
-                      className="inline-flex min-h-11 items-center gap-2 rounded-full border border-hairline bg-canvas px-5 py-2 text-xs font-bold tracking-[0.14em] text-ink uppercase transition hover:border-terracotta hover:bg-tag"
-                    >
-                      <span>Antrean HITL Approvals</span>
-                    </Link>
                   </div>
                 </div>
               </div>
@@ -571,11 +563,11 @@ export function LusionGuardiansLanding({
                 <ScrollReveal3D delayMs={180}>
                   <div className="h-full rounded-md border border-hairline bg-canvas p-5 transition hover:border-terracotta">
                     <p className="font-mono-data text-3xl font-bold text-[var(--status-warn-text)]">
-                      HITL
+                      0
                     </p>
-                    <p className="mt-2 text-sm font-semibold text-ink">Persetujuan Atomik</p>
+                    <p className="mt-2 text-sm font-semibold text-ink">Aksi Berdampak oleh AI</p>
                     <p className="mt-1 text-xs leading-relaxed text-stone">
-                      Active scan &amp; blokir wajib alasan terverifikasi dan anti-duplikasi.
+                      Asisten AI menolak pemindaian aktif; analis menjalankannya sendiri dari halaman modul.
                     </p>
                   </div>
                 </ScrollReveal3D>
@@ -735,10 +727,10 @@ export function LusionGuardiansLanding({
                   <span aria-hidden="true">&rarr;</span>
                 </Link>
                 <Link
-                  href="/dashboard/incidents"
+                  href="/dashboard/modules/web-security"
                   className="inline-flex min-h-12 items-center rounded-full border border-hairline bg-canvas px-6 py-3 text-xs font-semibold tracking-[0.16em] text-ink uppercase transition hover:border-terracotta hover:bg-tag"
                 >
-                  Lihat Daftar Insiden
+                  Periksa Keamanan Situs
                 </Link>
               </div>
             </div>
@@ -767,16 +759,6 @@ export function LusionGuardiansLanding({
                 <li>
                   <Link href="/dashboard" className="hover:text-terracotta">
                     Ringkasan SOC
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/dashboard/incidents" className="hover:text-terracotta">
-                    Insiden Keamanan
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/dashboard/approvals" className="hover:text-terracotta">
-                    Persetujuan HITL
                   </Link>
                 </li>
                 <li>

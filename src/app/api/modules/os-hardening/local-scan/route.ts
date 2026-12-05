@@ -2,12 +2,9 @@ import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSocWorkspaceRepository } from "@/features/soc-workspace/repository";
+import { recordCompletedScanJob } from "@/features/soc-workspace/scan-history";
 import { summarizeScanReportWithAi } from "@/lib/ai/scan-summarizer";
 import { getCurrentAnalystSession } from "@/lib/auth/session";
-import { isSupabaseConfigured } from "@/lib/db/connection-mode";
-import type { Json } from "@/lib/db/database.types";
-import { createSupabaseAdminClient } from "@/lib/db/supabase-admin";
-import { createSupabaseServerClient } from "@/lib/db/supabase-server";
 import { createChildLogger } from "@/lib/logger";
 import { runOsHardeningAudit } from "@/lib/tools/os-hardening";
 import { collectLocalHostOsSnapshot } from "@/lib/tools/os-hardening-local";
@@ -18,12 +15,6 @@ const routeLogger = createChildLogger({ route: "/api/modules/os-hardening/local-
 
 const LocalScanBodySchema = z
   .object({
-    incidentId: z
-      .string()
-      .trim()
-      .optional()
-      .transform((v) => (v && v.length > 0 ? v : undefined))
-      .pipe(z.string().uuid("Format Incident ID (UUID) tidak valid.").optional()),
     includeAiSummary: z.boolean().optional().default(true),
   })
   .optional()
@@ -106,65 +97,24 @@ export async function POST(request: Request) {
       : null;
 
     const jobId = `live-${crypto.randomUUID().slice(0, 8)}`;
-    const incidentId = parsed.data.incidentId;
-    let persistedToHistory = false;
-
-    if (incidentId && isSupabaseConfigured()) {
-      try {
-        const supabase = await createSupabaseServerClient();
-        const { data: visibleIncident } = await supabase
-          .from("incidents")
-          .select("id")
-          .eq("id", incidentId)
-          .maybeSingle();
-
-        if (visibleIncident) {
-          const admin = createSupabaseAdminClient();
-          const { error: insertError } = await admin.from("scan_jobs").insert({
-            incident_id: incidentId,
-            module: "os_hardening",
-            queue_name: "guardians-os-hardening",
-            bullmq_job_id: jobId,
-            status: "completed",
-            payload: {
-              scanSource: "live_local_host",
-              osFamily: report.osFamily,
-              assetProfile: report.assetProfile,
-              hostname: report.hostname,
-              osVersion: report.osVersion,
-            } as unknown as Json,
-            result: { module: "os_hardening", report, aiSummary } as unknown as Json,
-            requested_by: sessionCheck.session.userId,
-            started_at: new Date().toISOString(),
-            completed_at: new Date().toISOString(),
-          });
-
-          if (!insertError) {
-            persistedToHistory = true;
-          } else {
-            routeLogger.warn(
-              { requestId, jobId, errorMessage: insertError.message },
-              "Failed to persist live local os_hardening scan_jobs row",
-            );
-          }
-        }
-      } catch (persistErr) {
-        routeLogger.warn(
-          {
-            requestId,
-            jobId,
-            errorMessage:
-              persistErr instanceof Error ? persistErr.message : String(persistErr),
-          },
-          "Exception persisting live local os_hardening scan_jobs row",
-        );
-      }
-    }
+    const persistedToHistory = await recordCompletedScanJob({
+      module: "os_hardening",
+      queueName: "guardians-os-hardening",
+      jobId,
+      requestedBy: sessionCheck.session.userId,
+      payload: {
+        scanSource: "live_local_host",
+        osFamily: report.osFamily,
+        assetProfile: report.assetProfile,
+        hostname: report.hostname,
+        osVersion: report.osVersion,
+      },
+      result: { module: "os_hardening", report, aiSummary },
+    });
 
     try {
       const repo = getSocWorkspaceRepository();
       await repo.appendAuditLog({
-        incidentId: incidentId ?? null,
         actorId: sessionCheck.session.userId,
         actorType: "user",
         action: "os_hardening_local_live_scan_completed",

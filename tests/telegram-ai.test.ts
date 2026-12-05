@@ -42,10 +42,10 @@ describe("Telegram Aivene chatbot",()=>{
     expect(fetchMock).toHaveBeenCalledOnce();
   });
   it("lets the model pick a SOC menu",async()=>{
-    fetchMock.mockResolvedValueOnce(completion({feature:"incidents",reply:"Saya tampilkan insiden terbaru."}));
-    expect(await routeTelegramMessage("ada insiden apa saja?")).toMatchObject({feature:"incidents",ai:true});
+    fetchMock.mockResolvedValueOnce(completion({feature:"audit",reply:"Saya tampilkan log audit terbaru."}));
+    expect(await routeTelegramMessage("siapa saja yang login kemarin?")).toMatchObject({feature:"audit",ai:true});
   });
-  it.each([["tampilkan insiden yang masih terbuka","incidents"],["ada persetujuan HITL yang menunggu?","approvals"],["lihat log audit terbaru","audit"],
+  it.each([["lihat log audit terbaru","audit"],
     ["ringkasan SOC hari ini","overview"],["audit konfigurasi ssh server","hardening"],["periksa file malware","malware"]])("falls back to the %s menu by keyword",async(text,feature)=>{
     fetchMock.mockResolvedValueOnce(Response.json({error:{message:"busy"}},{status:429}));
     expect(await routeTelegramMessage(text)).toMatchObject({feature,ai:false});
@@ -53,6 +53,11 @@ describe("Telegram Aivene chatbot",()=>{
   it("rejects unsupported AI output instead of running an arbitrary feature",async()=>{
     fetchMock.mockResolvedValueOnce(completion({feature:"delete-account",reply:"done"}));
     expect(await routeTelegramMessage("halo")).toMatchObject({feature:null,ai:false});
+    // The incidents and approvals menus were removed; a model that still names them must not route there.
+    for (const removed of ["incidents","approvals"]) {
+      fetchMock.mockResolvedValueOnce(completion({feature:removed,reply:"Saya tampilkan."}));
+      expect((await routeTelegramMessage("ada insiden apa saja?")).feature).not.toBe(removed);
+    }
   });
   it("keeps menu access available without an Aivene key",async()=>{
     vi.stubEnv("AI_AIVENE","");

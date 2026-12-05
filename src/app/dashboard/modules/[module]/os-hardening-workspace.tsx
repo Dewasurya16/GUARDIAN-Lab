@@ -8,7 +8,6 @@ import {
   type ChangeEvent,
   type DragEvent,
 } from "react";
-import type { IncidentOption } from "@/app/dashboard/modules/[module]/malware-workspace";
 import { OsHardeningPlaybookTab } from "@/app/dashboard/modules/[module]/os-hardening-playbook-tab";
 import {
   OsHardeningReportPanel,
@@ -89,18 +88,11 @@ function compute6DomainStatuses(report: OsHardeningReport | null): DomainNodeSta
   });
 }
 
-export function OsHardeningWorkspace({
-  incidents,
-}: {
-  incidents: IncidentOption[];
-}) {
+export function OsHardeningWorkspace() {
   const [inputMode, setInputMode] = useState<InputMode>("external_agent");
   const [draggingFile, setDraggingFile] = useState(false);
   const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
   const [agentMeta, setAgentMeta] = useState<AgentBinaryMetadata | null>(null);
-
-  // Default "" so HITL auto-creates a dedicated OS Hardening incident.
-  const [incidentId, setIncidentId] = useState<string>("");
 
   const [loading, setLoading] = useState(false);
   const [loadingStage, setLoadingStage] = useState<string>("");
@@ -191,7 +183,6 @@ export function OsHardeningWorkspace({
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          ...(incidentId ? { incidentId } : {}),
           includeAiSummary: true,
         }),
       });
@@ -254,7 +245,6 @@ export function OsHardeningWorkspace({
             (params.osFamily === "windows" ? "Windows" : "Linux"),
           configSnapshot: params.configSnapshot,
           packages: [],
-          ...(incidentId ? { incidentId } : {}),
           includeAiSummary: true,
         }),
       });
@@ -452,8 +442,7 @@ export function OsHardeningWorkspace({
                 Audit menyeluruh di luar browser menggunakan{" "}
                 <strong className="text-white">Guardians-OS-Scanner.exe v1.2</strong> (100%
                 read-only), pantau kesehatan 6 domain keamanan + forensik cepat DFIR
-                (Persistence, Admin Lokal, Koneksi Aktif, Event Log), susun skrip AI per PC, dan
-                kelola persetujuan Pimpinan (HITL).
+                (Persistence, Admin Lokal, Koneksi Aktif, Event Log), dan susun skrip AI per PC.
               </p>
             </div>
 
@@ -484,31 +473,6 @@ export function OsHardeningWorkspace({
                 </p>
               </div>
             </div>
-
-            {/* Optional Incident Linker (No duplicate Download / Scan buttons here!) */}
-            {incidents.length > 0 ? (
-              <div className="max-w-xs">
-                <label
-                  htmlFor="hero-incident-link"
-                  className="block text-[11px] font-semibold text-slate-400"
-                >
-                  Tautan Insiden untuk Persetujuan HITL
-                </label>
-                <select
-                  id="hero-incident-link"
-                  value={incidentId}
-                  onChange={(e) => setIncidentId(e.target.value)}
-                  className="mt-1 block min-h-11 w-full rounded-lg border border-slate-700 bg-[#060b16] px-3 text-xs text-slate-200"
-                >
-                  <option value="">HITL: Buat Insiden Baru Otomatis</option>
-                  {incidents.map((inc) => (
-                    <option key={inc.id} value={inc.id}>
-                      {inc.code} | {inc.title}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            ) : null}
           </div>
 
           {/* Right: Interactive Three.js 3D OS Fortress Shield */}
@@ -782,7 +746,6 @@ export function OsHardeningWorkspace({
           {/* TAB 3: AI HARDENING SCRIPT GENERATOR TAILORED TO EACH PC */}
           {inputMode === "policy_playbook" ? (
             <OsHardeningPlaybookTab
-              incidentId={incidentId || undefined}
               latestReport={result?.report ?? null}
             />
           ) : null}
@@ -822,8 +785,6 @@ export function OsHardeningWorkspace({
             rawSnapshot={result.rawSnapshot}
             scanSourceLabel={result.scanSourceLabel}
             previousScore={result.previousScore}
-            incidentId={incidentId || undefined}
-            jobId={result.jobId}
           />
         ) : null}
       </div>

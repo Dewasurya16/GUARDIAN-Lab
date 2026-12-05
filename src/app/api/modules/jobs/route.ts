@@ -5,11 +5,12 @@ import { listSimulationScanJobs } from "@/features/soc-workspace/sim-store";
 import { getCurrentAnalystSession } from "@/lib/auth/session";
 import { isSupabaseConfigured } from "@/lib/db/connection-mode";
 import { createSupabaseServerClient } from "@/lib/db/supabase-server";
+import { createChildLogger } from "@/lib/logger";
 import { SecurityModuleSchema } from "@/lib/schemas/security";
 
 export const runtime = "nodejs";
 
-const UuidQuerySchema = z.string().trim().uuid("Parameter incidentId harus berupa UUID valid.");
+const jobsLogger = createChildLogger({ route: "/api/modules/jobs" });
 
 const JobsQuerySchema = z.object({
   module: SecurityModuleSchema.optional(),
@@ -54,7 +55,6 @@ export async function GET(request: Request) {
     );
   }
   const { module: moduleFilter, queue: queueFilter, limit } = parsedQuery.data;
-  const rawIncidentId = url.searchParams.get("incidentId") ?? undefined;
 
   if (!isSupabaseConfigured()) {
     if (process.env.NODE_ENV === "production") {
@@ -62,7 +62,6 @@ export async function GET(request: Request) {
     }
     const data = listSimulationScanJobs({
       module: moduleFilter,
-      incidentId: rawIncidentId || undefined,
       queue: queueFilter,
       limit,
     });
@@ -70,28 +69,6 @@ export async function GET(request: Request) {
   }
 
   try {
-    const url = new URL(request.url);
-    const rawModule = url.searchParams.get("module");
-    const rawIncidentId = url.searchParams.get("incidentId");
-
-    let validatedIncidentId: string | null = null;
-    if (rawIncidentId && rawIncidentId.trim().length > 0) {
-      const parsedUuid = UuidQuerySchema.safeParse(rawIncidentId);
-      if (!parsedUuid.success) {
-        return NextResponse.json(
-          {
-            error: {
-              code: "VALIDATION_ERROR",
-              message: parsedUuid.error.issues[0]?.message ?? "incidentId tidak valid.",
-              requestId,
-            },
-          },
-          { status: 422 },
-        );
-      }
-      validatedIncidentId = parsedUuid.data;
-    }
-
     const supabase = await createSupabaseServerClient();
     let query = supabase
       .from("scan_jobs")
@@ -99,17 +76,10 @@ export async function GET(request: Request) {
         "id, incident_id, queue_name, bullmq_job_id, module, status, payload, result, created_at, completed_at",
       )
       .order("created_at", { ascending: false })
-      .limit(20);
+      .limit(limit);
 
-    if (rawModule) {
-      const parsedModule = SecurityModuleSchema.safeParse(rawModule);
-      if (parsedModule.success) {
-        query = query.eq("module", parsedModule.data);
-      }
-    }
-
-    if (validatedIncidentId) {
-      query = query.eq("incident_id", validatedIncidentId);
+    if (moduleFilter) {
+      query = query.eq("module", moduleFilter);
     }
     if (queueFilter) {
       query = query.eq("queue_name", queueFilter);
@@ -129,10 +99,12 @@ export async function GET(request: Request) {
 
     return NextResponse.json({ requestId, data: data ?? [] }, { status: 200 });
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Gagal memuat riwayat scan_jobs.";
+    jobsLogger.error(
+      { requestId, errorMessage: error instanceof Error ? error.message : String(error) },
+      "Failed to load scan history",
+    );
     return NextResponse.json(
-      { error: { code: "INTERNAL_ERROR", message, requestId } },
+      { error: { code: "INTERNAL_ERROR", message: "Riwayat scan gagal dimuat. Coba lagi.", requestId } },
       { status: 500 },
     );
   }

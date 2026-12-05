@@ -3,7 +3,6 @@ import {
   ModuleWorkspaceClient,
   type ModuleSlug,
 } from "@/app/dashboard/modules/[module]/module-workspace-client";
-import { getSocWorkspaceRepository } from "@/features/soc-workspace/repository";
 import { QUEUE_NAMES } from "@/workers/queues";
 
 export const dynamic = "force-dynamic";
@@ -34,23 +33,10 @@ export default async function ModuleWorkspacePage({
     notFound();
   }
 
-  const repo = getSocWorkspaceRepository();
-  const incidents = await repo.listIncidents();
-  const defaultIncidentId =
-    incidents[0]?.id ?? "a1000000-0000-4000-8000-000000000001";
-
-  const incidentOptions = incidents.slice(0, 30).map((item) => ({
-    id: item.id,
-    code: item.code,
-    title: item.title,
-  }));
-
   return (
     <ModuleWorkspaceClient
       moduleSlug={moduleParam}
       queueName={SLUG_TO_QUEUE[moduleParam]}
-      defaultIncidentId={defaultIncidentId}
-      incidents={incidentOptions}
     />
   );
 }

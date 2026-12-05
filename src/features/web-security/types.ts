@@ -1,14 +1,11 @@
 import type { DataClassification, IncidentSeverity } from "@/lib/schemas/security";
 
-export type WebScanMode = "passive_headers_tls" | "authorized_active_scan";
+export type WebScanMode = "passive_headers_tls";
 
 export interface WebSecurityScanRequest {
-  incidentId: string;
   targetUrl: string;
   mode: WebScanMode;
   classification: DataClassification;
-  /** Mandatory approved record ID from `public.approvals` when mode is `authorized_active_scan`. */
-  approvalId?: string;
 }
 
 export interface SecurityHeaderFinding {

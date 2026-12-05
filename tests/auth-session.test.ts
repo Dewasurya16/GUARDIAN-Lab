@@ -56,7 +56,7 @@ describe("Auth Session & Production Guard (src/lib/auth/session.ts)", () => {
 
   it("enforces middleware route protection for /dashboard paths", () => {
     const unauthDev = resolveMiddlewareAccess({
-      pathname: "/dashboard/incidents",
+      pathname: "/dashboard/audit-logs",
       cookieNames: [],
       simCookieValue: undefined,
       nodeEnv: "development",
@@ -66,7 +66,7 @@ describe("Auth Session & Production Guard (src/lib/auth/session.ts)", () => {
 
     const simCookie = createSimulationCookieValue("soc_analyst");
     const authSimDev = resolveMiddlewareAccess({
-      pathname: "/dashboard/incidents",
+      pathname: "/dashboard/audit-logs",
       cookieNames: ["guardians_sim_session"],
       simCookieValue: simCookie,
       nodeEnv: "development",
@@ -76,7 +76,7 @@ describe("Auth Session & Production Guard (src/lib/auth/session.ts)", () => {
 
     // In production, simulation cookie MUST be rejected even if present
     const blockedSimProd = resolveMiddlewareAccess({
-      pathname: "/dashboard/incidents",
+      pathname: "/dashboard/audit-logs",
       cookieNames: ["guardians_sim_session"],
       simCookieValue: simCookie,
       nodeEnv: "production",

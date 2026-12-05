@@ -3,7 +3,6 @@ import type { IncidentSeverity } from "@/lib/schemas/security";
 export type SiemProvider = "wazuh" | "opensearch";
 
 export interface NetworkAnomalyQuery {
-  incidentId?: string;
   siemProvider: SiemProvider;
   /** SIEM telemetry is always classified `internal_sensitive` and locked to local Ollama. */
   classification: "internal_sensitive";

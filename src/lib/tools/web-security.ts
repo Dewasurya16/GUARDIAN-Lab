@@ -42,9 +42,7 @@ export const WebSecurityScanInputSchema = z.object({
         "Hanya protokol http:// atau https:// yang diizinkan.",
       ),
   ),
-  mode: z
-    .enum(["passive_headers_tls", "authorized_active_scan"])
-    .default("passive_headers_tls"),
+  mode: z.literal("passive_headers_tls").default("passive_headers_tls"),
 });
 
 export type WebSecurityScanInput = z.input<typeof WebSecurityScanInputSchema>;

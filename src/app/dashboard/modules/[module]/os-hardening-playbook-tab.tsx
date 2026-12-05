@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import Link from "next/link";
 import type { GeneratedHardeningScript } from "@/app/api/modules/os-hardening/generate-script/route";
 import { ButtonSpinner, ErrorStatePanel } from "@/components/ui/state-views";
 import type { OsFamily, OsHardeningReport } from "@/features/os-hardening/types";
@@ -38,10 +37,8 @@ function downloadScriptFile(filename: string, content: string) {
 }
 
 export function OsHardeningPlaybookTab({
-  incidentId,
   latestReport,
 }: {
-  incidentId?: string;
   latestReport?: OsHardeningReport | null;
 }) {
   const [targetOs, setTargetOs] = useState<OsFamily>(
@@ -56,9 +53,6 @@ export function OsHardeningPlaybookTab({
   const [generated, setGenerated] = useState<GeneratedHardeningScript | null>(null);
 
   const [copied, setCopied] = useState(false);
-  const [submittingHitl, setSubmittingHitl] = useState(false);
-  const [hitlSuccessId, setHitlSuccessId] = useState<string | null>(null);
-  const [hitlError, setHitlError] = useState<string | null>(null);
 
   const failedFromScan =
     useLatestScan && latestReport
@@ -74,8 +68,6 @@ export function OsHardeningPlaybookTab({
   async function handleGenerate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
-    setHitlSuccessId(null);
-    setHitlError(null);
 
     const promptText =
       customNeed.trim() ||
@@ -130,50 +122,6 @@ export function OsHardeningPlaybookTab({
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
       // Clipboard may be unavailable on non-HTTPS origins.
-    }
-  }
-
-  async function handleRequestHitl() {
-    if (!generated) return;
-    setHitlError(null);
-    setSubmittingHitl(true);
-    try {
-      const targetName =
-        useLatestScan && latestReport
-          ? latestReport.hostname
-          : `${deviceRole} (${targetOs.toUpperCase()})`;
-
-      const res = await fetch("/api/approvals", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          ...(incidentId ? { incidentId } : {}),
-          actionType: "os_hardening_ai_script",
-          targetResource: targetName,
-          riskLevel: "medium",
-          actionSummary: `Persetujuan penerapan skrip hardening AI (${generated.scriptFileName}) untuk ${targetName}: ${generated.summary}`,
-          payload: {
-            osFamily: targetOs,
-            deviceRole,
-            scriptFileName: generated.scriptFileName,
-            provider: generated.provider,
-          },
-        }),
-      });
-
-      const body = (await res.json()) as {
-        data?: { id: string };
-        error?: { message?: string };
-      };
-      if (!res.ok || !body.data) {
-        setHitlError(body.error?.message ?? "Gagal mengajukan persetujuan HITL.");
-        return;
-      }
-      setHitlSuccessId(body.data.id);
-    } catch {
-      setHitlError("Koneksi ke server persetujuan HITL terputus.");
-    } finally {
-      setSubmittingHitl(false);
     }
   }
 
@@ -337,46 +285,8 @@ export function OsHardeningPlaybookTab({
               >
                 Unduh {generated.scriptFileName}
               </button>
-              <button
-                type="button"
-                disabled={submittingHitl || Boolean(hitlSuccessId)}
-                onClick={() => void handleRequestHitl()}
-                className="inline-flex min-h-11 items-center gap-2 rounded-md border border-teal-400/60 bg-teal-950/60 px-3.5 text-xs font-bold text-teal-200 hover:bg-teal-900/80 disabled:opacity-60"
-              >
-                {submittingHitl ? <ButtonSpinner /> : null}
-                <span>
-                  {hitlSuccessId ? "Diajukan ke HITL" : "Ajukan Persetujuan HITL"}
-                </span>
-              </button>
             </div>
           </div>
-
-          {hitlError ? (
-            <p
-              role="alert"
-              className="rounded-md border border-rose-500/45 bg-rose-950/50 px-3.5 py-2 text-xs text-rose-200"
-            >
-              {hitlError}
-            </p>
-          ) : null}
-
-          {hitlSuccessId ? (
-            <div
-              role="status"
-              className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-500/45 bg-emerald-950/50 p-3.5 text-xs"
-            >
-              <p className="font-semibold text-emerald-200">
-                Skrip AI berhasil diajukan ke Antrean Pimpinan (ID:{" "}
-                <code className="font-mono-data">{hitlSuccessId}</code>).
-              </p>
-              <Link
-                href="/dashboard/approvals"
-                className="inline-flex min-h-10 items-center rounded-md bg-emerald-500 px-3.5 text-xs font-bold text-slate-950 hover:bg-emerald-400"
-              >
-                Buka Antrean HITL &rarr;
-              </Link>
-            </div>
-          ) : null}
 
           {/* Warnings + Non-IT Manual Steps */}
           <div className="grid gap-3 md:grid-cols-2">

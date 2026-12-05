@@ -59,7 +59,7 @@ export function AuditLogsClient() {
           Log Audit (Read-Only)
         </h1>
         <p className="mt-1 text-sm text-slate-400">
-          Catatan kronologis append-only seluruh aksi analis, keputusan HITL, dan perutean model
+          Catatan kronologis append-only seluruh aksi analis, pemanggilan tool AI, dan perutean model
           AI. Penulisan dikunci eksklusif di sisi server.
         </p>
       </div>
@@ -78,7 +78,7 @@ export function AuditLogsClient() {
             type="search"
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
-            placeholder="Contoh: hitl_approval, ollama, osint"
+            placeholder="Contoh: mcp_tool_call, ollama, osint"
             className="mt-1 block min-h-11 w-full rounded-md border border-slate-700 bg-[#060b16] px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-teal-400 focus:outline-2 focus:outline-teal-400"
           />
         </div>

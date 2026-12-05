@@ -14,7 +14,7 @@ type Call = [name: string, args: object];
 const agent = (text: string, calls: Call[] = []) => ({ respond: vi.fn<(r: ResponsesRequest) => Promise<{ text: string; calls: { name: string; arguments: string }[] }>>(
   async () => ({ text, calls: calls.map(([name, args]) => ({ name, arguments: JSON.stringify(args) })) })) });
 const inputOf = (deps: ReturnType<typeof agent>) => deps.respond.mock.calls[0]![0].input[0]!.content;
-const tabsPage = { path: "/dashboard/approvals", title: "Persetujuan", headings: [], text: "", fields: [], actions: [],
+const tabsPage = { path: "/dashboard/modules/os-hardening", title: "OS Hardening Audit", headings: [], text: "", fields: [], actions: [],
   controls: [{ id: "c1", label: "Riwayat", kind: "ui" as const }, { id: "c2", label: "Unduh laporan JSON", kind: "confirm" as const }, { id: "c3", label: "Antrean Aktif", kind: "ui" as const }] };
 
 const dirs: string[] = [];
@@ -36,7 +36,7 @@ describe("assistant helpers", () => {
   });
   it("finds site content by keywords", () => {
     expect(localSearch("buka log audit")[0]?.id).toBe("audit-logs");
-    expect(localSearch("persetujuan hitl")[0]?.id).toBe("approvals");
+    expect(localSearch("hubungkan bot telegram")[0]?.id).toBe("telegram");
   });
   it("fills a feature without AI when a verb and a value are present", () => {
     const r = fallbackRoute("cek username johndoe dan email john et mail titik com");
@@ -92,9 +92,9 @@ describe("runAssistant actions", () => {
     expect(r.action).toEqual({ type: "open", href: "/dashboard/modules/phishing", title: "Phishing & Email", fields: [] });
   });
   it("ignores unknown targets and result ids; strips links; speaks a summary when the model gave no text", async () => {
-    const r = await runAssistant("cari insiden", [], agent("", [["navigate", { target: "https://evil.example" }], ["show_results", { ids: ["incidents", "nope"] }]]));
+    const r = await runAssistant("cari insiden", [], agent("", [["navigate", { target: "https://evil.example" }], ["show_results", { ids: ["audit-logs", "nope"] }]]));
     expect(r.action).toBeNull();
-    expect(r.results.map(x => x.id)).toEqual(["incidents"]);
+    expect(r.results.map(x => x.id)).toEqual(["audit-logs"]);
     expect(r.reply).toBe("Saya menemukan 1 halaman yang relevan.");
     const nav = await runAssistant("buka log audit", [], agent("", [["navigate", { target: "audit-logs" }]]));
     expect(nav.action).toMatchObject({ href: "/dashboard/audit-logs" }); expect(nav.reply).toBe("Saya buka Log Audit.");
@@ -181,9 +181,9 @@ describe("runAssistant actions", () => {
   it("retries once when the first call fails (time limit, error)", async () => {
     const respond = vi.fn<(r: ResponsesRequest) => Promise<{ text: string; calls: { name: string; arguments: string }[] }>>()
       .mockRejectedValueOnce(new Error("Aivene response incomplete"))
-      .mockResolvedValueOnce({ text: "Saya buka Insiden Keamanan.", calls: [{ name: "navigate", arguments: JSON.stringify({ target: "incidents" }) }] });
-    const r = await runAssistant("insiden apa saja yang terbuka", [], { respond });
-    expect(r.ai).toBe(true); expect(r.action?.href).toBe("/dashboard/incidents");
+      .mockResolvedValueOnce({ text: "Saya buka Log Audit.", calls: [{ name: "navigate", arguments: JSON.stringify({ target: "audit-logs" }) }] });
+    const r = await runAssistant("aktivitas siapa saja yang tercatat", [], { respond });
+    expect(r.ai).toBe(true); expect(r.action?.href).toBe("/dashboard/audit-logs");
     expect(respond).toHaveBeenCalledTimes(2);
     expect(respond.mock.calls[1]![0].reasoning).toBe("none");
   });
@@ -200,7 +200,7 @@ describe("runAssistant actions", () => {
   });
   it("opens a page the user named plainly, without asking the model", async () => {
     const deps = agent("x");
-    for (const [said, href] of [["buka halaman insiden", "/dashboard/incidents"], ["tolong buka log audit dong", "/dashboard/audit-logs"],
+    for (const [said, href] of [["buka halaman telegram", "/dashboard/telegram"], ["tolong buka log audit dong", "/dashboard/audit-logs"],
       ["pindah ke web security", "/dashboard/modules/web-security"], ["Buka OSINT akun media sosial.", "/dashboard/modules/osint?mode=identity"], ["ke dashboard", "/dashboard"]] as const) {
       const r = await runAssistant(said, [], deps);
       expect(r.action, said).toMatchObject({ type: "open", href });
@@ -217,8 +217,8 @@ describe("runAssistant actions", () => {
     expect(deps.respond).not.toHaveBeenCalled();
   });
   it("says so when the named page is already open", async () => {
-    const r = await runAssistant("buka halaman insiden", [], agent("x"), { ...tabsPage, path: "/dashboard/incidents", controls: [] });
-    expect(r.action).toBeNull(); expect(r.reply).toBe("Insiden Keamanan sudah terbuka.");
+    const r = await runAssistant("buka halaman log audit", [], agent("x"), { ...tabsPage, path: "/dashboard/audit-logs", controls: [] });
+    expect(r.action).toBeNull(); expect(r.reply).toBe("Log Audit sudah terbuka.");
   });
   it("leaves anything less plain to the model", async () => {
     for (const said of ["buka osint contoh.com", "buka phishing lalu periksa tautan", "buka email", "buka tab unduh laporan json", "buka sesuatu yang aneh", "apa isi halaman insiden"]) {
@@ -352,7 +352,7 @@ describe("voice assistant page awareness", () => {
     expect((await runAssistant("jalankan", [], agent("Oke."), { ...context, actions: [...context.actions, { id: "a3", label: "Jalankan lain", disabled: false }] })).run).toBeNull(); // ambiguous
     expect((await runAssistant("tolong cek", [], agent("", [["run_feature", { button_id: "zz" }]]), context)).run).toBeNull(); // unknown id, no run cue
     expect((await runAssistant("jalankan", [], agent("", [["run_feature", { button_id: "a1" }]]))).run).toBeNull(); // no snapshot, no run
-    expect((await runAssistant("jalankan", [], agent("", [["run_feature", { button_id: "a1" }], ["navigate", { target: "incidents" }]]), context)).run).toBeNull(); // leaving the page
+    expect((await runAssistant("jalankan", [], agent("", [["run_feature", { button_id: "a1" }], ["navigate", { target: "audit-logs" }]]), context)).run).toBeNull(); // leaving the page
   });
   it("sends the page snapshot as fenced data and hides it when it contains internal indicators", async () => {
     const deps = agent("Hasilnya berbahaya.");
@@ -382,7 +382,7 @@ describe("voice input (dictation) and voice actions", () => {
     expect(COMMAND_PREFIX.test("Nara, jalankan")).toBe(true); expect(COMMAND_PREFIX.test("narasi panjang")).toBe(false);
   });
   const page = {
-    path: "/dashboard/approvals", title: "Persetujuan", headings: [], text: "", fields: [{ id: "f1", label: "Catatan", type: "textarea", value: "" }], actions: [],
+    path: "/dashboard/modules/os-hardening", title: "OS Hardening Audit", headings: [], text: "", fields: [{ id: "f1", label: "Catatan", type: "textarea", value: "" }], actions: [],
     controls: [{ id: "c1", label: "Riwayat", kind: "ui" as const }, { id: "c2", label: "Unduh laporan JSON", kind: "confirm" as const }, { id: "c3", label: "Setujui Eksekusi", kind: "confirm" as const }],
   };
   it("presses tabs directly, asks confirmation for other buttons, never denied labels", async () => {
@@ -390,7 +390,7 @@ describe("voice input (dictation) and voice actions", () => {
     expect((await runAssistant("unduh laporannya", [], agent("", [["press_control", { control_id: "c2" }]]), page)).press).toEqual({ id: "c2", label: "Unduh laporan JSON", confirm: true });
     expect((await runAssistant("setujui", [], agent("", [["press_control", { control_id: "c3" }]]), page)).press).toBeNull();
     expect((await runAssistant("tekan x", [], agent("", [["press_control", { control_id: "c9" }]]), page)).press).toBeNull();
-    expect((await runAssistant("buka riwayat lalu insiden", [], agent("", [["press_control", { control_id: "c1" }], ["navigate", { target: "incidents" }]]), page)).press).toBeNull();
+    expect((await runAssistant("buka riwayat lalu log audit", [], agent("", [["press_control", { control_id: "c1" }], ["navigate", { target: "audit-logs" }]]), page)).press).toBeNull();
   });
   it("starts dictation on a field from the snapshot", async () => {
     const r = await runAssistant("saya mau mengetik catatan", [], agent("", [["focus_field", { field_id: "f1" }]]), page);
@@ -407,7 +407,7 @@ describe("voice input (dictation) and voice actions", () => {
 
 describe("spoken choices and Indonesian replies", () => {
   it("asks with numbered choices when the agent is unsure, and does nothing else that turn", async () => {
-    const ask = await runAssistant("ada yang aneh dengan email kantor", [], agent("Hmm.", [["ask_choice", { options: ["phishing", "osint-identity", "nope", "phishing"] }], ["navigate", { target: "incidents" }]]));
+    const ask = await runAssistant("ada yang aneh dengan email kantor", [], agent("Hmm.", [["ask_choice", { options: ["phishing", "osint-identity", "nope", "phishing"] }], ["navigate", { target: "audit-logs" }]]));
     expect(ask.choices!.options.map(o => o.id)).toEqual(["phishing", "osint-identity"]);
     expect(ask.action).toBeNull();
     expect(ask.reply).toBe("Mau yang mana? Satu, pemeriksaan phishing. Dua, pencarian akun dan email. Sebutkan nomornya.");
@@ -479,12 +479,12 @@ describe("spoken choices and Indonesian replies", () => {
     }
   });
   it("turns choices the agent listed in words into real choices (replies seen live, 2026-12-05)", async () => {
-    const listed = "Permintaan Anda tentang \"ada yang aneh dengan email kantor\" bisa merujuk pada beberapa hal. Apakah Anda ingin:\n1. Memeriksa insiden keamanan terbaru?\n2. Menganalisis keamanan situs web dan TLS?\n3. Melakukan pemeriksaan phishing untuk header email?\n\nSilakan pilih salah satu opsi di atas.";
+    const listed = "Permintaan Anda tentang \"ada yang aneh dengan email kantor\" bisa merujuk pada beberapa hal. Apakah Anda ingin:\n1. Melihat log audit terbaru?\n2. Menganalisis keamanan situs web dan TLS?\n3. Melakukan pemeriksaan phishing untuk header email?\n\nSilakan pilih salah satu opsi di atas.";
     const a = await runAssistant("ada yang aneh dengan email kantor", [], agent(listed));
-    expect(a.choices!.options.map(o => o.id)).toEqual(["incidents", "web-security", "phishing"]);
-    expect(a.reply).toBe("Mau yang mana? Satu, Insiden Keamanan. Dua, pemeriksaan keamanan situs. Tiga, pemeriksaan phishing. Sebutkan nomornya.");
-    const spoken = "Permintaan ini bisa merujuk ke beberapa layanan. Saya bacakan pilihannya: 1, Insiden Keamanan untuk cek laporan kebocoran. 2, Pencarian Kebocoran Data untuk telusur domain instansi. 3, Pemeriksaan Domain dan IP untuk cek reputasi target. Silakan sebut nomor atau nama layanannya.";
-    expect((await runAssistant("saya curiga akun kantor dibobol", [], agent(spoken))).choices!.options.map(o => o.id)).toEqual(["incidents", "data-breach"]);
+    expect(a.choices!.options.map(o => o.id)).toEqual(["audit-logs", "web-security", "phishing"]);
+    expect(a.reply).toBe("Mau yang mana? Satu, Log Audit. Dua, pemeriksaan keamanan situs. Tiga, pemeriksaan phishing. Sebutkan nomornya.");
+    const spoken = "Permintaan ini bisa merujuk ke beberapa layanan. Saya bacakan pilihannya: 1, Log Audit untuk cek aktivitas akun. 2, Pencarian Kebocoran Data untuk telusur domain instansi. 3, Pemeriksaan Domain dan IP untuk cek reputasi target. Silakan sebut nomor atau nama layanannya.";
+    expect((await runAssistant("saya curiga akun kantor dibobol", [], agent(spoken))).choices!.options.map(o => o.id)).toEqual(["audit-logs", "data-breach"]);
   });
   it("leaves a numbered list of results alone", async () => {
     const results = "Ada tiga insiden terbuka: 1. Phishing ke email keuangan. 2. Malware di laptop staf. 3. Pemindaian port dari luar.";

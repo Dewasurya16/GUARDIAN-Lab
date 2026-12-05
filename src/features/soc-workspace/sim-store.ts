@@ -3,29 +3,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { sanitizeAuditMetadata } from "@/features/soc-workspace/audit-sanitizer";
 import {
-  ApprovalConflictError,
-  ApprovalNotFoundError,
-  CreateApprovalInputSchema,
-  CreateIncidentInputSchema,
-  DecideApprovalInputSchema,
-  OPEN_INCIDENT_STATUSES,
-  ValidationDomainError,
-  type ApprovalRecord,
+  OVERVIEW_SCAN_WINDOW_MS,
   type AuditLogFilters,
   type AuditLogRecord,
-  type CreateApprovalInput,
-  type CreateIncidentInput,
   type CustomAuditInput,
-  type DecideApprovalInput,
-  type IncidentListFilters,
-  type IncidentRecord,
   type OverviewMetrics,
   type SocWorkspaceRepository,
-  type VerifiedActor,
 } from "@/features/soc-workspace/types";
-
-export { ApprovalConflictError, ApprovalNotFoundError, ValidationDomainError };
-import type { ApprovalStatus } from "@/lib/schemas/security";
 
 export interface SimScanJobRecord {
   id: string;
@@ -43,13 +27,15 @@ export interface SimScanJobRecord {
 
 interface SimulationPersistedState {
   version: 1;
-  incidents: IncidentRecord[];
-  approvals: ApprovalRecord[];
   auditLogs: AuditLogRecord[];
   scanJobs?: SimScanJobRecord[];
+  // Written by builds that still had incidents and approvals; kept as-is so old local data is not lost.
+  incidents?: unknown[];
+  approvals?: unknown[];
 }
 
 const DEFAULT_SIM_STORE_PATH = path.resolve(process.cwd(), ".data", "sim-store.json");
+const MAX_SIM_SCAN_JOBS = 500;
 
 function assertNotProduction(): void {
   if (process.env.NODE_ENV === "production") {
@@ -60,132 +46,7 @@ function assertNotProduction(): void {
 }
 
 function createInitialSeedState(): SimulationPersistedState {
-  const now = new Date().toISOString();
-  const incidentOneId = "a1000000-0000-4000-8000-000000000001";
-  const incidentTwoId = "a1000000-0000-4000-8000-000000000002";
-  const incidentThreeId = "a1000000-0000-4000-8000-000000000003";
-
-  return {
-    version: 1,
-    incidents: [
-      {
-        id: incidentOneId,
-        code: "INC-2026-001",
-        title: "[SIMULASI] Domain lookalike menargetkan portal login pegawai",
-        description:
-          "Email mencurigakan mengarahkan pegawai ke domain mirip instansi dengan SPF dan DMARC gagal.",
-        severity: "high",
-        status: "awaiting_approval",
-        dataClassification: "public_ioc",
-        sourceModule: "osint_phishing",
-        summary: "Terdeteksi indikasi typosquatting dan ketidaksesuaian Reply-To.",
-        createdBy: "00000000-0000-4000-8000-000000000001",
-        createdAt: now,
-        updatedAt: now,
-      },
-      {
-        id: incidentTwoId,
-        code: "INC-2026-002",
-        title: "[SIMULASI] Anomali koneksi SSH berulang pada segmen internal 10.20.4.0/24",
-        description:
-          "Korelasi alert SIEM Wazuh menunjukkan pemindaian port dari workstation internal ke server basis data.",
-        severity: "critical",
-        status: "investigating",
-        dataClassification: "internal_sensitive",
-        sourceModule: "network_anomaly",
-        summary: "Seluruh payload dikunci ke Ollama lokal karena mengandung IP RFC1918.",
-        createdBy: "00000000-0000-4000-8000-000000000001",
-        createdAt: now,
-        updatedAt: now,
-      },
-      {
-        id: incidentThreeId,
-        code: "INC-2026-003",
-        title: "[SIMULASI] Audit header keamanan aplikasi publik portal layanan",
-        description:
-          "Permintaan verifikasi HSTS, CSP, serta pemindaian aktif berizin setelah pembaruan rilis.",
-        severity: "medium",
-        status: "awaiting_approval",
-        dataClassification: "public_ioc",
-        sourceModule: "web_security",
-        summary: "Menunggu persetujuan analis sebelum active scanner dijalankan.",
-        createdBy: "00000000-0000-4000-8000-000000000001",
-        createdAt: now,
-        updatedAt: now,
-      },
-    ],
-    approvals: [
-      {
-        id: "b2000000-0000-4000-8000-000000000001",
-        incidentId: incidentOneId,
-        incidentCode: "INC-2026-001",
-        actionType: "block_domain",
-        actionSummary:
-          "Blokir domain lookalike pada DNS RPZ instansi untuk mencegah akses pegawai.",
-        targetResource: "portal-instansi-verify.xyz",
-        riskLevel: "high",
-        status: "pending",
-        requestedBy: "00000000-0000-4000-8000-000000000001",
-        decidedBy: null,
-        decisionReason: null,
-        decidedAt: null,
-        createdAt: now,
-      },
-      {
-        id: "b2000000-0000-4000-8000-000000000002",
-        incidentId: incidentThreeId,
-        incidentCode: "INC-2026-003",
-        actionType: "authorized_active_scan",
-        actionSummary:
-          "Jalankan active web security scanner terisolasi terhadap staging portal layanan.",
-        targetResource: "https://staging-layanan.example.org",
-        riskLevel: "medium",
-        status: "pending",
-        requestedBy: "00000000-0000-4000-8000-000000000001",
-        decidedBy: null,
-        decisionReason: null,
-        decidedAt: null,
-        createdAt: now,
-      },
-    ],
-    auditLogs: [
-      {
-        id: "c3000000-0000-4000-8000-000000000001",
-        incidentId: incidentTwoId,
-        actorId: null,
-        actorType: "agent",
-        action: "ai_triage_completed",
-        resourceType: "incident",
-        resourceId: incidentTwoId,
-        dataClassification: "internal_sensitive",
-        modelProvider: "ollama",
-        modelName: "qwen2.5:14b",
-        metadata: {
-          escalatedFromPublic: false,
-          fallbackUsed: false,
-          note: "Seed simulasi lokal",
-        },
-        createdAt: now,
-      },
-      {
-        id: "c3000000-0000-4000-8000-000000000002",
-        incidentId: incidentOneId,
-        actorId: null,
-        actorType: "agent",
-        action: "hitl_approval_requested",
-        resourceType: "approval",
-        resourceId: "b2000000-0000-4000-8000-000000000001",
-        dataClassification: "public_ioc",
-        modelProvider: "gemini",
-        modelName: "gemini-2.0-flash",
-        metadata: {
-          actionType: "block_domain",
-          status: "pending",
-        },
-        createdAt: now,
-      },
-    ],
-  };
+  return { version: 1, auditLogs: [], scanJobs: [] };
 }
 
 function readPersistedState(filePath: string): SimulationPersistedState {
@@ -203,8 +64,6 @@ function readPersistedState(filePath: string): SimulationPersistedState {
     if (
       parsed &&
       parsed.version === 1 &&
-      Array.isArray(parsed.incidents) &&
-      Array.isArray(parsed.approvals) &&
       Array.isArray(parsed.auditLogs)
     ) {
       return parsed;
@@ -252,266 +111,12 @@ export function createSimulationRepository(
 
     async getOverviewMetrics(): Promise<OverviewMetrics> {
       const state = readPersistedState(storeFilePath);
-      const openStatuses = new Set<string>(OPEN_INCIDENT_STATUSES);
-
+      const since = new Date(Date.now() - OVERVIEW_SCAN_WINDOW_MS).toISOString();
       return {
-        openIncidents: state.incidents.filter((i) => openStatuses.has(i.status)).length,
-        criticalIncidents: state.incidents.filter(
-          (i) => i.severity === "critical" && openStatuses.has(i.status),
-        ).length,
-        pendingApprovals: state.approvals.filter((a) => a.status === "pending").length,
+        scansLast7Days: (state.scanJobs ?? []).filter((job) => job.created_at >= since).length,
         totalAuditLogs: state.auditLogs.length,
         isSimulationMode: true,
       };
-    },
-
-    async listIncidents(filters: IncidentListFilters = {}): Promise<IncidentRecord[]> {
-      const state = readPersistedState(storeFilePath);
-      return state.incidents
-        .filter((item) => {
-          if (filters.status && item.status !== filters.status) return false;
-          if (
-            filters.classification &&
-            item.dataClassification !== filters.classification
-          ) {
-            return false;
-          }
-          if (filters.search) {
-            const q = filters.search.toLowerCase();
-            const haystack = `${item.code} ${item.title} ${item.description}`.toLowerCase();
-            if (!haystack.includes(q)) return false;
-          }
-          return true;
-        })
-        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    },
-
-    async createIncident(
-      rawInput: CreateIncidentInput,
-      actor: VerifiedActor,
-    ): Promise<IncidentRecord> {
-      const parsed = CreateIncidentInputSchema.safeParse(rawInput);
-      if (!parsed.success) {
-        throw new ValidationDomainError(
-          parsed.error.issues[0]?.message ?? "Data insiden tidak valid.",
-        );
-      }
-
-      const state = readPersistedState(storeFilePath);
-      const now = new Date().toISOString();
-      const nextSeq = String(state.incidents.length + 1).padStart(3, "0");
-      const newIncident: IncidentRecord = {
-        id: crypto.randomUUID(),
-        code: `INC-${new Date().getUTCFullYear()}-${nextSeq}`,
-        title: parsed.data.title,
-        description: parsed.data.description,
-        severity: parsed.data.severity,
-        status: "open",
-        dataClassification: parsed.data.dataClassification,
-        sourceModule: parsed.data.sourceModule,
-        summary: null,
-        createdBy: actor.userId,
-        createdAt: now,
-        updatedAt: now,
-      };
-
-      const auditEntry: AuditLogRecord = {
-        id: crypto.randomUUID(),
-        incidentId: newIncident.id,
-        actorId: actor.userId,
-        actorType: "user",
-        action: "incident_created",
-        resourceType: "incident",
-        resourceId: newIncident.id,
-        dataClassification: newIncident.dataClassification,
-        modelProvider: null,
-        modelName: null,
-        metadata: sanitizeAuditMetadata({
-          code: newIncident.code,
-          severity: newIncident.severity,
-          sourceModule: newIncident.sourceModule,
-          actorRole: actor.role,
-        }),
-        createdAt: now,
-      };
-
-      state.incidents.unshift(newIncident);
-      state.auditLogs.unshift(auditEntry);
-      writePersistedState(storeFilePath, state);
-
-      return newIncident;
-    },
-
-    async listApprovals(statusFilter?: ApprovalStatus): Promise<ApprovalRecord[]> {
-      const state = readPersistedState(storeFilePath);
-      const incidentCodes = new Map(state.incidents.map((i) => [i.id, i.code]));
-
-      return state.approvals
-        .filter((item) => (!statusFilter ? true : item.status === statusFilter))
-        .map((item) => ({
-          ...item,
-          incidentCode: item.incidentCode ?? incidentCodes.get(item.incidentId),
-        }))
-        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    },
-
-    async createApproval(
-      rawInput: CreateApprovalInput,
-      actor: VerifiedActor,
-    ): Promise<ApprovalRecord> {
-      const parsed = CreateApprovalInputSchema.safeParse(rawInput);
-      if (!parsed.success) {
-        throw new ValidationDomainError(
-          parsed.error.issues[0]?.message ?? "Permintaan persetujuan HITL tidak valid.",
-        );
-      }
-
-      let incidentId = parsed.data.incidentId;
-      let incidentCode: string | undefined;
-
-      if (!incidentId) {
-        const createdIncident = await this.createIncident(
-          {
-            title: `Remediasi OS Hardening: ${parsed.data.targetResource}`.slice(0, 240),
-            description: parsed.data.actionSummary,
-            severity: parsed.data.riskLevel,
-            dataClassification: "internal_sensitive",
-            sourceModule: "os_hardening",
-          },
-          actor,
-        );
-        incidentId = createdIncident.id;
-        incidentCode = createdIncident.code;
-      }
-
-      const state = readPersistedState(storeFilePath);
-      const now = new Date().toISOString();
-      const linkedIncident = state.incidents.find((item) => item.id === incidentId);
-      if (linkedIncident) {
-        linkedIncident.status = "awaiting_approval";
-        linkedIncident.updatedAt = now;
-        incidentCode = linkedIncident.code;
-      }
-
-      const newApproval: ApprovalRecord = {
-        id: crypto.randomUUID(),
-        incidentId,
-        incidentCode,
-        actionType: parsed.data.actionType,
-        actionSummary: parsed.data.actionSummary,
-        targetResource: parsed.data.targetResource,
-        riskLevel: parsed.data.riskLevel,
-        status: "pending",
-        requestedBy: actor.userId,
-        decidedBy: null,
-        decisionReason: null,
-        decidedAt: null,
-        createdAt: now,
-      };
-
-      const auditEntry: AuditLogRecord = {
-        id: crypto.randomUUID(),
-        incidentId,
-        actorId: actor.userId,
-        actorType: "user",
-        action: "hitl_approval_requested",
-        resourceType: "approval",
-        resourceId: newApproval.id,
-        dataClassification: "internal_sensitive",
-        modelProvider: null,
-        modelName: null,
-        metadata: sanitizeAuditMetadata({
-          actionType: newApproval.actionType,
-          targetResource: newApproval.targetResource,
-          riskLevel: newApproval.riskLevel,
-          actorRole: actor.role,
-        }),
-        createdAt: now,
-      };
-
-      state.approvals.unshift(newApproval);
-      state.auditLogs.unshift(auditEntry);
-      writePersistedState(storeFilePath, state);
-
-      return newApproval;
-    },
-
-    async decideApproval(
-      approvalId: string,
-      rawInput: DecideApprovalInput,
-      actor: VerifiedActor,
-    ): Promise<ApprovalRecord> {
-      const parsed = DecideApprovalInputSchema.safeParse(rawInput);
-      if (!parsed.success) {
-        throw new ValidationDomainError(
-          parsed.error.issues[0]?.message ?? "Alasan keputusan tidak valid.",
-        );
-      }
-
-      const state = readPersistedState(storeFilePath);
-      const targetIndex = state.approvals.findIndex((item) => item.id === approvalId);
-      if (targetIndex === -1) {
-        throw new ApprovalNotFoundError();
-      }
-
-      const existing = state.approvals[targetIndex];
-      if (!existing) {
-        throw new ApprovalNotFoundError();
-      }
-
-      // Atomic idempotency check: reject non-pending transitions with 409 and write zero audit logs.
-      if (existing.status !== "pending") {
-        throw new ApprovalConflictError(
-          `Permintaan persetujuan sudah berstatus '${existing.status}' dan tidak dapat diubah lagi.`,
-        );
-      }
-
-      const now = new Date().toISOString();
-      const updated: ApprovalRecord = {
-        ...existing,
-        status: parsed.data.decision,
-        decidedBy: actor.userId,
-        decisionReason: parsed.data.decisionReason,
-        decidedAt: now,
-      };
-
-      state.approvals[targetIndex] = updated;
-
-      const linkedIncident = state.incidents.find(
-        (inc) => inc.id === existing.incidentId,
-      );
-      if (linkedIncident) {
-        linkedIncident.status =
-          parsed.data.decision === "approved" ? "contained" : "investigating";
-        linkedIncident.updatedAt = now;
-      }
-
-      state.auditLogs.unshift({
-        id: crypto.randomUUID(),
-        incidentId: existing.incidentId,
-        actorId: actor.userId,
-        actorType: "user",
-        action:
-          parsed.data.decision === "approved"
-            ? "hitl_approval_approved"
-            : "hitl_approval_rejected",
-        resourceType: "approval",
-        resourceId: existing.id,
-        dataClassification: linkedIncident?.dataClassification ?? "internal_sensitive",
-        modelProvider: null,
-        modelName: null,
-        metadata: sanitizeAuditMetadata({
-          actionType: existing.actionType,
-          targetResource: existing.targetResource,
-          decision: parsed.data.decision,
-          decisionReason: parsed.data.decisionReason,
-          actorRole: actor.role,
-        }),
-        createdAt: now,
-      });
-
-      writePersistedState(storeFilePath, state);
-      return updated;
     },
 
     async listAuditLogs(filters: AuditLogFilters = {}): Promise<AuditLogRecord[]> {
@@ -581,13 +186,13 @@ export function appendSimulationScanJob(
     completed_at: entry.completed_at ?? null,
   };
   const existing = Array.isArray(state.scanJobs) ? state.scanJobs : [];
-  state.scanJobs = [record, ...existing].slice(0, 50);
+  state.scanJobs = [record, ...existing].slice(0, MAX_SIM_SCAN_JOBS);
   writePersistedState(storeFilePath, state);
   return record;
 }
 
 export function listSimulationScanJobs(
-  filters: { module?: string; incidentId?: string; queue?: string; limit?: number } = {},
+  filters: { module?: string; queue?: string; limit?: number } = {},
   storeFilePath: string = DEFAULT_SIM_STORE_PATH,
 ): SimScanJobRecord[] {
   assertNotProduction();
@@ -595,7 +200,6 @@ export function listSimulationScanJobs(
   const jobs = Array.isArray(state.scanJobs) ? state.scanJobs : [];
   return jobs
     .filter((job) => !filters.module || job.module === filters.module)
-    .filter((job) => !filters.incidentId || job.incident_id === filters.incidentId)
     .filter((job) => !filters.queue || job.queue_name === filters.queue)
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
     .slice(0, filters.limit ?? 20);

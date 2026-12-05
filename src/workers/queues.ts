@@ -36,7 +36,6 @@ const SHA256_REGEX = /^[a-fA-F0-9]{64}$/;
 
 const OsintJobPayloadSchema = z.object({
   module: z.literal("osint_phishing"),
-  incidentId: z.string().uuid(),
   iocId: z.string().uuid().optional(),
   target: z.string().trim().min(1).max(2048),
   protectedBrands: z.array(z.string().trim().min(1)).optional(),
@@ -45,7 +44,6 @@ const OsintJobPayloadSchema = z.object({
 
 const MalwareJobPayloadSchema = z.object({
   module: z.literal("malware_scan"),
-  incidentId: z.string().uuid(),
   iocId: z.string().uuid().optional(),
   sha256: z.string().regex(SHA256_REGEX, "SHA-256 hash must be 64 hex characters"),
   fileName: z.string().trim().min(1).max(512),
@@ -58,29 +56,17 @@ const MalwareJobPayloadSchema = z.object({
   allowExternalHashLookup: z.boolean().default(false),
 });
 
-const WebSecurityJobPayloadSchema = z
-  .object({
-    module: z.literal("web_security"),
-    incidentId: z.string().uuid(),
-    iocId: z.string().uuid().optional(),
-    targetUrl: z.string().url(),
-    mode: z.enum(["passive_headers_tls", "authorized_active_scan"]),
-    classification: DataClassificationSchema.default("internal_sensitive"),
-    approvalId: z.string().uuid().optional(),
-  })
-  .superRefine((data, ctx) => {
-    if (data.mode === "authorized_active_scan" && !data.approvalId) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["approvalId"],
-        message: "approvalId is mandatory before dispatching authorized_active_scan.",
-      });
-    }
-  });
+// Only passive checks are queued: active scanning is never dispatched from the app, the assistant, or MCP.
+const WebSecurityJobPayloadSchema = z.object({
+  module: z.literal("web_security"),
+  iocId: z.string().uuid().optional(),
+  targetUrl: z.string().url(),
+  mode: z.literal("passive_headers_tls"),
+  classification: DataClassificationSchema.default("internal_sensitive"),
+});
 
 const NetworkAnomalyJobPayloadSchema = z.object({
   module: z.literal("network_anomaly"),
-  incidentId: z.string().uuid(),
   siemProvider: z.enum(["wazuh", "opensearch"]),
   // SIEM telemetry is permanently locked to internal_sensitive.
   classification: z.literal("internal_sensitive"),
@@ -95,7 +81,6 @@ const NetworkAnomalyJobPayloadSchema = z.object({
 
 const OsHardeningJobPayloadSchema = z.object({
   module: z.literal("os_hardening"),
-  incidentId: z.string().uuid(),
   osFamily: z.enum(["linux", "windows"]).default("linux"),
   hostname: z.string().trim().min(1).max(255),
   osVersion: z.string().trim().min(1).max(128),
@@ -191,7 +176,6 @@ export async function enqueueSecurityScanJob(
       module: payload.module,
       queueName,
       jobId,
-      incidentId: payload.incidentId,
       classification: payload.classification,
     },
     "Enqueued security scan job",

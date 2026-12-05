@@ -1,5 +1,4 @@
-import { createSupabaseAdminClient } from "@/lib/db/supabase-admin";
-import type { Json } from "@/lib/db/database.types";
+import { recordCompletedScanJob, toHistoryJobId } from "@/features/soc-workspace/scan-history";
 import { createChildLogger } from "@/lib/logger";
 import { executeSecurityScanJob } from "@/lib/tools/execute-scan-job";
 import {
@@ -16,35 +15,16 @@ function createPersistingHandler(): SecurityWorkerHandler {
     const result = await executeSecurityScanJob(payload);
     const completedAt = new Date().toISOString();
 
-    try {
-      const admin = createSupabaseAdminClient();
-      const { error } = await admin.from("scan_jobs").insert({
-        incident_id: payload.incidentId,
-        module: payload.module,
-        queue_name: job.queueName,
-        bullmq_job_id: String(job.id ?? ""),
-        status: "completed",
-        payload: payload as unknown as Json,
-        result: result as unknown as Json,
-        started_at: startedAt,
-        completed_at: completedAt,
-      });
-
-      if (error) {
-        runnerLogger.warn(
-          { errorMessage: error.message, module: payload.module, jobId: job.id },
-          "Completed scan job but failed to persist scan_jobs row",
-        );
-      }
-    } catch (err) {
-      runnerLogger.warn(
-        {
-          errorMessage: err instanceof Error ? err.message : String(err),
-          module: payload.module,
-        },
-        "Supabase admin persistence skipped in worker",
-      );
-    }
+    await recordCompletedScanJob({
+      module: payload.module,
+      queueName: job.queueName,
+      jobId: toHistoryJobId(job.queueName, job.id),
+      requestedBy: null,
+      payload: payload as unknown as Record<string, unknown>,
+      result: result as unknown as Record<string, unknown>,
+      startedAt,
+      completedAt,
+    });
 
     return result;
   };

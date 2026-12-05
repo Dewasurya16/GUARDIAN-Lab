@@ -84,12 +84,12 @@ export const webSecurityScan = defineTool({
   },
 });
 
-/** Risk 3: active scanning is never run by a tool; the policy answers with the HITL approval route. */
+/** Risk 3: active scanning is never run by a tool; the policy refuses it before `run`. */
 export const webSecurityActiveScan = defineTool({
   name: "web_security_active_scan", title: "Web Security Scan aktif",
-  description: "Pemindaian aktif situs. Selalu memerlukan persetujuan manusia (HITL); tool ini tidak menjalankannya.",
+  description: "Pemindaian aktif situs. Tidak pernah dijalankan lewat asisten; analyst menjalankannya dari halaman Web Security.",
   input: { url: z.string().min(1).max(2048) }, risk: 3,
-  async run() { return { spoken: "Pemindaian aktif memerlukan persetujuan HITL." }; },
+  async run() { return { spoken: "Pemindaian aktif hanya dijalankan analyst dari halaman Web Security." }; },
 });
 
 export const osHardeningAudit = defineTool({

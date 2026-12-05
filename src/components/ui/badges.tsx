@@ -1,5 +1,4 @@
 import type {
-  ApprovalStatus,
   DataClassification,
   IncidentSeverity,
   IncidentStatus,
@@ -32,25 +31,6 @@ const CLASSIFICATION_STYLES: Record<DataClassification, { label: string; classNa
   public_ioc: {
     label: "Publik IOC",
     className: "border-[var(--status-info-border)] bg-[var(--status-info-bg)] text-[var(--status-info-text)]",
-  },
-};
-
-const APPROVAL_STYLES: Record<ApprovalStatus, { label: string; className: string }> = {
-  pending: {
-    label: "Menunggu Keputusan",
-    className: "border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] text-[var(--status-warn-text)]",
-  },
-  approved: {
-    label: "Disetujui",
-    className: "border-[var(--status-safe-border)] bg-[var(--status-safe-bg)] text-[var(--status-safe-text)]",
-  },
-  rejected: {
-    label: "Ditolak",
-    className: "border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] text-[var(--status-danger-text)]",
-  },
-  expired: {
-    label: "Kedaluwarsa",
-    className: "border-hairline bg-tag text-stone",
   },
 };
 
@@ -102,17 +82,6 @@ export function ClassificationBadge({
   classification: DataClassification;
 }) {
   const style = CLASSIFICATION_STYLES[classification];
-  return (
-    <span
-      className={`font-mono-data inline-flex items-center rounded border px-2 py-0.5 text-[11px] font-semibold tracking-wide ${style.className}`}
-    >
-      {style.label}
-    </span>
-  );
-}
-
-export function ApprovalStatusBadge({ status }: { status: ApprovalStatus }) {
-  const style = APPROVAL_STYLES[status];
   return (
     <span
       className={`font-mono-data inline-flex items-center rounded border px-2 py-0.5 text-[11px] font-semibold tracking-wide ${style.className}`}

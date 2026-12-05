@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 interface TokenView { id: string; name: string; prefix: string; role: string; scopes: ("read" | "run" | "paid")[]; createdAt: string; expiresAt: string; lastUsedAt: string | null; revokedAt: string | null }
 const SCOPES = [
-  { id: "read", label: "Baca", hint: "insiden, persetujuan, status proses, katalog" },
+  { id: "read", label: "Baca", hint: "ringkasan SOC, status proses, katalog" },
   { id: "run", label: "Jalankan pasif", hint: "OSINT, phishing, hash malware, web security pasif, OS hardening" },
   { id: "paid", label: "Penyedia berbayar", hint: "metrik Instagram/X + Bot Detector Instagram (kredit Apify)" },
 ] as const;
@@ -52,7 +52,7 @@ export default function McpAccessPage() {
       <p className="font-mono-data text-xs tracking-widest text-teal-300 uppercase">GUARDIAN MCP Server</p>
       <h1 className="text-2xl font-bold">Akses MCP</h1>
       <p className="text-sm text-slate-300">Seluruh modul GUARDIAN Lab tersedia sebagai tool Model Context Protocol. Asisten suara Nara memakainya langsung di aplikasi. Token di halaman ini untuk klien MCP lain (mis. Claude Code) melalui <code className="text-teal-200">/api/mcp</code>.</p>
-      <p className="text-xs text-slate-400">Keputusan persetujuan HITL, penghapusan, logout, dan pemindaian aktif tidak pernah tersedia lewat MCP maupun suara. Setiap pemanggilan tool dicatat di Log Audit.</p>
+      <p className="text-xs text-slate-400">Penghapusan, logout, dan pemindaian aktif tidak pernah tersedia lewat MCP maupun suara. Setiap pemanggilan tool dicatat di Log Audit.</p>
     </header>
 
     {enabled === false ? <p className="rounded-xl border border-amber-400/40 bg-amber-400/10 p-3 text-sm text-amber-100">Akses MCP eksternal nonaktif. Atur <code>ASSISTANT_MCP_ENABLED=true</code> di <code>.env.local</code> untuk mengaktifkan. Nara tetap memakai MCP server secara internal.</p> : null}

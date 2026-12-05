@@ -5,18 +5,12 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 const audit = vi.fn(async () => ({}));
-const incidents = [
-  { id: "i1", code: "INC-2026-001", title: "Phishing ke bagian keuangan", description: "", severity: "high", status: "open", dataClassification: "internal_sensitive", sourceModule: "phishing", summary: null, createdBy: null, createdAt: "2026-12-01T00:00:00Z", updatedAt: "" },
-  { id: "i2", code: "INC-2026-002", title: "Malware di laptop", description: "", severity: "low", status: "resolved", dataClassification: "internal_sensitive", sourceModule: "malware_scan", summary: null, createdBy: null, createdAt: "2026-12-02T00:00:00Z", updatedAt: "" },
-];
 const auditLogs = [{ id: "l1", actorId: "u1", actorType: "user", action: "telegram_linked", resourceType: "telegram", resourceId: "t1", dataClassification: "internal_sensitive", modelProvider: null, modelName: null, metadata: {}, createdAt: "2026-12-03T10:15:00Z" }];
 vi.mock("@/features/soc-workspace/repository", () => {
   const repo = {
     appendAuditLog: audit,
-    listIncidents: async () => incidents,
-    listApprovals: async () => [{ id: "a1", incidentId: "i1", incidentCode: "INC-2026-001", actionType: "block_domain", actionSummary: "Blokir domain phishing", targetResource: "x", riskLevel: "high", status: "pending", requestedBy: null, decidedBy: null, decisionReason: null, decidedAt: null }],
     listAuditLogs: async () => auditLogs,
-    getOverviewMetrics: async () => ({ openIncidents: 3, criticalIncidents: 1, pendingApprovals: 1, totalAuditLogs: 12, isSimulationMode: false }),
+    getOverviewMetrics: async () => ({ scansLast7Days: 4, totalAuditLogs: 12, isSimulationMode: false }),
   };
   return { getSocWorkspaceRepository: () => repo, getServiceSocWorkspaceRepository: () => repo };
 });
@@ -79,7 +73,9 @@ describe("MCP policy", () => {
     const withPaid = { ...readOnly, scopes: new Set(["read", "run", "paid"] as const) };
     expect((await executeTool(paid as never, { q: "a" }, withPaid)).status).toBe("ok"); // the MCP client approves its own calls
     expect((await executeTool(paid as never, { q: "a" }, { ...analyst, entry: "telegram" })).status).toBe("denied");
-    expect(await executeTool(findTool("web_security_active_scan")!, { url: "https://contoh.go.id" }, analyst)).toMatchObject({ status: "approval", href: "/dashboard/approvals" });
+    const active = await executeTool(findTool("web_security_active_scan")!, { url: "https://contoh.go.id" }, analyst);
+    expect(active).toMatchObject({ status: "denied" });
+    expect("href" in active).toBe(false);
   });
 
   it("keeps admin-only tools from analysts", async () => {
@@ -105,14 +101,14 @@ describe("GUARDIAN MCP server (in-process)", () => {
   it("lists tools by role and entry point, and runs them over MCP", async () => {
     const host = await connectGuardianMcp(analyst);
     const names = host.tools.map(t => t.name);
-    expect(names).toEqual(expect.arrayContaining(["osint_domain_lookup", "osint_identity_lookup", "phishing_analyze", "malware_hash_lookup", "web_security_scan", "incidents_list", "approvals_list", "jobs_status"]));
+    expect(names).toEqual(expect.arrayContaining(["osint_domain_lookup", "osint_identity_lookup", "phishing_analyze", "malware_hash_lookup", "web_security_scan", "soc_overview", "jobs_status"]));
     expect(names).not.toContain("audit_logs_search"); // admin only
     expect(names).not.toContain("os_hardening_audit"); // not for voice
-    expect(names).not.toContain("approvals_decide");
-    expect(host.tools.find(t => t.name === "incidents_list")!.inputSchema).toMatchObject({ type: "object" });
-    const outcome = await host.call("incidents_list", {});
-    expect(outcome).toMatchObject({ status: "ok", href: "/dashboard/incidents" });
-    expect(outcome.spoken).toContain("2 insiden");
+    for (const removed of ["incidents_list", "incidents_get", "approvals_list", "approvals_decide"]) expect(names).not.toContain(removed);
+    expect(host.tools.find(t => t.name === "soc_overview")!.inputSchema).toMatchObject({ type: "object" });
+    const outcome = await host.call("soc_overview", {});
+    expect(outcome).toMatchObject({ status: "ok", href: "/dashboard" });
+    expect(outcome.spoken).toContain("4 scan");
     await host.close();
     const admin = await connectGuardianMcp({ ...analyst, role: "admin" });
     expect(admin.tools.map(t => t.name)).toContain("audit_logs_search");
@@ -125,44 +121,10 @@ describe("SOC tools as chat text (Telegram)", () => {
 
   it("summarises the SOC workspace like the dashboard", async () => {
     const outcome = await executeTool(findTool("soc_overview")!, {}, chat);
-    expect(outcome).toMatchObject({ status: "ok", href: "/dashboard", spoken: expect.stringContaining("3 insiden terbuka") });
-    expect(outcome).toMatchObject({ text: expect.stringContaining("Insiden terbuka: 3") });
-    expect(outcome).toMatchObject({ text: expect.stringContaining("Kritis: 1") });
-    expect(outcome).toMatchObject({ text: expect.stringContaining("Persetujuan menunggu: 1") });
-  });
-
-  it("lists incidents one per line with severity and status", async () => {
-    const outcome = await executeTool(findTool("incidents_list")!, {}, chat);
-    expect(outcome).toMatchObject({ text: expect.stringContaining("INC-2026-001 · Phishing ke bagian keuangan (tinggi, terbuka)") });
-    expect(outcome).toMatchObject({ text: expect.stringContaining("INC-2026-002 · Malware di laptop (rendah, selesai)") });
-  });
-
-  it("answers 'open incidents' with the set the dashboard counts, not only the exact 'open' status", async () => {
-    // Voice regression: "cek insiden yang masih terbuka" made the model send status "open"; the active
-    // simulation incidents were awaiting approval or under investigation, so the answer was "no incidents".
-    incidents.push({ ...incidents[0]!, id: "i3", code: "INC-2026-003", title: "Akun email diambil alih", status: "awaiting_approval" });
-    try {
-      const outcome = await executeTool(findTool("incidents_list")!, { status: "active" }, analyst);
-      expect(outcome).toMatchObject({ status: "ok", spoken: expect.stringContaining("2 insiden terbuka") });
-      expect(outcome.spoken).toContain("INC-2026-003");
-      expect(outcome.spoken).not.toContain("INC-2026-002");
-      const host = await connectGuardianMcp(analyst);
-      const schema = host.tools.find(t => t.name === "incidents_list")!.inputSchema as { properties: { status: { description?: string } } };
-      expect(schema.properties.status.description).toMatch(/terbuka.*active/i);
-      await host.close();
-    } finally { incidents.pop(); }
-  });
-
-  it("shows one incident's detail", async () => {
-    const outcome = await executeTool(findTool("incidents_get")!, { code: "INC-2026-002" }, chat);
-    expect(outcome).toMatchObject({ text: expect.stringContaining("Status: selesai") });
-    expect(outcome).toMatchObject({ text: expect.stringContaining("Tingkat: rendah") });
-  });
-
-  it("lists pending approvals read-only, pointing to the app for the decision", async () => {
-    const outcome = await executeTool(findTool("approvals_list")!, {}, chat);
-    expect(outcome).toMatchObject({ text: expect.stringContaining("INC-2026-001 · Blokir domain phishing (risiko tinggi)") });
-    expect(outcome).toMatchObject({ text: expect.stringContaining("halaman Persetujuan") });
+    expect(outcome).toMatchObject({ status: "ok", href: "/dashboard", spoken: "4 scan dalam 7 hari terakhir dan 12 catatan audit." });
+    expect(outcome).toMatchObject({ text: expect.stringContaining("Scan 7 hari terakhir: 4") });
+    expect(outcome).toMatchObject({ text: expect.stringContaining("Catatan audit: 12") });
+    expect(outcome.spoken).not.toMatch(/insiden|persetujuan/i);
   });
 
   it("lists audit entries for admins", async () => {
@@ -237,8 +199,8 @@ describe("MCP tokens and /api/mcp", () => {
 
     const { token } = await mcpTokens().create("u9", "soc_analyst", { name: "test", scopes: ["read"] });
     const listed = await (await POST(rpc({ jsonrpc: "2.0", id: 1, method: "tools/list" }, token))).json() as { result: { tools: { name: string }[] } };
-    expect(listed.result.tools.map(t => t.name)).toContain("incidents_list");
-    const called = await (await POST(rpc({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "incidents_list", arguments: {} } }, token))).json() as { result: { structuredContent: { status: string }; isError: boolean } };
+    expect(listed.result.tools.map(t => t.name)).toContain("soc_overview");
+    const called = await (await POST(rpc({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "soc_overview", arguments: {} } }, token))).json() as { result: { structuredContent: { status: string }; isError: boolean } };
     expect(called.result).toMatchObject({ isError: false, structuredContent: { status: "ok" } });
     const denied = await (await POST(rpc({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "phishing_analyze", arguments: { url: "contoh.com" } } }, token))).json() as { result: { structuredContent: { status: string } } };
     expect(denied.result.structuredContent.status).toBe("denied"); // token lacks "run"

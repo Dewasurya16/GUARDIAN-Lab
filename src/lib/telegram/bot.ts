@@ -2,7 +2,7 @@ import { z } from "zod";
 import { createSupabaseAdminClient } from "@/lib/db/supabase-admin";
 import { telegramStore } from "./store";
 import type { AnalystRole } from "@/lib/db/database.types";
-import { appOrigin,featureGroups,featureKeyboard,featurePrompts,groupKeyboard,incidentCode,isInstant,telegramFeatures,type FeatureId,type InstantFeatureId } from "./catalog";
+import { appOrigin,featureGroups,featureKeyboard,featurePrompts,groupKeyboard,isInstant,telegramFeatures,type FeatureId,type InstantFeatureId } from "./catalog";
 import { executeTelegramFeature,runTelegramIdentity } from "./executor";
 import { formatIdentitySummary,parseIdentityInput,renderIdentityGraphHtml,type IdentityInput } from "./identity";
 import type { IdentityReport } from "@/features/identity-osint/types";
@@ -153,10 +153,9 @@ export async function handleTelegramUpdate(raw:unknown,deps:Dependencies={store:
   };
   /** Tools run as the linked app account with its app role, so admin-only menus and the audit trail match the website. */
   const actor=async()=>({userId:linked.userId,role:await (deps.role??linkedRole)(linked.userId).catch(():AnalystRole=>"soc_analyst")});
-  /** SOC reads run at once. After a list of incidents, the next message may be a code (detail) or a keyword (search). */
+  /** SOC reads run at once, without asking for input. */
   const runInstant=async(feature:InstantFeatureId,input:string,prefix="")=>{
     const result=await executeTelegramFeature(feature,input,await actor());
-    if(feature==="incidents"&&!incidentCode.test(input))await deps.store.setPending(id,"incidents");
     await send(prefix+result,featureKeyboard([feature]));
   };
   const callbackFeature=update.callback_query?.data?.startsWith("feature:")?update.callback_query.data.slice(8) as FeatureId:null;
@@ -188,7 +187,6 @@ export async function handleTelegramUpdate(raw:unknown,deps:Dependencies={store:
   if(!choice.feature){await send(choice.reply??"Silakan pilih fitur dari /menu.",featureKeyboard());return;}
   const {id:featureId,label}=telegramFeatures.find(f=>f.id===choice.feature)!;
   const suggested=`${choice.ai?"AI menyarankan":"Menu yang sesuai"}: ${label}.\n`;
-  // A SOC menu needs no input; only an incident code in the message is passed on (detail instead of the list).
-  if(isInstant(featureId)){await runInstant(featureId,incidentCode.exec(text)?.[0]??"",suggested);return;}
+  if(isInstant(featureId)){await runInstant(featureId,"",suggested);return;}
   await deps.store.setPending(id,featureId);await send(`${choice.reply?choice.reply+"\n\n":""}${suggested}${featurePrompts[featureId]}`,featureKeyboard([featureId]));
 }

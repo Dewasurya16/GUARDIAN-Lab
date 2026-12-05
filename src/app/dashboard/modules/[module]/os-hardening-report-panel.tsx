@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { ButtonSpinner } from "@/components/ui/state-views";
 import type {
   CisControlFinding,
@@ -31,17 +30,9 @@ interface OsHardeningReportPanelProps {
   rawSnapshot?: string | null;
   scanSourceLabel: string;
   previousScore?: number | null;
-  incidentId?: string;
-  jobId?: string;
 }
 
 type ResultTab = "glance" | "controls" | "remediation" | "forensics";
-
-interface HitlSubmittedState {
-  approvalId: string;
-  incidentId: string;
-  targetResource: string;
-}
 
 interface HealthDomainCard {
   id: string;
@@ -232,7 +223,7 @@ function buildExecutiveMarkdownReport(
     `- **Profil Aset**: ${report.assetProfile === "workstation" ? "Komputer / Laptop Pegawai" : "Server Layanan Instansi"}`,
     `- **Sistem Operasi**: ${report.osVersion} (${report.osFamily.toUpperCase()})`,
     `- **Skor Kepatuhan CIS**: **${report.complianceScore}/100**`,
-    `- **Proyeksi Setelah Perbaikan (HITL)**: **${report.executiveBrief.projectedScoreAfterHardening}/100** (+${report.executiveBrief.scoreGain} poin)`,
+    `- **Proyeksi Setelah Perbaikan**: **${report.executiveBrief.projectedScoreAfterHardening}/100** (+${report.executiveBrief.scoreGain} poin)`,
     `- **Status Kesiapan**: **${report.executiveBrief.readinessLabel}**`,
     `- **Ringkasan**: Patuh ${report.passedCount} | Perlu Cek ${report.warnCount} | Gagal ${report.failedCount}`,
     ``,
@@ -386,17 +377,12 @@ export function OsHardeningReportPanel({
   rawSnapshot,
   scanSourceLabel,
   previousScore = null,
-  incidentId,
-  jobId,
 }: OsHardeningReportPanelProps) {
   const [activeTab, setActiveTab] = useState<ResultTab>("glance");
   const [statusFilter, setStatusFilter] = useState<"all" | ControlStatus>("all");
   const [domainFilterIds, setDomainFilterIds] = useState<string[] | null>(null);
   const [copiedScript, setCopiedScript] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
-  const [submittingHitl, setSubmittingHitl] = useState(false);
-  const [hitlError, setHitlError] = useState<string | null>(null);
-  const [hitlResult, setHitlResult] = useState<HitlSubmittedState | null>(null);
 
   const healthCards = buildHealthDomainCards(report);
 
@@ -422,63 +408,6 @@ export function OsHardeningReportPanel({
       window.setTimeout(() => setCopiedScript(false), 2000);
     } catch {
       // Clipboard API may be unavailable on non-HTTPS origins.
-    }
-  }
-
-  async function handleRequestHitlApproval() {
-    setHitlError(null);
-    setSubmittingHitl(true);
-
-    const pendingControls = report.controls
-      .filter((c) => c.status !== "pass")
-      .map((c) => c.controlId);
-
-    try {
-      const res = await fetch("/api/approvals", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          ...(incidentId ? { incidentId } : {}),
-          actionType: "os_hardening_remediation",
-          targetResource: report.hostname,
-          riskLevel: report.riskLevel,
-          actionSummary: `Persetujuan penerapan perbaikan OS Hardening pada ${report.hostname} (${report.osVersion}) untuk ${pendingControls.length} kontrol (${pendingControls
-            .slice(0, 6)
-            .join(", ")}). Proyeksi skor: ${report.complianceScore} -> ${
-            report.executiveBrief.projectedScoreAfterHardening
-          }/100.`,
-          payload: {
-            jobId: jobId ?? null,
-            osFamily: report.osFamily,
-            assetProfile: report.assetProfile,
-            osVersion: report.osVersion,
-            currentScore: report.complianceScore,
-            projectedScore: report.executiveBrief.projectedScoreAfterHardening,
-            controlIds: pendingControls,
-            remediationFileName: report.remediationScript.fileName,
-          },
-        }),
-      });
-
-      const body = (await res.json()) as {
-        data?: { id: string; incidentId: string; targetResource: string };
-        error?: { message?: string };
-      };
-
-      if (!res.ok || !body.data) {
-        setHitlError(body.error?.message ?? "Gagal mengajukan persetujuan HITL.");
-        return;
-      }
-
-      setHitlResult({
-        approvalId: body.data.id,
-        incidentId: body.data.incidentId,
-        targetResource: body.data.targetResource,
-      });
-    } catch {
-      setHitlError("Koneksi ke server persetujuan HITL terputus.");
-    } finally {
-      setSubmittingHitl(false);
     }
   }
 
@@ -602,7 +531,7 @@ export function OsHardeningReportPanel({
             { id: "controls", label: `2. Detail Kontrol (${report.controls.length})` },
             {
               id: "remediation",
-              label: `3. Perbaikan & Persetujuan HITL (${report.remediationScript.controlCount})`,
+              label: `3. Perbaikan (${report.remediationScript.controlCount})`,
             },
             {
               id: "forensics",
@@ -821,7 +750,7 @@ export function OsHardeningReportPanel({
                       onClick={() => setActiveTab("remediation")}
                       className="inline-flex min-h-11 items-center rounded-md bg-teal-500 px-4 text-xs font-bold text-slate-950 hover:bg-teal-400"
                     >
-                      Perbaikan &amp; HITL &rarr;
+                      Lihat Perbaikan &rarr;
                     </button>
                   ) : null}
                 </div>
@@ -1013,82 +942,14 @@ export function OsHardeningReportPanel({
           </div>
         ) : null}
 
-        {/* TAB 3: PERBAIKAN & PERSETUJUAN HITL */}
+        {/* TAB 3: PERBAIKAN */}
         {activeTab === "remediation" ? (
           <div className="space-y-5">
-            <div className="rounded-lg border border-slate-800 bg-[#060b16] p-5">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="max-w-xl">
-                  <p className="font-mono-data text-[11px] font-bold text-teal-400 uppercase">
-                    Langkah 1: Persetujuan Pimpinan (HITL)
-                  </p>
-                  <h3 className="mt-1 text-base font-bold text-white">
-                    Ajukan Izin Perbaikan Resmi ke Antrean Persetujuan
-                  </h3>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-400">
-                    GUARDIANS tidak pernah mengubah konfigurasi komputer secara sepihak. Ajukan
-                    permintaan persetujuan HITL terlebih dahulu agar seluruh tindakan tercatat
-                    di Log Audit.
-                  </p>
-                </div>
-
-                {report.remediationScript.controlCount > 0 ? (
-                  <button
-                    type="button"
-                    disabled={submittingHitl || Boolean(hitlResult)}
-                    onClick={handleRequestHitlApproval}
-                    className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-teal-500 px-5 text-xs font-bold text-slate-950 transition hover:bg-teal-400 disabled:opacity-60"
-                  >
-                    {submittingHitl ? <ButtonSpinner /> : null}
-                    <span>
-                      {hitlResult ? "Sudah Diajukan ke HITL" : "Ajukan Persetujuan HITL"}
-                    </span>
-                  </button>
-                ) : (
-                  <span className="rounded-md bg-emerald-950 px-3 py-2 text-xs font-bold text-emerald-300">
-                    Perangkat Sudah Patuh
-                  </span>
-                )}
-              </div>
-
-              {hitlError ? (
-                <p
-                  role="alert"
-                  className="mt-3 rounded-md border border-rose-500/45 bg-rose-950/50 px-3.5 py-2.5 text-xs text-rose-200"
-                >
-                  {hitlError}
-                </p>
-              ) : null}
-
-              {hitlResult ? (
-                <div
-                  role="status"
-                  className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-500/45 bg-emerald-950/50 p-4 text-xs"
-                >
-                  <div>
-                    <p className="font-bold text-emerald-300">
-                      Permintaan HITL Berhasil Masuk Antrean Pimpinan!
-                    </p>
-                    <p className="mt-0.5 text-emerald-200">
-                      ID: <code className="font-mono-data">{hitlResult.approvalId}</code> untuk{" "}
-                      <strong>{hitlResult.targetResource}</strong>.
-                    </p>
-                  </div>
-                  <Link
-                    href="/dashboard/approvals"
-                    className="inline-flex min-h-11 items-center rounded-md bg-emerald-500 px-4 text-xs font-bold text-slate-950 hover:bg-emerald-400"
-                  >
-                    Buka Antrean HITL &rarr;
-                  </Link>
-                </div>
-              ) : null}
-            </div>
-
             <div className="rounded-lg border border-slate-800 bg-[#060b16] p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p className="font-mono-data text-[11px] font-bold text-teal-400 uppercase">
-                    Langkah 2: Skrip Perbaikan Otomatis ({report.remediationScript.controlCount}{" "}
+                    Skrip Perbaikan Otomatis ({report.remediationScript.controlCount}{" "}
                     Kontrol)
                   </p>
                   <p className="mt-0.5 text-xs text-slate-400">

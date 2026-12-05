@@ -2,10 +2,7 @@
 
 import { PrefillNotice, useAssistantPrefill } from "@/features/assistant/use-prefill";
 import { useCallback, useEffect, useState, type ChangeEvent, type DragEvent, type FormEvent } from "react";
-import {
-  MalwareWorkspace,
-  type IncidentOption,
-} from "@/app/dashboard/modules/[module]/malware-workspace";
+import { MalwareWorkspace } from "@/app/dashboard/modules/[module]/malware-workspace";
 import { IdentityWorkspace } from "@/app/dashboard/modules/[module]/identity-workspace";
 import { OsHardeningWorkspace } from "@/app/dashboard/modules/[module]/os-hardening-workspace";
 import { PhishingWorkspace } from "@/app/dashboard/modules/[module]/phishing-workspace";
@@ -43,15 +40,11 @@ interface DispatchApiResponse {
 interface ModuleWorkspaceClientProps {
   moduleSlug: ModuleSlug;
   queueName: string;
-  defaultIncidentId: string;
-  incidents?: IncidentOption[];
 }
 
 export function ModuleWorkspaceClient({
   moduleSlug,
   queueName,
-  defaultIncidentId,
-  incidents = [],
 }: ModuleWorkspaceClientProps) {
   if (moduleSlug === "osint" || moduleSlug === "osint-phishing") {
     return <IdentityWorkspace />;
@@ -62,11 +55,11 @@ export function ModuleWorkspaceClient({
   }
 
   if (moduleSlug === "malware-scan") {
-    return <MalwareWorkspace incidents={incidents} />;
+    return <MalwareWorkspace />;
   }
 
   if (moduleSlug === "os-hardening") {
-    return <OsHardeningWorkspace incidents={incidents} />;
+    return <OsHardeningWorkspace />;
   }
 
   if (moduleSlug === "web-security") {
@@ -81,7 +74,6 @@ export function ModuleWorkspaceClient({
     <QueueDispatchWorkspace
       moduleSlug={moduleSlug}
       queueName={queueName}
-      defaultIncidentId={defaultIncidentId}
     />
   );
 }
@@ -89,9 +81,7 @@ export function ModuleWorkspaceClient({
 function QueueDispatchWorkspace({
   moduleSlug,
   queueName,
-  defaultIncidentId,
 }: ModuleWorkspaceClientProps) {
-  const [incidentId, setIncidentId] = useState(defaultIncidentId);
   const [sha256, setSha256] = useState("a".repeat(64));
   const [fileName, setFileName] = useState("lampiran-mencurigakan.pdf");
   const [fileSizeBytes, setFileSizeBytes] = useState(2048);
@@ -111,10 +101,6 @@ function QueueDispatchWorkspace({
   const [loadingHistory, setLoadingHistory] = useState(true);
 
   const [targetUrl, setTargetUrl] = useState("https://portal.example.org");
-  const [webMode, setWebMode] = useState<"passive_headers_tls" | "authorized_active_scan">(
-    "passive_headers_tls",
-  );
-  const [approvalId, setApprovalId] = useState("");
 
   const [siemProvider, setSiemProvider] = useState<"wazuh" | "opensearch">("wazuh");
   const [sourceIp, setSourceIp] = useState("10.20.4.15");
@@ -150,15 +136,15 @@ function QueueDispatchWorkspace({
       code: "Module 03 // Web Perimeter",
       title: "Web Security Scan (Headers, TLS & AuthZ Scanner)",
       subtitle:
-        "Jalankan pemeriksaan pasif atau kirim permintaan active scanner berizin (wajib melampirkan approvalId dari persetujuan HITL).",
-      policy: "Active Scan Wajib approvalId HITL Terverifikasi",
+        "Jalankan pemeriksaan pasif HTTP headers dan TLS terhadap aplikasi web instansi.",
+      policy: "Pemeriksaan Pasif, Tanpa Active Scan",
     },
     "os-hardening": {
       code: "Module 04 // CIS Benchmark & OSV CVE",
       title: "OS Hardening Audit (Linux & Windows Server)",
       subtitle:
         "Audit snapshot konfigurasi server terhadap standar CIS Benchmark secara deterministik (tanpa eksekusi shell) + cek CVE nyata via OSV.dev.",
-      policy: "Read-Only Audit + Remediasi Wajib Persetujuan HITL",
+      policy: "Read-Only Audit, Tanpa Eksekusi di Server",
     },
     "network-anomaly": {
       code: "Module 04 (Legacy) // SIEM Telemetry",
@@ -261,7 +247,6 @@ function QueueDispatchWorkspace({
       if (moduleSlug === "malware-scan") {
         payload = {
           module: "malware_scan",
-          incidentId: incidentId.trim(),
           sha256: sha256.trim(),
           fileName: fileName.trim(),
           fileSizeBytes,
@@ -274,11 +259,9 @@ function QueueDispatchWorkspace({
       } else if (moduleSlug === "web-security") {
         payload = {
           module: "web_security",
-          incidentId: incidentId.trim(),
           targetUrl: targetUrl.trim(),
-          mode: webMode,
+          mode: "passive_headers_tls",
           classification: "public_ioc",
-          ...(approvalId.trim() ? { approvalId: approvalId.trim() } : {}),
         };
       } else if (moduleSlug === "os-hardening") {
         const packages = packagesCsv
@@ -296,7 +279,6 @@ function QueueDispatchWorkspace({
 
         payload = {
           module: "os_hardening",
-          incidentId: incidentId.trim(),
           osFamily,
           hostname: hostname.trim(),
           osVersion: osVersion.trim(),
@@ -309,7 +291,6 @@ function QueueDispatchWorkspace({
         const oneHourAgo = new Date(now.getTime() - 60 * 60 * 1000);
         payload = {
           module: "network_anomaly",
-          incidentId: incidentId.trim(),
           siemProvider,
           classification: "internal_sensitive",
           timeRangeStartIso: oneHourAgo.toISOString(),
@@ -366,23 +347,6 @@ function QueueDispatchWorkspace({
         onSubmit={handleDispatch}
         className="space-y-4 rounded-xl border border-slate-800 bg-[#0b1220]/90 p-5 backdrop-blur-md"
       >
-        <div>
-          <label
-            htmlFor="job-incident-id"
-            className="block text-sm font-semibold text-slate-200"
-          >
-            Incident ID (UUID)
-          </label>
-          <input
-            id="job-incident-id"
-            type="text"
-            required
-            value={incidentId}
-            onChange={(event) => setIncidentId(event.target.value)}
-            className="font-mono-data mt-1 block min-h-11 w-full rounded-md border border-slate-700 bg-[#060b16] px-3 py-2 text-sm text-white"
-          />
-        </div>
-
         {moduleSlug === "malware-scan" ? (
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
@@ -473,39 +437,6 @@ function QueueDispatchWorkspace({
                 value={targetUrl}
                 onChange={(event) => setTargetUrl(event.target.value)}
                 className="font-mono-data mt-1 block min-h-11 w-full rounded-md border border-slate-700 bg-[#060b16] px-3 py-2 text-sm text-white"
-              />
-            </div>
-            <div>
-              <label htmlFor="web-mode" className="block text-sm font-semibold text-slate-200">
-                Mode Pemindaian
-              </label>
-              <select
-                id="web-mode"
-                value={webMode}
-                onChange={(event) =>
-                  setWebMode(
-                    event.target.value as "passive_headers_tls" | "authorized_active_scan",
-                  )
-                }
-                className="mt-1 block min-h-11 w-full rounded-md border border-slate-700 bg-[#060b16] px-3 py-2 text-sm text-white"
-              >
-                <option value="passive_headers_tls">Pasif (HTTP Headers &amp; TLS)</option>
-                <option value="authorized_active_scan">
-                  Active Scanner Berizin (Wajib approvalId)
-                </option>
-              </select>
-            </div>
-            <div>
-              <label htmlFor="web-approval" className="block text-sm font-semibold text-slate-200">
-                Approval ID HITL (UUID, wajib untuk Active Scan)
-              </label>
-              <input
-                id="web-approval"
-                type="text"
-                value={approvalId}
-                onChange={(event) => setApprovalId(event.target.value)}
-                placeholder="Kosongkan untuk pasif; isi UUID untuk active scan"
-                className="font-mono-data mt-1 block min-h-11 w-full rounded-md border border-slate-700 bg-[#060b16] px-3 py-2 text-sm text-white placeholder:text-slate-500"
               />
             </div>
           </div>

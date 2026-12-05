@@ -19,7 +19,7 @@ const SECURITY_GUARANTEES = [
   {
     code: "03",
     title: "Audit Append-Only",
-    desc: "Seluruh aksi analis dan keputusan HITL tercatat permanen via service_role.",
+    desc: "Seluruh aksi analis dan panggilan AI tercatat permanen via service_role.",
   },
 ] as const;
 
@@ -133,7 +133,7 @@ export function Login3DShell({ children }: { children: ReactNode }) {
                   Autentikasi Analis
                 </h2>
                 <p className="mt-1.5 text-sm text-stone">
-                  Masuk dengan kredensial instansi untuk mengakses insiden, persetujuan HITL, dan
+                  Masuk dengan kredensial instansi untuk mengakses modul pemindaian, riwayat, dan
                   log audit.
                 </p>
               </div>

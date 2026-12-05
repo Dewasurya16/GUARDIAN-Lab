@@ -53,7 +53,6 @@ export function startSecurityWorkers(
             module: securityModule,
             queueName,
             jobId: job.id,
-            incidentId: validated.incidentId,
           },
           "Processing security scan job",
         );

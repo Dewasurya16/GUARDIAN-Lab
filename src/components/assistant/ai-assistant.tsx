@@ -23,7 +23,7 @@ interface Reply {
   run?: { id: string; label: string } | null; press?: { id: string; label: string; confirm: boolean } | null; focus?: { id: string; label: string } | null;
   memory?: { saved: string[]; forgotten: number }; end?: boolean; error?: string;
   /** Server tool (GUARDIAN MCP): result, background job, or paid call awaiting "ya". */
-  tool?: { name: string; status: "ok" | "job" | "confirm" | "denied" | "limited" | "error" | "approval"; spoken: string; jobId?: string; confirmationId?: string; href?: string } | null;
+  tool?: { name: string; status: "ok" | "job" | "confirm" | "denied" | "limited" | "error"; spoken: string; jobId?: string; confirmationId?: string; href?: string } | null;
   /** Numbered service choices Nara is asking about; answered by number or name (choices.ts), sent back as "choose". */
   choices?: { options: ChoiceOption[] } | null;
   /** What the opened page says, and the field to dictate into there. */
@@ -71,7 +71,7 @@ const OPEN_RESULT = /^(?:buka|tampilkan|lihat)\s+(?:hasil(?:nya)?|detail(?:nya)?
  * - Commands go to the AI with a snapshot of the page (fill, run, press tabs/buttons, navigate, memory).
  * - Dictation: when a field is active (clicked, or "pilih kolom email", or chosen by the AI), what you
  *   say is typed straight into it; "hapus", "kolom berikutnya", "selesai", or "Nara, …" for commands.
- * - Analysis runs and non-UI buttons always need a spoken "ya"; HITL/delete/logout are never pressed.
+ * - Analysis runs and non-UI buttons always need a spoken "ya"; approve/reject, delete, and logout are never pressed.
  */
 export function AiAssistant({ signedIn }: { signedIn: boolean }) {
   const router = useRouter();
@@ -398,7 +398,7 @@ export function AiAssistant({ signedIn }: { signedIn: boolean }) {
 
   /** Apply a server-tool outcome; returns extra text to append to the reply. */
   const applyTool = useCallback((tool: NonNullable<Reply["tool"]>): string => {
-    if (tool.href && tool.status !== "job") setLink({ href: tool.href, label: tool.status === "approval" ? "Buka halaman Persetujuan" : "Buka di halaman modul" });
+    if (tool.href && tool.status !== "job") setLink({ href: tool.href, label: "Buka di halaman modul" });
     if (tool.status === "job" && tool.jobId) watchJob(tool.jobId);
     if (tool.status === "confirm" && tool.confirmationId) { setPendingAction({ kind: "tool", id: tool.confirmationId, label: tool.name.replace(/_/g, " ") }); return " Katakan ya untuk melanjutkan, atau batal."; }
     return "";
@@ -445,7 +445,7 @@ export function AiAssistant({ signedIn }: { signedIn: boolean }) {
     if (COMMAND_PREFIX.test(utterance) || RUN_ALONE.test(utterance.trim())) return false;
     const command = dictationCommand(utterance);
     if (!command && DICTATION_COMMAND_HINT.test(utterance)) {
-      // "buka halaman insiden" while a field is active: a command or text? The decision model says; unsure → type it.
+      // "buka halaman log audit" while a field is active: a command or text? The decision model says; unsure → type it.
       const turn = session.current;
       setStatus("thinking");
       const kind = await askDecision({ kind: "dictation", utterance, field: field.label });

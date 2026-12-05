@@ -53,13 +53,6 @@ export const ScanJobStatusSchema = z.enum([
   "cancelled",
 ]);
 
-export const ApprovalStatusSchema = z.enum([
-  "pending",
-  "approved",
-  "rejected",
-  "expired",
-]);
-
 export const AuditActorTypeSchema = z.enum([
   "user",
   "agent",
@@ -129,35 +122,6 @@ export const EmailHeaderAuthSchema = z.object({
   attachmentSha256Hashes: z.array(z.string().regex(SHA256_REGEX)).default([]),
 });
 
-export const RecommendedActionSchema = z.object({
-  actionType: z.string().trim().min(1).max(120),
-  summary: z.string().trim().min(1).max(500),
-  requiresApproval: z.boolean(),
-  targetResource: z.string().trim().min(1).max(512),
-});
-
-export const TriageRequestSchema = z.object({
-  incidentId: z.string().uuid().optional(),
-  actorId: z.string().uuid().optional(),
-  title: z.string().trim().min(3).max(240),
-  description: z.string().trim().min(1).max(10_000),
-  module: SecurityModuleSchema.default("osint_phishing"),
-  declaredClassification: DataClassificationSchema.default("internal_sensitive"),
-  iocs: z.array(IocInputSchema).min(1).max(50),
-  protectedBrands: z.array(z.string().trim().min(1)).max(50).optional(),
-  emailHeaders: EmailHeaderAuthSchema.optional(),
-  requestActiveScan: z.boolean().default(false),
-});
-
-export const TriageResultSchema = z.object({
-  riskScore: z.number().int().min(0).max(100),
-  severity: IncidentSeveritySchema,
-  verdict: IocVerdictSchema,
-  summary: z.string().trim().min(1).max(4000),
-  recommendedActions: z.array(RecommendedActionSchema).default([]),
-  requiresHumanApproval: z.boolean(),
-});
-
 export const AuditLogEntrySchema = z.object({
   incidentId: z.string().uuid().nullable().optional(),
   actorId: z.string().uuid().nullable().optional(),
@@ -178,13 +142,9 @@ export type IncidentStatus = z.infer<typeof IncidentStatusSchema>;
 export type IocType = z.infer<typeof IocTypeSchema>;
 export type IocVerdict = z.infer<typeof IocVerdictSchema>;
 export type ScanJobStatus = z.infer<typeof ScanJobStatusSchema>;
-export type ApprovalStatus = z.infer<typeof ApprovalStatusSchema>;
 export type AuditActorType = z.infer<typeof AuditActorTypeSchema>;
 export type IocInput = z.infer<typeof IocInputSchema>;
 export type EmailHeaderAuth = z.infer<typeof EmailHeaderAuthSchema>;
-export type RecommendedAction = z.infer<typeof RecommendedActionSchema>;
-export type TriageRequest = z.infer<typeof TriageRequestSchema>;
-export type TriageResult = z.infer<typeof TriageResultSchema>;
 export type AuditLogEntry = z.infer<typeof AuditLogEntrySchema>;
 
 export function normalizeIocValue(iocType: IocType, rawValue: string): string {

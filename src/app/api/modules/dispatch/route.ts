@@ -1,14 +1,13 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { getSocWorkspaceRepository } from "@/features/soc-workspace/repository";
+import { recordCompletedScanJob } from "@/features/soc-workspace/scan-history";
 import {
   summarizeScanReportWithAi,
   type AiScanSummary,
 } from "@/lib/ai/scan-summarizer";
 import { getCurrentAnalystSession } from "@/lib/auth/session";
 import { isSupabaseConfigured } from "@/lib/db/connection-mode";
-import type { Json } from "@/lib/db/database.types";
-import { createSupabaseAdminClient } from "@/lib/db/supabase-admin";
 import { executeSecurityScanJob } from "@/lib/tools/execute-scan-job";
 import {
   ScanJobPayloadSchema,
@@ -92,28 +91,18 @@ export async function POST(request: Request) {
       });
     }
 
-    if (scanResult && isSupabaseConfigured()) {
-      try {
-        const admin = createSupabaseAdminClient();
-        await admin.from("scan_jobs").insert({
-          incident_id: parsed.data.incidentId,
-          module: parsed.data.module,
-          queue_name: queueName,
-          bullmq_job_id: jobId,
-          status: "completed",
-          payload: parsed.data as unknown as Json,
-          result: { ...scanResult, aiSummary } as unknown as Json,
-          requested_by: sessionCheck.session.userId,
-          started_at: new Date().toISOString(),
-          completed_at: new Date().toISOString(),
-        });
-      } catch {
-        // Keep API response successful if incidentId is a synthetic demo UUID not yet in DB.
-      }
+    if (scanResult) {
+      await recordCompletedScanJob({
+        module: parsed.data.module,
+        queueName,
+        jobId,
+        requestedBy: sessionCheck.session.userId,
+        payload: parsed.data as unknown as Record<string, unknown>,
+        result: { ...scanResult, aiSummary },
+      });
     }
 
     await repo.appendAuditLog({
-      incidentId: parsed.data.incidentId,
       actorId: sessionCheck.session.userId,
       actorType: "user",
       action:

@@ -78,7 +78,7 @@ describe("POST /api/assistant/speech", () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
   it("knows the app's own fixed phrases, sentence by sentence as the browser sends them", () => {
-    for (const said of ["Saya mendengarkan.", "Mau mulai dari mana?", "Halo, saya Nara.", "Halaman Log Audit terbuka.", "Saya buka Insiden Keamanan.",
+    for (const said of ["Saya mendengarkan.", "Mau mulai dari mana?", "Halo, saya Nara.", "Halaman Log Audit terbuka.", "Saya buka Telegram Bot.",
       "Katakan ya untuk menjalankan, atau batal.", "Ucapkan jalankan untuk memulai.", "Baik, dibatalkan.", "Baik, sampai jumpa.", "Panggil saya lagi kapan saja."])
       expect(isSharedPhrase(said), said).toBe(true);
     for (const said of ["Halo Rizki, saya Nara.", "Saya isi URL dengan contoh.com.", "Halaman Rahasia terbuka.", "Coba lagi nanti."])
@@ -93,7 +93,7 @@ describe("POST /api/assistant/speech", () => {
   });
   it("shares the audio of fixed phrases between analysts and keeps it on disk across restarts", async () => {
     fetchMock.mockImplementation(async () => new Response(wav(3), { headers: { "content-type": "audio/wav" } }));
-    const say = (route: typeof speech) => route(json("/api/assistant/speech", { text: "Halaman Persetujuan HITL terbuka." }));
+    const say = (route: typeof speech) => route(json("/api/assistant/speech", { text: "Halaman Telegram Bot terbuka." }));
     const before = savedVoices().length;
     expect((await say(speech)).status).toBe(200); // analyst A: made once
     expect([...new Uint8Array(await (await say(speech)).arrayBuffer())]).toEqual([...wav(3)]); // analyst B: same audio

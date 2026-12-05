@@ -15,34 +15,30 @@ describe("BullMQ Security Queues (src/workers/queues.ts)", () => {
     expect(getQueueNameForModule("network_anomaly")).toBe(QUEUE_NAMES.network_anomaly);
   });
 
-  it("enforces HITL approvalId when enqueueing authorized_active_scan web jobs", () => {
+  it("accepts passive web jobs without an incident and never queues an active scan", () => {
+    const passive = ScanJobPayloadSchema.parse({
+      module: "web_security",
+      targetUrl: "https://portal.example.org",
+      mode: "passive_headers_tls",
+      classification: "public_ioc",
+    });
+    expect(passive.module).toBe("web_security");
+
     expect(() =>
       ScanJobPayloadSchema.parse({
         module: "web_security",
-        incidentId: "11111111-1111-4111-8111-111111111111",
         targetUrl: "https://portal.example.org",
         mode: "authorized_active_scan",
         classification: "public_ioc",
+        approvalId: "22222222-2222-4222-8222-222222222222",
       }),
-    ).toThrow(/approvalId/i);
-
-    const validActive = ScanJobPayloadSchema.parse({
-      module: "web_security",
-      incidentId: "11111111-1111-4111-8111-111111111111",
-      targetUrl: "https://portal.example.org",
-      mode: "authorized_active_scan",
-      classification: "public_ioc",
-      approvalId: "22222222-2222-4222-8222-222222222222",
-    });
-
-    expect(validActive.module).toBe("web_security");
+    ).toThrow();
   });
 
   it("validates malware SHA-256 payload and locks network_anomaly to internal_sensitive", () => {
     expect(() =>
       ScanJobPayloadSchema.parse({
         module: "malware_scan",
-        incidentId: "11111111-1111-4111-8111-111111111111",
         sha256: "short-hash",
         fileName: "invoice.pdf.exe",
         fileSizeBytes: 1024,
@@ -54,7 +50,6 @@ describe("BullMQ Security Queues (src/workers/queues.ts)", () => {
     expect(() =>
       ScanJobPayloadSchema.parse({
         module: "network_anomaly",
-        incidentId: "11111111-1111-4111-8111-111111111111",
         siemProvider: "wazuh",
         classification: "public_ioc",
         timeRangeStartIso: "2026-12-01T00:00:00.000Z",
@@ -69,7 +64,6 @@ describe("BullMQ Security Queues (src/workers/queues.ts)", () => {
     const result = await enqueueSecurityScanJob(
       {
         module: "malware_scan",
-        incidentId: "11111111-1111-4111-8111-111111111111",
         sha256: "b".repeat(64),
         fileName: "payload.bin",
         fileSizeBytes: 4096,

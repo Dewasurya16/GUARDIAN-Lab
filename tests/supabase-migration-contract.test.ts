@@ -54,6 +54,23 @@ describe("Supabase Migration Contract (0001_init_cybersec.sql)", () => {
   });
 });
 
+describe("Supabase Migration Contract (0005_scan_jobs_optional_incident.sql)", () => {
+  it("lets scan history rows exist without an incident and keeps them when an incident is deleted", () => {
+    const sql = fs.readFileSync(
+      path.resolve(process.cwd(), "supabase/migrations/0005_scan_jobs_optional_incident.sql"),
+      "utf8",
+    );
+
+    expect(sql).toMatch(/ALTER TABLE\s+public\.scan_jobs\s+ALTER COLUMN\s+incident_id\s+DROP NOT NULL/i);
+    expect(sql).toMatch(/DROP CONSTRAINT\s+(?:IF EXISTS\s+)?scan_jobs_incident_id_fkey/i);
+    expect(sql).toMatch(
+      /ADD CONSTRAINT\s+scan_jobs_incident_id_fkey\s+FOREIGN KEY\s*\(incident_id\)\s+REFERENCES\s+public\.incidents\s*\(id\)\s+ON DELETE SET NULL/i,
+    );
+    // Schema-only change: no data rewrites in this migration.
+    expect(sql).not.toMatch(/\b(UPDATE|DELETE FROM|INSERT INTO)\b/i);
+  });
+});
+
 describe("Supabase Admin Guard (src/lib/db/supabase-admin.ts)", () => {
   it("refuses to run in a browser context", async () => {
     const { createSupabaseAdminClient } = await import("@/lib/db/supabase-admin");

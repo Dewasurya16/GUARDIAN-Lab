@@ -118,7 +118,7 @@ describe("GuardianLabBot access and menus",()=>{
     await handleTelegramUpdate(update('/login '+code),deps);
     expect(deps.active).toHaveBeenCalledWith("user");
     expect(deps.send.mock.calls[0]?.[1].reply_markup.inline_keyboard).toHaveLength(7);
-    expect(telegramFeatures.map(f=>f.id)).toEqual(["overview","incidents","approvals","audit","osint","osint_identity","phishing","malware","web","hardening"]);
+    expect(telegramFeatures.map(f=>f.id)).toEqual(["overview","audit","osint","osint_identity","phishing","malware","web","hardening"]);
     const labels=JSON.stringify(deps.send.mock.calls[0]?.[1].reply_markup);
     expect(labels).toContain("menu:soc");expect(labels).not.toContain("feature:overview");
     expect(labels).toContain("menu:osint");expect(labels).not.toContain("feature:osint");
@@ -210,29 +210,19 @@ describe("Telegram SOC command center",()=>{
   const press=(data:string,id=60)=>({update_id:id,callback_query:{id:`c${id}`,from:{id:42},message:update("/menu").message,data}});
   const linkedDeps=async()=>{const deps=await dependencies();await deps.store.redeem(await deps.store.issue("user"),"42");return deps;};
   const sent=(deps:Awaited<ReturnType<typeof dependencies>>)=>deps.send.mock.calls.filter(c=>c[0]==="sendMessage").map(c=>c[1]);
-  it("opens the SOC submenu with the four read-only menus",async()=>{
+  it("opens the SOC submenu with the two read-only menus",async()=>{
     const deps=await linkedDeps();
     await handleTelegramUpdate(press("menu:soc"),deps);
     expect(sent(deps)[0].reply_markup.inline_keyboard.map((r:{callback_data:string}[])=>r[0]!.callback_data))
-      .toEqual(["feature:overview","feature:incidents","feature:approvals","feature:audit","menu"]);
+      .toEqual(["feature:overview","feature:audit","menu"]);
   });
-  it.each(["overview","approvals","audit"])("runs %s at once as the linked app user with their app role",async feature=>{
+  it.each(["overview","audit"])("runs %s at once as the linked app user with their app role",async feature=>{
     const deps=await linkedDeps();deps.role.mockResolvedValue("admin");featureExecution.mockResolvedValue("SOC result");
     await handleTelegramUpdate(press(`feature:${feature}`),deps);
     expect(deps.role).toHaveBeenCalledWith("user");
     expect(featureExecution).toHaveBeenCalledWith(feature,"",{userId:"user",role:"admin"});
     expect(sent(deps)[0].text).toBe("SOC result");
     expect(await deps.store.getPending("42")).toBeNull();
-  });
-  it("lists incidents, then shows the detail of the code sent next",async()=>{
-    const deps=await linkedDeps();
-    await handleTelegramUpdate(press("feature:incidents"),deps);
-    expect(featureExecution).toHaveBeenLastCalledWith("incidents","",{userId:"user",role:"soc_analyst"});
-    expect(await deps.store.getPending("42")).toBe("incidents");
-    await handleTelegramUpdate(update("INC-2026-001",61),deps);
-    expect(featureExecution).toHaveBeenLastCalledWith("incidents","INC-2026-001",{userId:"user",role:"soc_analyst"});
-    expect(await deps.store.getPending("42")).toBeNull();
-    expect(deps.route).not.toHaveBeenCalled();
   });
   it("runs the security scans as the linked app user too",async()=>{
     const deps=await linkedDeps();await deps.store.setPending("42","web");
@@ -250,11 +240,6 @@ describe("Telegram SOC command center",()=>{
     expect(featureExecution).toHaveBeenCalledWith("overview","",{userId:"user",role:"soc_analyst"});
     expect(sent(deps)[0].text).toBe("AI menyarankan: Ringkasan SOC.\nSOC result");
     expect(await deps.store.getPending("42")).toBeNull();
-  });
-  it("passes on an incident code when the AI picks the incidents menu",async()=>{
-    const deps=await linkedDeps();deps.route.mockResolvedValue({feature:"incidents",ai:true});
-    await handleTelegramUpdate(update("tolong detail INC-2026-002"),deps);
-    expect(featureExecution).toHaveBeenCalledWith("incidents","INC-2026-002",{userId:"user",role:"soc_analyst"});
   });
   it("asks unlinked users to log in for the SOC menu",async()=>{
     const guest=await dependencies();
