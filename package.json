@@ -24,8 +24,6 @@
     "@ai-sdk/groq": "^1.2.0",
     "@ai-sdk/openai-compatible": "^0.2.0",
     "@ai-sdk/react": "^1.2.0",
-    "@langchain/core": "^0.3.42",
-    "@langchain/langgraph": "^0.2.57",
     "@modelcontextprotocol/sdk": "1.32.2",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.49.1",
