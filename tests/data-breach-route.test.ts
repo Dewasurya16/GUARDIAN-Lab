@@ -47,12 +47,16 @@ describe("data breach search route", () => {
     expect(mocks.lookup).not.toHaveBeenCalled();
   });
 
-  it("refuses and audits a domain outside the list", async () => {
+  it("lets an analyst search a valid domain outside BREACH_DOMAINS and audits it as unlisted", async () => {
     const response = await POST(request({ domain: "other.go.id" }));
-    expect(response.status).toBe(403);
-    expect((await response.json()).error.code).toBe("DOMAIN_NOT_ALLOWED");
-    expect(mocks.lookup).not.toHaveBeenCalled();
-    expect(mocks.audit.mock.calls[0]?.[0]).toMatchObject({ action: "data_breach_search_refused", resourceId: "other.go.id", dataClassification: "internal_sensitive" });
+    expect(response.status).toBe(200);
+    expect(mocks.lookup).toHaveBeenCalledWith("other.go.id", { apiKey: "test-key" });
+    expect(mocks.audit.mock.calls[0]?.[0]).toMatchObject({
+      action: "data_breach_search_executed",
+      resourceId: "other.go.id",
+      dataClassification: "internal_sensitive",
+      metadata: expect.objectContaining({ actorRole: "soc_analyst", mode: "osintcat", listed: false }),
+    });
   });
 
   it("lets an admin search a domain outside the list without BREACH_DOMAINS, and audits it as unlisted", async () => {
@@ -74,11 +78,16 @@ describe("data breach search route", () => {
     expect(lunarFetch).not.toHaveBeenCalled();
   });
 
-  it("refuses an analyst's OsintCat search when the list is empty", async () => {
+  it("lets an analyst run OsintCat search when BREACH_DOMAINS is empty, and audits it as unlisted", async () => {
     process.env.BREACH_DOMAINS = "";
-    const response = await POST(request({ domain: "instansi.go.id" }));
-    expect(response.status).toBe(403);
-    expect((await response.json()).error.code).toBe("DOMAIN_NOT_ALLOWED");
+    const response = await POST(request({ domain: "Instansi.GO.id" }));
+    expect(response.status).toBe(200);
+    expect(mocks.lookup).toHaveBeenCalledWith("instansi.go.id", { apiKey: "test-key" });
+    expect(mocks.audit.mock.calls[0]?.[0]).toMatchObject({
+      action: "data_breach_search_executed",
+      resourceId: "instansi.go.id",
+      metadata: expect.objectContaining({ actorRole: "soc_analyst", mode: "osintcat", listed: false }),
+    });
   });
 
   it("returns the masked report and audits counts only", async () => {

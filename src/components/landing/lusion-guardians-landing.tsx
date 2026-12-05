@@ -16,6 +16,7 @@ export interface LandingQueueNames {
 
 interface FeaturedModuleCard {
   slug: string;
+  href: string;
   code: string;
   tags: string;
   title: string;
@@ -30,6 +31,7 @@ interface FeaturedModuleCard {
 const FEATURED_MODULES: FeaturedModuleCard[] = [
   {
     slug: "osint",
+    href: "/dashboard/modules/osint",
     code: "01",
     tags: "AKUN · EMAIL · TELEPON · OSINT",
     title: "OSINT Identitas",
@@ -41,6 +43,7 @@ const FEATURED_MODULES: FeaturedModuleCard[] = [
   },
   {
     slug: "phishing",
+    href: "/dashboard/modules/phishing",
     code: "02",
     tags: "TYPOSQUATTING · SPF/DKIM/DMARC · REPLY-TO CHECK",
     title: "Phising & Email Detector",
@@ -51,8 +54,21 @@ const FEATURED_MODULES: FeaturedModuleCard[] = [
     policyLabel: "EMAIL AUTH + LOOKALIKE GUARD",
   },
   {
-    slug: "malware-scan",
+    slug: "qr-phising",
+    href: "/dashboard/qr-phising",
     code: "03",
+    tags: "KAMERA & PDF · QRIS · REDIRECT TRACE · LOOKALIKE",
+    title: "QR Phising Scanner",
+    subtitle:
+      "Pindai kode QR lewat kamera, gambar, atau dokumen PDF untuk membedah tujuan tautan, validasi QRIS, dan deteksi domain tiruan.",
+    queueLabel: "guardians-qr-phising",
+    accentHex: "#9e3d2f",
+    policyLabel: "KAMERA / GAMBAR / PDF + QRIS GUARD",
+  },
+  {
+    slug: "malware-scan",
+    href: "/dashboard/modules/malware-scan",
+    code: "04",
     tags: "BINARY INSPECTOR · SHA-256 · MALWAREBAZAAR · VIRUSTOTAL",
     title: "Malware & File Scan",
     subtitle:
@@ -63,7 +79,8 @@ const FEATURED_MODULES: FeaturedModuleCard[] = [
   },
   {
     slug: "web-security",
-    code: "04",
+    href: "/dashboard/modules/web-security",
+    code: "05",
     tags: "HTTP HEADERS · TLS & CAA · HTML/SRI · BULK IOC",
     title: "Web Security Scan",
     subtitle:
@@ -74,7 +91,8 @@ const FEATURED_MODULES: FeaturedModuleCard[] = [
   },
   {
     slug: "os-hardening",
-    code: "05",
+    href: "/dashboard/modules/os-hardening",
+    code: "06",
     tags: "CIS BENCHMARK · LINUX/WIN · OSV.DEV CVE · SKRIP PERBAIKAN",
     title: "OS Hardening Audit",
     subtitle:
@@ -84,8 +102,21 @@ const FEATURED_MODULES: FeaturedModuleCard[] = [
     policyLabel: "CIS BENCHMARK + SKRIP PERBAIKAN",
   },
   {
+    slug: "data-breach",
+    href: "/dashboard/modules/data-breach",
+    code: "07",
+    tags: "DATA BREACH · INFOSTEALER · MASKED CREDENTIAL · PDF",
+    title: "Data Breach",
+    subtitle:
+      "Pantau indikasi kebocoran kredensial dan log infostealer pada domain instansi dengan penyamaran kata sandi otomatis serta laporan PDF.",
+    queueLabel: "guardians-data-breach",
+    accentHex: "#9e3d2f",
+    policyLabel: "LUNAR + OSINTCAT · MASKED REPORT",
+  },
+  {
     slug: "ss7",
-    code: "06",
+    href: "/dashboard/modules/ss7",
+    code: "08",
     tags: "SS7 SIGNALING · MAP/CAP AUDIT · TELECOM DEFENSE",
     title: "SS7 Security Scan",
     subtitle:
@@ -107,7 +138,7 @@ const FLOATING_MENU_LINKS = [
 const SCROLL_CHAPTERS = [
   { id: "act-hero", label: "01 PERIMETER" },
   { id: "act-manifesto", label: "02 KEDAULATAN" },
-  { id: "act-modules", label: "03 6 MODUL" },
+  { id: "act-modules", label: "03 8 MODUL" },
   { id: "act-command", label: "04 SOC OPS" },
 ] as const;
 
@@ -603,20 +634,20 @@ export function LusionGuardiansLanding({
           </div>
         </div>
 
-        {/* ACT 3: 6 MODUL KEAMANAN UTAMA */}
+        {/* ACT 3: 8 MODUL KEAMANAN UTAMA */}
         <section id="act-modules" className="mx-auto max-w-6xl px-4 py-24 sm:px-8">
           <ScrollReveal3D direction="up">
             <div className="flex flex-col gap-3 border-b border-hairline pb-6 md:flex-row md:items-end md:justify-between">
               <div>
                 <p className="font-mono-data text-xs font-semibold tracking-[0.2em] text-terracotta uppercase">
-                  Act 03 // 6 Sensor Modules
+                  Act 03 // 8 Sensor Modules
                 </p>
                 <h2 className="mt-2 text-3xl font-bold tracking-tight text-ink sm:text-4xl">
-                  6 Modul Keamanan Utama
+                  8 Modul Keamanan Utama
                 </h2>
               </div>
               <p className="font-mono-data text-xs tracking-[0.14em] text-stone uppercase">
-                5 Aktif · 1 Terjadwal
+                7 Aktif · 1 Terjadwal
               </p>
             </div>
           </ScrollReveal3D>
@@ -632,7 +663,7 @@ export function LusionGuardiansLanding({
                   delayMs={idx * 70}
                 >
                   <ArchitecturalModuleCard
-                    href={`/dashboard/modules/${mod.slug}`}
+                    href={mod.href}
                     comingSoon={mod.comingSoon}
                     onActivateAccent={() => triggerPulse(mod.accentHex)}
                     onResetAccent={() => setActiveAccent("#9e3d2f")}
@@ -771,13 +802,13 @@ export function LusionGuardiansLanding({
 
             <div>
               <p className="font-mono-data text-xs font-semibold tracking-[0.16em] text-ink uppercase">
-                6 Modul Sensor
+                8 Modul Sensor
               </p>
               <ul className="mt-3 space-y-2 text-sm text-stone">
                 {FEATURED_MODULES.map((mod) => (
                   <li key={mod.slug}>
                     <Link
-                      href={`/dashboard/modules/${mod.slug}`}
+                      href={mod.href}
                       className="inline-flex items-center gap-2 hover:text-terracotta"
                     >
                       <span>{mod.title}</span>

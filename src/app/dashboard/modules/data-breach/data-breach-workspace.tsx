@@ -37,7 +37,7 @@ function PasswordCell({ finding }: { finding: BreachFinding }) {
 
 export function DataBreachWorkspace({ domains, keySet, isAdmin }: { domains: string[]; keySet: boolean; isAdmin: boolean }) {
   const [domain, setDomain] = useState(domains[0] ?? "");
-  const [mode, setMode] = useState<BreachSearchMode>(keySet && (isAdmin || domains.length) ? "osintcat" : "lunar");
+  const [mode, setMode] = useState<BreachSearchMode>(keySet ? "osintcat" : "lunar");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<BreachReport | null>(null);
@@ -46,8 +46,7 @@ export function DataBreachWorkspace({ domains, keySet, isAdmin }: { domains: str
   const [page, setPage] = useState(0);
   const [reportError, setReportError] = useState<string | null>(null);
   const prefilled = useAssistantPrefill(params => { if (params.get("domain")) setDomain(params.get("domain")!); });
-  const requiresListedDomain = mode === "osintcat" && !isAdmin;
-  const configured = (!requiresListedDomain || domains.length > 0) && (mode === "lunar" || keySet);
+  const configured = mode === "lunar" || keySet;
   const aggregateOnly = report?.sources.some(source => source.id === "lunar_infostealer");
 
   async function search(body: { domain: string; demo?: boolean; mode?: BreachSearchMode }) {
@@ -108,10 +107,7 @@ export function DataBreachWorkspace({ domains, keySet, isAdmin }: { domains: str
 
       {!configured ? (
         <p role="status" className="rounded-xl border border-amber-500/40 bg-amber-950/50 px-4 py-3 text-sm text-amber-100">
-          {requiresListedDomain && !domains.length
-            ? <>Belum ada domain instansi yang diizinkan. Minta Admin SOC mengisi <code className="font-mono-data">BREACH_DOMAINS</code> di <code className="font-mono-data">.env.local</code>.</>
-            : <>Kunci <code className="font-mono-data">OSINTCAT_API_KEY</code> belum diisi, jadi pencarian sungguhan belum bisa berjalan.</>}
-          {" "}Data contoh tetap bisa dicoba.
+          Kunci <code className="font-mono-data">OSINTCAT_API_KEY</code> belum diisi, jadi pencarian sungguhan belum bisa berjalan. Data contoh tetap bisa dicoba.
         </p>
       ) : null}
 
@@ -138,8 +134,8 @@ export function DataBreachWorkspace({ domains, keySet, isAdmin }: { domains: str
             {mode === "lunar"
               ? "Masukkan domain organisasi atau subdomainnya. Domain tidak harus terdaftar."
               : isAdmin
-                ? "Sebagai Admin SOC, ketik domain instansi mana pun (bukan akhiran umum seperti go.id); pencarian di luar daftar dicatat di log audit."
-                : `Hanya domain milik instansi${domains.length ? ` (${domains.join(", ")})` : ""} dan subdomainnya.`}
+                ? "Sebagai Admin SOC, ketik domain organisasi mana pun (bukan akhiran umum seperti go.id); setiap pencarian dicatat di log audit."
+                : "Masukkan domain organisasi atau subdomainnya (bukan akhiran umum seperti go.id); setiap pencarian dicatat di log audit."}
           </p>
         </div>
         <div className="flex flex-wrap gap-3">
