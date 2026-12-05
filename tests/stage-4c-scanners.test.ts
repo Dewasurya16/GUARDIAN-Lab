@@ -532,5 +532,6 @@ describe("Stage 4C Specialized Scanners & OS Hardening", () => {
       port: 23,
       risk: "critical",
     });
-  });
+    // Reads the real host through the native scanner exe, which takes ~5 s on Windows.
+  }, 30_000);
 });
