@@ -894,6 +894,8 @@ export function WebSecurityWorkspace({ queueName }: { queueName: string }) {
               <WebsiteVulnerabilityPanel
                 report={activeBundle.websiteReport}
                 scoreDelta={scoreDelta}
+                threatIntelReport={activeBundle.threatIntel ?? null}
+                onPivotIndicator={handlePivotToThreatCheck}
               />
             ) : null}
 
@@ -905,7 +907,7 @@ export function WebSecurityWorkspace({ queueName }: { queueName: string }) {
               />
             ) : null}
 
-            {activeThreatDetail ? (
+            {!activeBundle.websiteReport && activeThreatDetail ? (
               <ThreatIntelPanel
                 report={activeThreatDetail}
                 onPivotIndicator={handlePivotToThreatCheck}

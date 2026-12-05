@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { startGuardianPageLoader } from "@/components/theme/guardian-loader-script";
 import type { AnalystRole } from "@/lib/db/database.types";
 
 interface LoginFormProps {
@@ -57,6 +58,7 @@ export function LoginForm({
         return;
       }
 
+      startGuardianPageLoader();
       router.push(redirectTarget);
       router.refresh();
     } catch {
@@ -87,6 +89,7 @@ export function LoginForm({
         return;
       }
 
+      startGuardianPageLoader();
       router.push(redirectTarget);
       router.refresh();
     } catch {
