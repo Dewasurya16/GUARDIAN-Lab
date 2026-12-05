@@ -70,7 +70,7 @@ Approved in conversation on 2026-12-05 ("lanjut").
 - **qwen3.7-flash and reasoning.**
   - The default effort spends 100–1300 reasoning tokens per turn (2–16 s). Greetings sometimes used all 2000 tokens and ended `incomplete`.
   - Effort `none` answers in 1–2 s but often skips tool calls.
-  - Decisions:
+  - Decisions (replaced by "Faster again" below: commands now run with `none`):
     - Greetings use `none`.
     - Commands use the default effort with a 1500-token cap.
     - A failed first call (incomplete, timeout or error) is retried once with `none`.
@@ -146,3 +146,61 @@ Request: "setting bahasa asistant ai dengan bahasa indonesia. percepat dalam mel
   With Nemotron, "buka halaman log audit" became "Buka halaman log out it". The instant command was then missed, and the slow model path answered wrongly. The default stays Nemotron, as requested; `ASSISTANT_STT_MODEL=gemini-3.5-transcribe` switches.
 
 **Decision (2026-12-05):** the user chose to switch listening to `gemini-3.5-transcribe`, which is now the default. `ASSISTANT_STT_MODEL` still overrides it.
+
+## Follow-up: faster again (2026-12-05, second pass)
+
+Request: "optimalisasi asistant ai menjadi lebih cepat".
+
+### Where the time went
+
+The voice test (five commands) took 5–28 s from the end of speech to Nara's voice. For "periksa example.com lalu jalankan", the agent alone ran 22.4 s: thinking hit the 12 s limit, then the call was retried.
+
+Direct Aivene calls:
+
+| Stage | Time | Notes |
+|---|---|---|
+| Agent, default or low effort | 3–18 s per command | |
+| Agent, effort `none` | 0.9–1.5 s | |
+| Transcription | 0.5–1.7 s | Trimming the silence made no difference. |
+| Speech | 1.5–2.2 s short, 2.5–3.6 s long | Generation takes the time, not the download. `mp3` and `pcm` are ignored: it always returns WAV. |
+| Decision | 0.6–0.7 s | |
+
+- **Accuracy without thinking was no worse.** Six commands, run twice each: both modes sometimes only talked about an action without calling the tool. "cek domain contoh.com" failed once with thinking and once without.
+- **The AI greeting was wasted.** It took 4.6 s in the voice test, past the client's 4 s limit, so the user heard the fixed fallback greeting anyway. Because its text changed every time, its audio could never be reused.
+
+### Changes
+
+- **Agent without thinking** (`reasoning: "none"`).
+  - Each try has 8 s, and a failed call is retried once.
+  - If the user asked for an action (open, fill, check, run, remember, show…) and the answer did nothing, the agent is asked once more with `tool_choice: "required"`. This takes about 1 s.
+- **Goodbyes.** Without thinking, the agent did not call `end_session` in any of 3 probes. The decision model now checks two kinds of phrase, whether or not the agent called `end_session`:
+  - a known goodbye phrase;
+  - a softer wrap-up ("sekian", "itu aja").
+
+  Thanks alone is not a goodbye.
+- **Greeting without the model.** It is the persona greeting, with the user's name when long-term memory has one ("Halo Rizki, saya Nara. …").
+- **Shared audio for fixed phrases** (`lib/assistant/voice-cache.ts`).
+  - Covers the greeting, page announcements, confirmation prompts and other app phrases.
+  - Each phrase's audio is made once, shared by every analyst (nothing personal in them), and kept in `.data/assistant/voice/`.
+  - Other text keeps the per-analyst memory cache.
+- **Shorter first part.** A first sentence over 60 characters is cut at a comma, with at least 20 characters on each side, so its audio is ready sooner. Server and browser use the same `splitSentences` (`features/assistant/sentences.ts`), so the fixed parts match.
+- **Transcription backup request** (`lib/assistant/hedge.ts`).
+  - When transcription has not answered after 3 s, the recording is sent again. The first answer wins, and the other request is aborted.
+  - In the voice test, 2 of 15 calls hung for 8.5 s and 11.2 s with nothing else running. Direct calls never hung (0 of 25).
+- **Memory fix.** The grounding check dropped facts that the model framed in its own words ("Nama panggilan pengguna: Rizki"), so "ingat, panggil saya Rizki" saved nothing. Framing words no longer count.
+
+### Measured after (same voice test, Edge, isolated dev server)
+
+Time from the end of speech to Nara's voice:
+
+| Turn | Before | After |
+|---|---|---|
+| Click to greeting | 4–8 s | ~2 s |
+| "buka halaman log audit" | 9 s | 3 s |
+| "pindah ke web security" | 15 s | 4 s |
+| "periksa example.com lalu jalankan" | 28 s | 7 s |
+| "nggak, batal dulu" | 5 s | 2 s |
+| "makasih ya, sekian dulu" | 8 s | 7 s |
+
+- Fixed phrases took 2–3 s the first time and 60–380 ms after that.
+- The whole session took 77 s, against 124 s before.

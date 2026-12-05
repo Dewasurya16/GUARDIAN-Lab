@@ -1,0 +1,121 @@
+"use client";
+
+import "../identity/report.css";
+import "./breach-report.css";
+import Link from "next/link";
+import React, { useEffect, useState } from "react";
+import { buildBreachReportView, isBreachReport, type BreachReportView } from "@/features/data-breach/report-view";
+import { BREACH_REPORT_STORAGE_KEY, DATA_TYPE_LABEL, SEVERITY_LABEL, type BreachReport, type Severity } from "@/features/data-breach/types";
+
+/** Severity colours always come with a glyph and a word. */
+const TONE: Record<Severity, { tone: string; glyph: string }> = {
+  kritis: { tone: "critical", glyph: "✕" }, tinggi: { tone: "serious", glyph: "◆" }, sedang: { tone: "warning", glyph: "!" }, rendah: { tone: "neutral", glyph: "i" },
+};
+
+function Level({ severity }: { severity: Severity }) {
+  return <span className="pr-level"><span className="pr-dot" data-tone={TONE[severity].tone} aria-hidden="true">{TONE[severity].glyph}</span>{SEVERITY_LABEL[severity]}</span>;
+}
+
+function BreachReportDocument({ view }: { view: BreachReportView }) {
+  const { header } = view;
+  return <article className="pr-paper">
+    {header.demo ? <div className="br-demo-mark" aria-hidden="true">DATA CONTOH</div> : null}
+    <header className="pr-cover">
+      <div className="pr-brand"><span>GUARDIAN Lab · Data Breach</span><span>{header.classification}</span></div>
+      <h1>{header.title}</h1>
+      <p className="pr-sub">Domain {header.domain}{header.demo ? " · DATA CONTOH (fiktif)" : ""}</p>
+      <div className="pr-cover-row">
+        <p className="pr-meta">
+          <span>Nomor <b>{header.number}</b></span><span>Dicari <b>{header.searchedAt}</b></span>
+          <span>Dicetak <b>{header.printedAt}</b></span><span>Analis <b>{header.analyst}</b></span>
+        </p>
+      </div>
+    </header>
+
+    <section className="pr-section pr-keep">
+      <h2 className="pr-h2"><span className="pr-no">01</span>Ringkasan</h2>
+      <p className={`pr-lead br-conclusion${view.complete ? "" : " br-incomplete"}`}>{view.complete ? "✓ " : "! "}{view.conclusion}</p>
+      <dl className="pr-tiles br-tiles">{view.summary.map(s => <div key={s.severity} className="pr-tile">
+        <dt><Level severity={s.severity} /></dt><dd className="pr-num">{s.count} <small>akun</small></dd></div>)}</dl>
+    </section>
+
+    <section className="pr-section">
+      <h2 className="pr-h2"><span className="pr-no">02</span>Rencana tindakan <small>centang setelah dikerjakan; isi PIC dan tenggat</small></h2>
+      {view.actionPlan.filter(g => g.items.length).map(group => <div key={group.group} className="br-group">
+        <h3 className="pr-h3">{group.group}</h3>
+        <table className="pr-table br-actions">
+          <thead><tr><th className="br-check">✓</th><th>Tindakan</th><th className="br-pic">PIC</th><th className="br-due">Tenggat</th></tr></thead>
+          <tbody>{group.items.map(item => <tr key={item}><td className="br-check"><span className="br-box" aria-label="belum" /></td><td>{item}</td><td /><td /></tr>)}</tbody>
+        </table>
+      </div>)}
+    </section>
+
+    <section className="pr-section">
+      <h2 className="pr-h2"><span className="pr-no">03</span>Daftar temuan <small>{view.findings.length + view.omitted} akun · kata sandi disamarkan</small></h2>
+      {view.findings.length ? <table className="pr-table br-findings">
+        <thead><tr><th>Akun</th><th>Bahaya</th><th>Data bocor</th><th>Kata sandi</th><th>Sistem / sumber</th><th>Terakhir</th></tr></thead>
+        <tbody>{view.findings.map(f => <tr key={f.account}>
+          <td><b className="br-account">{f.account}</b>{f.name ? <><br />{f.name}</> : null}{f.phoneMasked ? <><br /><span className="br-mono">{f.phoneMasked}</span></> : null}</td>
+          <td className="br-nowrap"><Level severity={f.severity} /></td>
+          <td>{f.dataTypes.map(t => DATA_TYPE_LABEL[t]).join(", ")}</td>
+          <td>{f.password ? <><span className="br-mono">{f.password.masked}</span><br />{f.password.length} karakter{f.password.sharedWith ? `, sama dengan ${f.password.sharedWith} akun lain` : ""}</>
+            : f.hashTypes.length ? `Hash ${f.hashTypes.join(", ").toUpperCase()}` : "—"}</td>
+          <td>{f.systems.map(s => <span key={s} className="br-mono br-block">{s}</span>)}{f.sources.join(", ")}</td>
+          <td className="br-nowrap">{f.lastSeen ?? "—"}</td>
+        </tr>)}</tbody>
+      </table> : <p className="pr-note">Tidak ada akun terdampak.</p>}
+      {view.omitted ? <p className="pr-note">{view.omitted} akun lainnya tidak dicetak; lihat halaman Data Breach.</p> : null}
+    </section>
+
+    <section className="pr-section pr-keep">
+      <h2 className="pr-h2"><span className="pr-no">04</span>Sumber &amp; keterbatasan</h2>
+      <table className="pr-table br-sources">
+        <thead><tr><th>Sumber</th><th>Status</th><th className="pr-r">Catatan</th><th>Keterangan</th></tr></thead>
+        <tbody>{view.sources.map(s => <tr key={s.label}><td>{s.label}</td><td>{s.status}</td><td className="pr-r pr-num">{s.records}</td><td>{s.message}</td></tr>)}</tbody>
+      </table>
+      <ul className="br-limits">{view.limits.map(l => <li key={l}>{l}</li>)}</ul>
+    </section>
+
+    <section className="pr-section pr-keep">
+      <h2 className="pr-h2"><span className="pr-no">05</span>Pengesahan</h2>
+      <div className="br-signoff">{["Disusun oleh", "Diperiksa oleh", "Disetujui oleh"].map(role => <div key={role}>
+        <p className="pr-h3">{role}</p>
+        <div className="br-sign" />
+        <p>Nama: ______________________</p><p>Jabatan: ____________________</p><p>Tanggal: ____________________</p>
+      </div>)}</div>
+    </section>
+  </article>;
+}
+
+/** Reads the report handed over by the Data Breach workspace (sessionStorage) and renders it for printing. */
+export function BreachReportClient({ analyst }: { analyst: string }) {
+  const [state, setState] = useState<{ status: "loading" } | { status: "missing" } | { status: "ready"; report: BreachReport }>({ status: "loading" });
+  useEffect(() => {
+    try {
+      let raw = window.sessionStorage.getItem(BREACH_REPORT_STORAGE_KEY);
+      // Fallback when the browser did not copy sessionStorage to this tab: read it from the opener (same origin only).
+      if (!raw) { try { raw = (window.opener as Window | null)?.sessionStorage.getItem(BREACH_REPORT_STORAGE_KEY) ?? null; if (raw) window.sessionStorage.setItem(BREACH_REPORT_STORAGE_KEY, raw); } catch { raw = null; } }
+      const parsed: unknown = raw ? JSON.parse(raw) : null;
+      if (!isBreachReport(parsed)) { setState({ status: "missing" }); return; }
+      setState({ status: "ready", report: parsed });
+      // The browser proposes the page title as the PDF file name.
+      document.title = `Laporan Kebocoran Data ${parsed.domain} ${parsed.id}`;
+    } catch { setState({ status: "missing" }); }
+  }, []);
+
+  if (state.status === "loading") return <div className="pr-screen"><div className="pr-empty" role="status"><p>Menyiapkan laporan…</p></div></div>;
+  if (state.status === "missing") return <div className="pr-screen"><div className="pr-empty">
+    <h1>Laporan belum tersedia</h1>
+    <p>Buka laporan dari halaman Data Breach: jalankan pencarian, lalu pilih &quot;Buat laporan PDF&quot;. Data laporan hanya disimpan sementara di tab browser ini.</p>
+    <p style={{ marginTop: 14 }}><Link href="/dashboard/modules/data-breach">Buka Data Breach</Link></p>
+  </div></div>;
+
+  return <div className="pr-screen">
+    <div className="pr-toolbar no-print">
+      <p>Pratinjau laporan A4. Pilih <b>Cetak / Simpan PDF</b>, lalu pada dialog cetak pilih tujuan &quot;Simpan sebagai PDF&quot; dan aktifkan &quot;Grafik latar belakang&quot;.</p>
+      <button type="button" className="pr-btn pr-btn-primary" onClick={() => window.print()}>Cetak / Simpan PDF</button>
+      <button type="button" className="pr-btn" onClick={() => window.close()}>Tutup</button>
+    </div>
+    <BreachReportDocument view={buildBreachReportView(state.report, analyst)} />
+  </div>;
+}

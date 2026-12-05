@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { assistantModels, assistantVoiceEnabled, createAiveneSpeech } from "@/lib/ai/aivene";
 import { guardAssistant, noStore } from "@/lib/assistant/route-guard";
+import { isSharedPhrase, readSavedVoice, saveVoice } from "@/lib/assistant/voice-cache";
 import { logger } from "@/lib/logger";
 
 export const runtime = "nodejs";
@@ -25,6 +26,23 @@ function speak(key: string, text: string, model: string, voice: string): Promise
   return audio;
 }
 
+/** Nara's fixed phrases (voice-cache.ts): one audio for every analyst, read from disk or made once and saved. */
+const shared = new Map<string, Promise<ArrayBuffer>>(); // bounded by the number of fixed phrases
+function speakShared(key: string, text: string, model: string, voice: string): Promise<ArrayBuffer> {
+  const cached = shared.get(key);
+  if (cached) return cached;
+  const audio = (async () => {
+    const saved = await readSavedVoice(key);
+    if (saved) return saved;
+    const made = await createAiveneSpeech(text, { model, voice, signal: AbortSignal.timeout(15_000) });
+    await saveVoice(key, made);
+    return made;
+  })();
+  shared.set(key, audio);
+  audio.catch(() => { if (shared.get(key) === audio) shared.delete(key); });
+  return audio;
+}
+
 /** Nara's voice: the reply text spoken by the TTS model (gemini-3.8-flash-lite-tts), as WAV. */
 export async function POST(request: Request) {
   const guard = await guardAssistant(request, "speech", 40);
@@ -37,7 +55,9 @@ export async function POST(request: Request) {
   const { tts, voice } = assistantModels();
   try {
     const text = parsed.data.text;
-    const audio = await speak(JSON.stringify([guard.userId, tts, voice, text]), text, tts, voice);
+    const audio = await (isSharedPhrase(text)
+      ? speakShared(JSON.stringify(["shared", tts, voice, text]), text, tts, voice)
+      : speak(JSON.stringify([guard.userId, tts, voice, text]), text, tts, voice));
     // A copy, so a cached buffer is never handed to (and detached by) a response stream.
     return new Response(audio.slice(0), { headers: { ...noStore, "Content-Type": "audio/wav" } });
   } catch (error) {

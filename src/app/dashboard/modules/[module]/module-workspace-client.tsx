@@ -6,7 +6,7 @@ import {
   MalwareWorkspace,
   type IncidentOption,
 } from "@/app/dashboard/modules/[module]/malware-workspace";
-import { OsintWorkspace } from "@/app/dashboard/modules/[module]/osint-workspace";
+import { IdentityWorkspace } from "@/app/dashboard/modules/[module]/identity-workspace";
 import { PhishingWorkspace } from "@/app/dashboard/modules/[module]/phishing-workspace";
 import {
   AiSummaryCard,
@@ -72,7 +72,7 @@ export function ModuleWorkspaceClient({
   incidents = [],
 }: ModuleWorkspaceClientProps) {
   if (moduleSlug === "osint" || moduleSlug === "osint-phishing") {
-    return <OsintWorkspace queueName={queueName} />;
+    return <IdentityWorkspace />;
   }
 
   if (moduleSlug === "phishing") {

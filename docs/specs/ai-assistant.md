@@ -1,12 +1,12 @@
 # Nara — Asisten Suara AI (landing page & dashboard)
 
-Tombol mikrofon 🎙 di pojok kanan bawah landing page dan seluruh dashboard. **Hanya mode suara**, hanya setelah login (tanpa sesi: ajakan masuk; API mengembalikan 401).
+Karakter chibi Nara di pojok kanan bawah landing page dan seluruh dashboard; Nara sendiri adalah tombolnya (tidak ada lagi tombol mikrofon bulat). **Hanya mode suara**, hanya setelah login (tanpa sesi: ajakan masuk; API mengembalikan 401).
 
 ## Alur sesi
-1. Klik **Aktifkan asisten suara** → Nara menyapa (salam dibuat AI dari kepribadian, memori, dan halaman saat ini).
+1. Klik karakter Nara (label tombol: **Aktifkan asisten suara**) → Nara langsung menyapa (salam tetap tanpa AI, memakai nama panggilan dari memori bila ada; suaranya dipakai ulang agar instan).
 2. Nara **terus mendengarkan**: setelah setiap balasan dibacakan, mikrofon otomatis aktif lagi; jeda hening/`no-speech`/`network` memulai ulang pendengaran. Mikrofon dijeda selama Nara berbicara agar suaranya sendiri tidak terdengar sebagai perintah.
 3. Sesi berlanjut setelah navigasi (diumumkan "Anda sekarang di halaman …").
-4. Sesi berakhir bila pengguna **berpamitan dengan suara** ("sampai jumpa", "cukup", "matikan asisten") atau **mengklik** tombol mikrofon lagi.
+4. Sesi berakhir bila pengguna **berpamitan dengan suara** ("sampai jumpa", "cukup", "matikan asisten") atau **mengklik** karakter Nara lagi.
 
 ## Responses API
 Server memanggil Aivene `POST {BASE_URL_AIVENE}/responses` (`src/lib/ai/aivene.ts` → `createAiveneResponse`, model `hosted/deepseek-v4.1-flash-1017`, `store:false`). Satu permintaan per ucapan berisi `instructions` (kepribadian + aturan + katalog), satu `input` berpagar (percakapan, memori, snapshot halaman), dan `tools` (aksi). Output `message` → teks yang dibacakan; `function_call` → aksi yang divalidasi server. Bila model hanya memanggil tool tanpa teks, server menyusun kalimat ringkas. Bila Aivene gagal: pencarian lokal (atau salam bawaan).
@@ -33,9 +33,36 @@ Selain aksi UI di bawah, Nara memakai **GUARDIAN MCP server** untuk menjalankan 
 | `show_results` | daftar halaman relevan |
 | `remember` / `forget` | ubah memori jangka panjang |
 | `end_session` | tutup sesi (hanya bila ucapan berisi pamit/berhenti) |
-
 | `press_control` | tekan tab/panel (langsung) atau tombol lain (setelah "ya") |
 | `focus_field` | mulai mode dikte pada satu kolom |
+| `ask_choice` | tawarkan 2–4 layanan bernomor bila permintaan samar; panel menampilkan pilihan |
+
+## Mendengar kalimat utuh
+- Satu giliran berakhir setelah **1,2 detik hening** (sebelumnya 0,8 detik, yang memotong kalimat pada jeda singkat). Setelah ucapan dimulai, suara yang lebih pelan (60% dari ambang awal) tetap dihitung sebagai ucapan, jadi akhir kata yang lirih tidak mengakhiri giliran.
+- Kalimat yang berakhir pada kata yang masih butuh lanjutan disimpan (`src/features/assistant/heard.ts`, `isDangling`). Contohnya "periksa domain", "pindah ke", "buka halaman", "dan", "titik". Panel menampilkan "Silakan lanjutkan…" dan Nara mendengarkan 5 detik lagi, lalu potongan digabung (maks. 3 potongan dan 800 karakter). Bila tidak ada lanjutan, Nara memproses apa yang ada. Selama menunggu "ya"/"batal" atau pilihan, Nara tidak menunggu lanjutan.
+- Salah dengar yang sudah dikenal diperbaiki sebelum perintah dibaca (`correctHeard`):
+
+  | Terdengar | Dibaca sebagai |
+  |---|---|
+  | fishing, pishing, fising | phishing |
+  | malwer, malwar | malware |
+  | data bris, data bridge | data breach |
+  | jalan, kan | jalankan |
+  | check | cek |
+  | Canter | kantor |
+  | reputation | reputasi |
+  | contoh .co.id | contoh.co.id |
+
+  Kata di samping "titik", "et", "garis" dan sejenisnya, atau sesudah "username"/"akun", adalah bagian nilai dan tidak diubah. Dikte ke kolom selalu mengetik kata apa adanya, jadi "fishing titik com" tetap `fishing.com`.
+- Petunjuk kosakata untuk transkripsi sudah diukur dan tidak dipakai: pada 9 klip uji hasilnya sama persis dengan dan tanpa petunjuk.
+
+## Pilihan layanan
+- Ucapkan **"menu"** (atau "layanan apa saja", "kamu bisa apa") → Nara menyebut ketujuh layanan bernomor, tanpa AI: "Ini layanan yang bisa saya bantu. Satu, pemeriksaan domain dan IP. Dua, pencarian akun dan email. … Sebutkan nomornya."
+- Permintaan samar → agen memanggil `ask_choice` dengan 2–4 layanan. Contoh: "saya mau cek keamanan" → "Mau yang mana? Satu, pemeriksaan domain dan IP. Dua, pemeriksaan phishing. …". Bila agen hanya berjanji memeriksa tanpa memanggil tool, server memintanya sekali lagi dengan tool wajib. Bila agen menulis daftar pilihan sebagai teks, daftar itu diubah menjadi pilihan.
+- Jawaban dibaca di browser tanpa AI (`src/features/assistant/choices.ts`): nomor ("dua", "2", "yang kedua"), nama layanan, atau "batal". Pilihan juga bisa diklik di panel. Jawaban pertama yang tidak dikenali → Nara meminta nomornya; yang kedua → pilihan ditutup dan ucapan itu diproses sebagai permintaan baru.
+- Pilihan dikirim sebagai event `choose` (`POST /api/assistant`, `{event:"choose", choice:"<id>"}`). Server membuka halamannya tanpa memanggil model; id yang tidak dikenal → 422 "Pilihan tidak dikenal.". Halaman terbuka dengan kolomnya siap didikte, mis. "Halaman pemeriksaan keamanan situs terbuka. Sebutkan URL situs."
+- Nara menyebut layanan dengan nama Indonesia (`spoken` di katalog): pemeriksaan phishing, pencarian kebocoran data, audit keamanan server, dan seterusnya. Balasan agen yang berbahasa Inggris tidak dibacakan; Nara meminta pengguna mengulang dan menyarankan "menu".
+- Uji agen 5 Des 2026 (10 permintaan teks): 3 dari 5 permintaan samar mendapat pilihan; dua lainnya ditangani wajar (menampilkan insiden terbuka; menanyakan tautan yang belum disebut). Tidak satu pun dari 5 permintaan jelas mendapat pilihan, dan kesepuluh balasan berbahasa Indonesia.
 
 ## Input suara (mode dikte)
 Selama sesi aktif, asisten menjadi **input aplikasi**: ucapan diketik langsung ke kolom aktif tanpa melalui AI (cepat, dan isi dikte tidak dikirim ke Aivene).
@@ -57,6 +84,7 @@ Bila pengguna berkata "jalankan/mulai" tetapi model lupa memanggil `run_feature`
 - Hanya tombol bertanda `data-assistant-action="run"` yang dapat ditekan; HITL, hapus, logout tidak pernah. Konfirmasi diperiksa di browser, bukan oleh AI. Run tidak diusulkan bila asisten sekaligus berpindah halaman.
 - Nilai isian harus diucapkan pengguna dan divalidasi per jenis (email, URL, tel, select, checkbox). Kolom password/OTP/kartu/file/`data-assistant="off"` tidak dibaca atau diisi.
 - Ucapan, riwayat, memori, dan snapshot dipagari penanda acak; canary + deteksi injeksi + validasi balasan (URL dihapus kecuali yang diucapkan pengguna). Snapshot berisi IP privat/domain internal disembunyikan sebelum dikirim ke Aivene.
+- Area bertanda `data-assistant-private` (hasil Data Breach) tidak pernah dibaca: teks, kolom, dan tombolnya tidak masuk snapshot, jadi data bocor tidak terkirim ke Aivene. Bila teks area itu tidak bisa dipotong persis, snapshot dikirim tanpa teks halaman sama sekali.
 - 20 permintaan/menit per analis; pemeriksaan same-origin.
 
 Pengujian: `tests/assistant.test.ts` (28 tes). Uji live tambahan: pindah tab, mulai dikte catatan, ekspor laporan (konfirmasi), daftar tombol. Uji live Aivene 4 Des 2026: salam, simpan memori, salam dengan nama, isi kolom + run, "apa yang kamu ingat", navigasi, pamit (≈0,7–2,7 dtk per giliran). Pengenalan suara/text-to-speech belum diuji di browser nyata.

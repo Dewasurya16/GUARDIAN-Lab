@@ -15,8 +15,8 @@ const QUICK_MODULES = [
   {
     code: "01",
     href: "/dashboard/modules/osint",
-    title: "Threat OSINT",
-    desc: "DNS, RDAP, URLhaus & VirusTotal",
+    title: "OSINT Identitas",
+    desc: "Akun media sosial, email, dan nomor telepon",
     accent: "text-sky-400 border-sky-500/35 bg-sky-950/35",
   },
   {

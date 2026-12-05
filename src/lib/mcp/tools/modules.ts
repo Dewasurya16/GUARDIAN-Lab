@@ -22,7 +22,7 @@ const speakHost = (v: string) => v.replace(/^https?:\/\//, "").replace(/\/$/, ""
 
 export const osintDomainLookup = defineTool({
   name: "osint_domain_lookup", title: "OSINT Domain, IP, URL",
-  description: "Periksa reputasi dan risiko domain, IP, atau URL (DNS, RDAP, typosquatting). Untuk threat hunting APT lengkap, buka modul OSINT.",
+  description: "Periksa reputasi dan risiko domain, IP, atau URL (DNS, RDAP, typosquatting).",
   input: { target: z.string().min(1).max(2048).describe("Domain, IP, atau URL yang diucapkan pengguna") },
   grounded: { target: "domain_ip_url" }, risk: 1, auditArgs: a => ({ targetHash: hash(a.target) }),
   async run({ target }): Promise<ToolRunResult> {
@@ -31,7 +31,6 @@ export const osintDomainLookup = defineTool({
       spoken: `${speakHost(r.normalizedDomain ?? r.target)}: risiko ${r.riskScore} dari 100, status ${VERDICT[r.verdict] ?? r.verdict}${r.typosquatting.isSuspected ? ", dan terindikasi typosquatting" : ""}.`,
       text: `Hasil OSINT Domain, IP, URL\nTarget: ${r.target}\nDomain: ${r.normalizedDomain ?? "-"}\nRisiko: ${r.riskScore}/100\nVerdict: ${r.verdict}`,
       data: { target: r.target, domain: r.normalizedDomain, riskScore: r.riskScore, verdict: r.verdict, typosquatting: r.typosquatting.isSuspected },
-      href: moduleHref("osint-domain", { target }),
     };
   },
 });

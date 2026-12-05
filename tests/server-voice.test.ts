@@ -29,6 +29,13 @@ describe("splitSentences", () => {
     expect(splitSentences("Baik. Saya buka Log Audit.  Ada 3 insiden baru hari ini!")).toEqual(["Baik. Saya buka Log Audit.", "Ada 3 insiden baru hari ini!"]);
     expect(splitSentences("Saya periksa contoh.com sekarang.")).toEqual(["Saya periksa contoh.com sekarang."]);
   });
+  it("splits a long first sentence at a comma, so the first sound is made sooner", () => {
+    expect(splitSentences("Saya isi kolom URL dengan example.com, lalu jalankan pemindaian pasifnya sekarang."))
+      .toEqual(["Saya isi kolom URL dengan example.com,", "lalu jalankan pemindaian pasifnya sekarang."]);
+    expect(splitSentences("Baik, saya buka Log Audit.")).toEqual(["Baik, saya buka Log Audit."]); // short: whole
+    expect(splitSentences("Saya isi kolom URL dengan example.com, lalu jalankan pemindaian pasifnya sekarang. Katakan ya untuk menjalankan, atau batal. Satu lagi."))
+      .toEqual(["Saya isi kolom URL dengan example.com,", "lalu jalankan pemindaian pasifnya sekarang.", "Katakan ya untuk menjalankan, atau batal. Satu lagi."]);
+  });
   it("keeps at most three parts of at most 500 characters", () => {
     expect(splitSentences("Satu dua tiga. Empat lima enam. Tujuh delapan. Sembilan sepuluh.")).toEqual(["Satu dua tiga.", "Empat lima enam.", "Tujuh delapan. Sembilan sepuluh."]);
     expect(splitSentences("x".repeat(900))[0]).toHaveLength(500);

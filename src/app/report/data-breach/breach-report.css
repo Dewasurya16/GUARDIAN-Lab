@@ -1,0 +1,29 @@
+/* Data Breach report: additions on top of the identity report's light A4 style (report.css). */
+.br-tiles { grid-template-columns: repeat(4, 1fr); }
+.br-tiles dd small { font-size: 11px; font-weight: 400; color: var(--pr-ink-2); }
+.br-conclusion { font-weight: 600; }
+.br-incomplete { color: #8a4b00; }
+.br-group { margin-top: 10px; break-inside: avoid; }
+.br-actions .br-check { width: 26px; text-align: center; }
+.br-actions .br-pic { width: 22%; }
+.br-actions .br-due { width: 14%; }
+.br-box { display: inline-block; width: 12px; height: 12px; border: 1.5px solid var(--pr-ink); border-radius: 2px; vertical-align: middle; }
+.br-findings td { font-size: 10.5px; }
+.br-account { word-break: break-all; }
+.br-mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 10px; }
+.br-block { display: block; word-break: break-all; }
+.br-nowrap { white-space: nowrap; }
+.br-sources td.pr-r, .br-sources th.pr-r { padding-right: 16px; }
+.br-limits { margin: 8px 0 0; padding-left: 18px; font-size: 10.5px; color: var(--pr-ink-2); }
+.br-signoff { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.br-signoff p { margin: 4px 0 0; font-size: 11px; }
+.br-sign { height: 56px; border-bottom: 1px solid var(--pr-axis); margin-bottom: 6px; }
+.br-demo-mark { display: none; }
+
+@media print {
+  /* Repeated on every printed page. */
+  .br-demo-mark {
+    display: block; position: fixed; top: 0; right: 0; z-index: 10; padding: 2px 8px; border: 1.5px solid #b4235a;
+    color: #b4235a; font-size: 10px; font-weight: 700; letter-spacing: 0.12em; background: #fff;
+  }
+}

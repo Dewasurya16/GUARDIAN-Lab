@@ -1,4 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { isSharedPhrase } from "@/lib/assistant/voice-cache";
 
 const mocks = vi.hoisted(() => ({ auth: vi.fn() }));
 vi.mock("@/lib/auth/session", () => ({ getCurrentAnalystSession: mocks.auth }));
@@ -20,12 +24,16 @@ const wav = (extra = 0) => {
   return bytes;
 };
 
+const voiceDir = mkdtempSync(path.join(tmpdir(), "assistant-voice-"));
+const savedVoices = () => readdirSync(voiceDir).filter(f => f.endsWith(".wav"));
 beforeEach(() => {
   mocks.auth.mockResolvedValue({ status: "authenticated", session: { userId: `voice-${++user}`, role: "analyst" } });
   fetchMock.mockReset(); vi.stubGlobal("fetch", fetchMock);
   vi.stubEnv("AI_AIVENE", "test-key"); vi.stubEnv("BASE_URL_AIVENE", "https://api.aivene.test/v1"); vi.stubEnv("ASSISTANT_VOICE_ENGINE", "");
+  vi.stubEnv("ASSISTANT_VOICE_CACHE_DIR", voiceDir);
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+afterAll(() => rmSync(voiceDir, { recursive: true, force: true }));
 
 describe("POST /api/assistant/speech", () => {
   it("needs a signed-in analyst on the same origin", async () => {
@@ -69,6 +77,41 @@ describe("POST /api/assistant/speech", () => {
     expect((await say()).status).toBe(200);
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
+  it("knows the app's own fixed phrases, sentence by sentence as the browser sends them", () => {
+    for (const said of ["Saya mendengarkan.", "Mau mulai dari mana?", "Halo, saya Nara.", "Halaman Log Audit terbuka.", "Saya buka Insiden Keamanan.",
+      "Katakan ya untuk menjalankan, atau batal.", "Ucapkan jalankan untuk memulai.", "Baik, dibatalkan.", "Baik, sampai jumpa.", "Panggil saya lagi kapan saja."])
+      expect(isSharedPhrase(said), said).toBe(true);
+    for (const said of ["Halo Rizki, saya Nara.", "Saya isi URL dengan contoh.com.", "Halaman Rahasia terbuka.", "Coba lagi nanti."])
+      expect(isSharedPhrase(said), said).toBe(false);
+  });
+  it("knows the spoken choices and Indonesian page names", async () => {
+    const { MENU_REPLY, NOT_UNDERSTOOD } = await import("@/features/assistant/phrases");
+    const { splitSentences } = await import("@/features/assistant/sentences");
+    for (const part of [...splitSentences(MENU_REPLY), ...splitSentences(NOT_UNDERSTOOD)]) expect(isSharedPhrase(part), part).toBe(true);
+    for (const said of ["Halaman pemeriksaan keamanan situs terbuka.", "Saya buka pemeriksaan keamanan situs.", "Sebutkan url situs.", "Maaf, sebutkan nomornya saja, satu sampai tiga."])
+      expect(isSharedPhrase(said), said).toBe(true);
+  });
+  it("shares the audio of fixed phrases between analysts and keeps it on disk across restarts", async () => {
+    fetchMock.mockImplementation(async () => new Response(wav(3), { headers: { "content-type": "audio/wav" } }));
+    const say = (route: typeof speech) => route(json("/api/assistant/speech", { text: "Halaman Persetujuan HITL terbuka." }));
+    const before = savedVoices().length;
+    expect((await say(speech)).status).toBe(200); // analyst A: made once
+    expect([...new Uint8Array(await (await say(speech)).arrayBuffer())]).toEqual([...wav(3)]); // analyst B: same audio
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(savedVoices()).toHaveLength(before + 1);
+    vi.resetModules(); // a server restart: memory is empty, the disk is not
+    const { POST: restarted } = await import("@/app/api/assistant/speech/route");
+    const again = await say(restarted);
+    expect(again.status).toBe(200);
+    expect([...new Uint8Array(await again.arrayBuffer())]).toEqual([...wav(3)]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+  it("keeps anything else off the disk", async () => {
+    fetchMock.mockImplementation(async () => new Response(wav(2), { headers: { "content-type": "audio/wav" } }));
+    const before = savedVoices().length;
+    expect((await speech(json("/api/assistant/speech", { text: "Saya isi URL dengan rahasia.example." }))).status).toBe(200);
+    expect(savedVoices()).toHaveLength(before);
+  });
   it("hides upstream details when the TTS model fails", async () => {
     fetchMock.mockResolvedValueOnce(new Response("boom", { status: 500 }));
     const response = await speech(json("/api/assistant/speech", { text: "Halo" }));
@@ -93,9 +136,21 @@ describe("POST /api/assistant/transcribe", () => {
     expect(await response.json()).toEqual({ text: "halo" });
     expect((fetchMock.mock.calls[0]![1]!.body as FormData).get("model")).toBe("gemini-3.5-transcribe");
   });
-  it("answers 502 when the STT model fails", async () => {
-    fetchMock.mockRejectedValueOnce(new Error("socket hang up"));
+  it("answers 502 when the STT model fails twice", async () => {
+    fetchMock.mockRejectedValue(new Error("socket hang up"));
     expect((await transcribe(post("/api/assistant/transcribe", wav(320), { "content-type": "audio/wav" }))).status).toBe(502);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+  it("sends the recording again when the STT model is slow, and answers with the first transcript back", async () => {
+    vi.stubEnv("ASSISTANT_STT_HEDGE_MS", "20");
+    let stuck: AbortSignal | undefined;
+    fetchMock.mockImplementationOnce((_url, init) => new Promise((_resolve, reject) => {
+      stuck = init!.signal!; stuck.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+    })).mockResolvedValueOnce(Response.json({ text: "buka log audit" }));
+    const response = await transcribe(post("/api/assistant/transcribe", wav(320), { "content-type": "audio/wav" }));
+    expect(await response.json()).toEqual({ text: "buka log audit" });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(stuck!.aborted).toBe(true);
   });
 });
 

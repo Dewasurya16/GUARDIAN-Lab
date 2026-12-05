@@ -43,6 +43,8 @@ export interface DetectorOptions {
   minThreshold?: number;
   /** Quiet after speech that ends the turn. */
   silenceMs?: number;
+  /** Once speaking, a level at or above this share of the start threshold still counts as speech (soft word endings). */
+  keepRatio?: number;
   /** Longest recording, from the start of speech. */
   maxMs?: number;
   /** Give up when nobody speaks for this long. */
@@ -53,10 +55,12 @@ export interface DetectorOptions {
 
 /**
  * Energy-based end-of-speech detection. The threshold follows the room's noise floor (an average of the
- * level while waiting), so steady background noise is not taken for speech. Terminal states latch.
+ * level while waiting), so steady background noise is not taken for speech. Once speaking, a lower level keeps the
+ * turn alive, so a word ending softly is not taken for the end. Terminal states latch.
  */
 export function createSpeechDetector(options: DetectorOptions = {}) {
-  const { minThreshold = 0.02, silenceMs = 800, maxMs = 15_000, waitMs = 8000, minSpeechMs = 80 } = options;
+  // 1.2 s of quiet ends a turn: at 0.8 s a pause in the middle of a sentence cut it off (user, 2026-12-05).
+  const { minThreshold = 0.02, silenceMs = 1200, maxMs = 15_000, waitMs = 8000, minSpeechMs = 80, keepRatio = 0.6 } = options;
   let state: DetectorState = "waiting", floor: number | null = null, waitStart = 0, speechStart = 0, lastLoud = 0;
   return {
     push(level: number, now: number): DetectorState {
@@ -71,7 +75,7 @@ export function createSpeechDetector(options: DetectorOptions = {}) {
         return state;
       }
       if (now - speechStart >= maxMs) return state = "done";
-      if (level >= threshold) { lastLoud = now; return state; }
+      if (level >= threshold * keepRatio) { lastLoud = now; return state; }
       if (now - lastLoud >= silenceMs) state = lastLoud - speechStart >= minSpeechMs ? "done" : "waiting";
       return state;
     },

@@ -32,16 +32,34 @@ describe("downsample", () => {
 });
 
 describe("speech detector", () => {
-  it("ends a turn after speech and 0.8 s of quiet", () => {
+  it("ends a turn after speech and 1.2 s of quiet", () => {
     const d = createSpeechDetector();
     const quiet = feed(d, repeat(0.005, 10));
     expect(quiet.last).toBe("waiting");
     const talk = feed(d, repeat(0.2, 5), quiet.next);
     expect(talk.last).toBe("speaking");
     // Last loud frame at talk.next - 100; quiet frames follow every 100 ms.
-    const pause = feed(d, repeat(0.005, 7), talk.next);
-    expect(pause.last).toBe("speaking"); // a 0.7 s pause between words keeps listening
+    const pause = feed(d, repeat(0.005, 11), talk.next);
+    expect(pause.last).toBe("speaking"); // a 1.1 s pause between words keeps listening
     expect(feed(d, [0.005], pause.next).last).toBe("done");
+  });
+  it("keeps a turn alive through a soft word ending", () => {
+    const d = createSpeechDetector();
+    const talk = feed(d, [0.005, ...repeat(0.2, 5)]);
+    const soft = feed(d, repeat(0.015, 15), talk.next); // 0.75 × the 0.02 start threshold
+    expect(soft.states).not.toContain("done");
+    const after = feed(d, repeat(0.005, 12), soft.next);
+    expect(after.states.slice(0, -1)).not.toContain("done");
+    expect(after.last).toBe("done");
+  });
+  it("a 1.0 s pause between words keeps listening", () => {
+    const d = createSpeechDetector();
+    const { states } = feed(d, [0.005, ...repeat(0.2, 5), ...repeat(0.005, 10), ...repeat(0.2, 5)]);
+    expect(states).not.toContain("done");
+  });
+  it("honours a shorter wait for the rest of a sentence", () => {
+    const d = createSpeechDetector({ waitMs: 5000 });
+    expect(feed(d, repeat(0.005, 51)).last).toBe("silent");
   });
   it("adapts to a steady noisy room instead of hearing speech forever", () => {
     const d = createSpeechDetector();

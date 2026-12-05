@@ -29,13 +29,13 @@ const FEATURED_MODULES: FeaturedModuleCard[] = [
   {
     slug: "osint",
     code: "01",
-    tags: "DNS • RDAP • URLHAUS • VIRUSTOTAL • SSRF GUARD",
-    title: "Threat OSINT Intelligence",
+    tags: "AKUN • EMAIL • TELEPON",
+    title: "OSINT Identitas",
     subtitle:
-      "Investigasi reputasi domain, IP publik, dan URL dari 90+ vendor keamanan beserta catatan DNS & registrasi RDAP.",
+      "Telusuri akun media sosial, email, dan nomor telepon serta tinjau keterkaitannya dalam satu grafik.",
     queueKey: "osint_phishing",
     accentHex: "#38bdf8",
-    policyLabel: "OSINT + VIRUSTOTAL + AI SOC",
+    policyLabel: "BUKTI PUBLIK + GRAFIK KETERKAITAN",
   },
   {
     slug: "phishing",
@@ -421,11 +421,11 @@ export function LusionGuardiansLanding({
 
               <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-800 pt-3">
                 <Link
-                  href="/dashboard/modules/osint-phishing"
+                  href="/dashboard/modules/osint"
                   onClick={() => setMenuOpen(false)}
                   className="flex min-h-11 items-center justify-center rounded-xl bg-teal-500 px-3 text-xs font-bold tracking-wide text-slate-950 uppercase transition hover:bg-teal-400"
                 >
-                  Scanner OSINT
+                  OSINT Identitas
                 </Link>
                 <a
                   href="/api/health"

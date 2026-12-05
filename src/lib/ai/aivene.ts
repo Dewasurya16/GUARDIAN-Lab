@@ -28,6 +28,8 @@ export interface ResponsesRequest {
   maxOutputTokens?: number;
   /** Reasoning effort for thinking models; omitted means the model's default. "none" turns thinking off. */
   reasoning?: "none" | "minimal" | "low" | "medium" | "high";
+  /** "required" makes the model call at least one tool; default "auto" lets it answer with text only. */
+  toolChoice?: "auto" | "required";
 }
 export interface ResponsesResult { id: string; text: string; calls: { name: string; arguments: string }[] }
 
@@ -107,7 +109,7 @@ export async function createAiveneResponse(request: ResponsesRequest, options: {
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
     body: JSON.stringify({
       model: options.model ?? AIVENE_MODEL, store: false, instructions: request.instructions, input: request.input,
-      ...(request.tools?.length ? { tools: request.tools, tool_choice: "auto", parallel_tool_calls: true } : {}),
+      ...(request.tools?.length ? { tools: request.tools, tool_choice: request.toolChoice ?? "auto", parallel_tool_calls: true } : {}),
       temperature: request.temperature ?? 0.4, max_output_tokens: request.maxOutputTokens ?? 600,
       ...(request.reasoning ? { reasoning: { effort: request.reasoning } } : {}),
     }),

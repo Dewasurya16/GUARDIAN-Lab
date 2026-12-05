@@ -1,4 +1,5 @@
 import { assistantModels, assistantVoiceEnabled, createAiveneTranscription } from "@/lib/ai/aivene";
+import { hedged } from "@/lib/assistant/hedge";
 import { guardAssistant, noStore } from "@/lib/assistant/route-guard";
 import { logger } from "@/lib/logger";
 
@@ -6,6 +7,8 @@ export const runtime = "nodejs";
 
 /** 15 s of 16 kHz mono 16-bit PCM is ~480 KB; 600 KiB leaves room for the header and a slower clock. */
 const MAX_RECORDING_BYTES = 600 * 1024;
+/** When the recording is sent a second time (see hedge.ts). */
+const STT_HEDGE_MS = 3000;
 
 const isWav = (bytes: Uint8Array) => bytes.length > 44
   && String.fromCharCode(...bytes.subarray(0, 4)) === "RIFF" && String.fromCharCode(...bytes.subarray(8, 12)) === "WAVE";
@@ -23,7 +26,9 @@ export async function POST(request: Request) {
   if (!isWav(bytes)) return Response.json({ error: "Rekaman harus berformat WAV." }, { status: 415, headers: noStore });
   const { stt } = assistantModels();
   try {
-    const text = await createAiveneTranscription(bytes, { model: stt, language: "id", signal: AbortSignal.timeout(15_000) });
+    // Usually 0.6–1.9 s; a call that hangs at the provider is sent again after STT_HEDGE_MS, the first answer wins.
+    const text = await hedged(signal => createAiveneTranscription(bytes, { model: stt, language: "id",
+      signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]) }), Number(process.env.ASSISTANT_STT_HEDGE_MS) || STT_HEDGE_MS);
     return Response.json({ text: text.slice(0, 800) }, { headers: noStore });
   } catch (error) {
     logger.warn({ model: stt, error: error instanceof Error ? error.name : "unknown" }, "Assistant transcription failed");

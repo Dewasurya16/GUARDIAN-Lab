@@ -18,11 +18,12 @@ const CORE_NAV_ITEMS = [
 ] as const;
 
 const MODULE_NAV_ITEMS = [
-  { href: "/dashboard/modules/osint", label: "Threat OSINT", tag: "OSINT" },
+  { href: "/dashboard/modules/osint", label: "OSINT Identitas", tag: "OSINT" },
   { href: "/dashboard/modules/phishing", label: "Phishing & Email", tag: "PHISH" },
   { href: "/dashboard/modules/malware-scan", label: "Malware & File Scan", tag: "FILE" },
   { href: "/dashboard/modules/web-security", label: "Web Security Scan", tag: "WEB" },
   { href: "/dashboard/modules/os-hardening", label: "OS Hardening Audit", tag: "CIS" },
+  { href: "/dashboard/modules/data-breach", label: "Data Breach", tag: "LEAK" },
 ] as const;
 
 interface SocShellProps {
@@ -130,7 +131,7 @@ export function SocShell({ session, children }: SocShellProps) {
 
         <div>
           <p className="font-mono-data px-3 text-[10px] font-semibold tracking-widest text-slate-500 uppercase">
-            4 Modul Sensor
+            Modul Sensor
           </p>
           <ul className="mt-2 space-y-1">
             {MODULE_NAV_ITEMS.map((item) => {

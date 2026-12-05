@@ -3,7 +3,9 @@
  * TTS model's WAV, and ask the decision model. Every function fails soft so the caller can fall back to
  * the browser's own speech engines.
  */
-import { createSpeechDetector, downsample, encodeWav, rms } from "./voice-capture";
+import { splitSentences } from "@/features/assistant/sentences";
+import { levelAt, micLevel, wavEnvelope } from "./nara/voice-level";
+import { createSpeechDetector, downsample, encodeWav, rms, type DetectorOptions } from "./voice-capture";
 
 const TARGET_RATE = 16_000, CHUNK = 4096, PREROLL_SECONDS = 0.3;
 const PLAYBACK_LIMIT_MS = 60_000;
@@ -18,7 +20,12 @@ export interface RecognitionLike {
   onerror: ((e: { error: string }) => void) | null;
   /** The user stopped talking; the recording is on its way to the transcription model. */
   onaudioend?: (() => void) | null;
+  /** Microphone loudness 0–1, about 12 times a second while recording (moves the character). */
+  onlevel?: ((level: number) => void) | null;
 }
+
+/** Reads how loud Nara's voice is right now (0–1); null when nothing is playing. */
+export type VoiceMeter = (() => number) | null;
 
 export const canCaptureAudio = () => typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia
   && typeof window !== "undefined" && typeof window.AudioContext !== "undefined";
@@ -31,16 +38,17 @@ const concat = (chunks: Float32Array[]) => {
 };
 
 /**
- * One listening turn: open the mic, wait for speech, stop after 0.8 s of quiet (15 s at most),
+ * One listening turn: open the mic, wait for speech, stop after 1.2 s of quiet (15 s at most),
  * transcribe on the server. Errors use the Web Speech names the assistant already handles, plus
- * "server-unavailable" when the transcription route cannot be used.
+ * "server-unavailable" when the transcription route cannot be used. `options` tune the speech detector
+ * (e.g. a shorter wait while Nara waits for the rest of a sentence).
  */
-export function createServerRecognition(): RecognitionLike {
+export function createServerRecognition(options: DetectorOptions = {}): RecognitionLike {
   let stopped = false, cleanup: (() => void) | null = null;
   const controller = new AbortController();
   const recognition: RecognitionLike = {
     lang: "id-ID", interimResults: false, continuous: false, maxAlternatives: 1,
-    onstart: null, onresult: null, onend: null, onerror: null, onaudioend: null,
+    onstart: null, onresult: null, onend: null, onerror: null, onaudioend: null, onlevel: null,
     start() { void run(); },
     abort() { stopped = true; controller.abort(); cleanup?.(); },
   };
@@ -82,14 +90,16 @@ export function createServerRecognition(): RecognitionLike {
       stream.getTracks().forEach(t => t.stop());
       void context.close().catch(() => undefined);
     };
-    const detector = createSpeechDetector();
+    const detector = createSpeechDetector(options);
     const prerollChunks = Math.ceil(PREROLL_SECONDS * context.sampleRate / CHUNK);
     const preroll: Float32Array[] = [];
     let speech: Float32Array[] = [];
     processor.onaudioprocess = event => {
       if (stopped) return;
       const data = new Float32Array(event.inputBuffer.getChannelData(0));
-      const state = detector.push(rms(data), performance.now());
+      const loudness = rms(data);
+      recognition.onlevel?.(micLevel(loudness));
+      const state = detector.push(loudness, performance.now());
       if (state === "silent") { fail("no-speech"); return; }
       if (state === "waiting") {
         speech = []; // a click or cough: forget it
@@ -114,18 +124,27 @@ export function createServerRecognition(): RecognitionLike {
   return recognition;
 }
 
-/** Play WAV bytes; resolves when playback ends or is aborted, rejects only if it never starts. */
-function playBlob(blob: Blob, signal: AbortSignal, onStart?: () => void): Promise<void> {
+/**
+ * Play WAV bytes; resolves when playback ends or is aborted, rejects only if it never starts. While it plays,
+ * `onMeter` gets a reader of the current loudness, taken from the WAV samples at the playback position.
+ */
+function playBlob(blob: Blob, signal: AbortSignal, onStart?: () => void, onMeter?: (meter: VoiceMeter) => void): Promise<void> {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(blob), audio = new Audio(url);
-    let started = false;
+    let started = false, done = false;
     const limit = window.setTimeout(() => finish(), PLAYBACK_LIMIT_MS);
     const cleanup = () => {
+      done = true;
       window.clearTimeout(limit);
       audio.onended = null; audio.onerror = null;
       signal.removeEventListener("abort", onAbort);
       URL.revokeObjectURL(url);
+      onMeter?.(null);
     };
+    if (onMeter) void blob.arrayBuffer().then(bytes => {
+      const envelope = wavEnvelope(bytes);
+      if (!done) onMeter(envelope ? () => levelAt(envelope, audio.currentTime * 1000) : () => 0.5);
+    }, () => undefined);
     const finish = () => { audio.pause(); cleanup(); resolve(); };
     const onAbort = () => finish();
     signal.addEventListener("abort", onAbort, { once: true });
@@ -135,20 +154,7 @@ function playBlob(blob: Blob, signal: AbortSignal, onStart?: () => void): Promis
   });
 }
 
-/**
- * Sentences, so the first one plays while the rest are still being made (TTS time grows with length: ~2.4 s for one
- * short sentence, ~4.2 s for three). A tiny opener ("Baik.") rides with the next sentence; at most three parts.
- * Splits only where whitespace follows the punctuation, so "contoh.com" stays whole.
- */
-export function splitSentences(text: string): string[] {
-  const out: string[] = [];
-  for (const part of text.replace(/\s+/g, " ").trim().split(/(?<=[.!?…])\s+/).filter(Boolean)) {
-    const last = out.at(-1);
-    if (last !== undefined && (last.length < 12 || out.length >= 3)) out[out.length - 1] = `${last} ${part}`;
-    else out.push(part);
-  }
-  return out.map(s => s.slice(0, 500));
-}
+export { splitSentences };
 
 /** Audio already made for a sentence (Nara repeats herself a lot); failures are not kept. */
 const SPEECH_CACHE_MAX = 30;
@@ -189,8 +195,8 @@ export function prefetchSpeech(text: string, deps: { fetch?: typeof fetch } = {}
  * ("" when all of it was, or when cancelled), for the caller to say with the browser voice.
  */
 export async function speakWithServer(text: string, signal: AbortSignal,
-  deps: { fetch?: typeof fetch; play?: (blob: Blob, signal: AbortSignal) => Promise<void>; onStart?: () => void } = {}): Promise<string> {
-  const play = deps.play ?? ((blob: Blob, s: AbortSignal) => playBlob(blob, s, deps.onStart));
+  deps: { fetch?: typeof fetch; play?: (blob: Blob, signal: AbortSignal) => Promise<void>; onStart?: () => void; onMeter?: (meter: VoiceMeter) => void } = {}): Promise<string> {
+  const play = deps.play ?? ((blob: Blob, s: AbortSignal) => playBlob(blob, s, deps.onStart, deps.onMeter));
   const sentences = splitSentences(text);
   const audio = requestSentences(sentences, deps.fetch ?? fetch);
   const cancelled = new Promise<null>(resolve => {

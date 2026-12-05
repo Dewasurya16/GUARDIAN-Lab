@@ -45,6 +45,14 @@ describe("Aivene calls", () => {
     expect(jsonBody(0).reasoning).toEqual({ effort: "none" });
     expect(jsonBody(1)).not.toHaveProperty("reasoning");
   });
+  it("lets the model choose tools unless a tool call is required", async () => {
+    fetchMock.mockImplementation(async () => Response.json({ id: "r", status: "completed", output: [] }));
+    const tools = [{ type: "function" as const, name: "navigate", description: "d", strict: true, parameters: {} }];
+    await createAiveneResponse({ instructions: "i", input: [{ role: "user", content: "x" }], tools });
+    await createAiveneResponse({ instructions: "i", input: [{ role: "user", content: "x" }], tools, toolChoice: "required" });
+    expect(jsonBody(0).tool_choice).toBe("auto");
+    expect(jsonBody(1).tool_choice).toBe("required");
+  });
 
   it("asks /audio/speech for Indonesian WAV and returns the audio bytes", async () => {
     fetchMock.mockResolvedValueOnce(new Response(new Uint8Array([82, 73, 70, 70]), { headers: { "content-type": "audio/wav" } }));
