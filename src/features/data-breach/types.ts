@@ -1,8 +1,9 @@
 export type Severity = "kritis" | "tinggi" | "sedang" | "rendah";
 export const SEVERITIES: Severity[] = ["kritis", "tinggi", "sedang", "rendah"];
 
-export type SourceId = "breach_db" | "stealer_logs";
-export type SourceStatus = "berhasil" | "tidak_ada_hasil" | "akses_ditolak" | "kuota_habis" | "gangguan" | "belum_dikonfigurasi";
+export type BreachSearchMode = "osintcat" | "lunar";
+export type SourceId = "breach_db" | "stealer_logs" | "lunar_infostealer";
+export type SourceStatus = "berhasil" | "tidak_ada_hasil" | "diproses" | "akses_ditolak" | "kuota_habis" | "gangguan" | "belum_dikonfigurasi";
 /** `unreadable`: rows of this source that could not be read (set by buildBreachReport; any makes the result incomplete). */
 export interface SourceResult { id: SourceId; status: SourceStatus; message: string; records: number; unreadable?: number }
 
@@ -11,7 +12,7 @@ export type HashType = "bcrypt" | "md5" | "sha1" | "sha256" | "lainnya";
 
 /** Server-only. Holds the plaintext password; never serialized to a client. */
 export interface LeakRecord {
-  source: SourceId;
+  source: Exclude<SourceId, "lunar_infostealer">;
   account: string;
   name?: string;
   password?: string;
@@ -64,9 +65,11 @@ export const DATA_TYPE_LABEL: Record<DataType, string> = {
 
 export const SEVERITY_LABEL: Record<Severity, string> = { kritis: "Kritis", tinggi: "Tinggi", sedang: "Sedang", rendah: "Rendah" };
 
-export const SOURCE_LABEL: Record<SourceId, string> = { breach_db: "Database kebocoran", stealer_logs: "Log infostealer" };
+export const SOURCE_LABEL: Record<SourceId, string> = {
+  breach_db: "Database kebocoran", stealer_logs: "Log infostealer", lunar_infostealer: "Log infostealer (Lunar) — agregat",
+};
 
 export const STATUS_LABEL: Record<SourceStatus, string> = {
   berhasil: "berhasil", tidak_ada_hasil: "tidak ada hasil", akses_ditolak: "akses ditolak",
-  kuota_habis: "kuota habis", gangguan: "gangguan", belum_dikonfigurasi: "belum dikonfigurasi",
+  diproses: "sedang diproses", kuota_habis: "kuota habis", gangguan: "gangguan", belum_dikonfigurasi: "belum dikonfigurasi",
 };

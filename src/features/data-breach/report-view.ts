@@ -9,10 +9,11 @@ export interface BreachReportView {
   summary: { severity: Severity; label: string; count: number }[];
   conclusion: string;
   complete: boolean;
+  aggregateOnly: boolean;
   actionPlan: { group: string; items: string[] }[];
   findings: BreachFinding[];
   omitted: number;
-  sources: { label: string; status: string; message: string; records: number }[];
+  sources: { label: string; status: string; message: string; records: number | null }[];
   limits: string[];
 }
 
@@ -43,13 +44,17 @@ export function reportForPrint(report: BreachReport): BreachReport {
 
 export function buildBreachReportView(report: BreachReport, analyst: string, now: Date = new Date()): BreachReportView {
   const searched = new Date(report.searchedAt);
+  const aggregateOnly = report.sources.some(s => s.id === "lunar_infostealer");
   const total = report.totalFindings ?? report.findings.length;
   const actionPlan = [{ group: "Tindakan umum", items: report.generalActions }];
   for (const severity of SEVERITIES) {
     const items = report.severityActions?.[severity] ?? actionsFor(report.findings, severity);
     if (items.length) actionPlan.push({ group: `Akun tingkat ${SEVERITY_LABEL[severity]} (${report.counts[severity]} akun)`, items });
   }
-  const limits = [
+  const limits = aggregateOnly ? [
+    "Lunar menyediakan agregat kejadian infostealer, bukan jumlah akun unik atau daftar kredensial.",
+    "Cakupan Lunar adalah 12 bulan terakhir; tidak adanya temuan tidak membuktikan domain aman.",
+  ] : [
     "Kata sandi disamarkan sejak di server; alamat, tanggal lahir, NIK, IP, dan data lain hanya disebut jenisnya.",
     "Data berasal dari kumpulan kebocoran pihak ketiga (OsintCat); keberadaan akun di sini tidak berarti akun masih aktif atau kata sandinya masih berlaku.",
   ];
@@ -62,13 +67,15 @@ export function buildBreachReportView(report: BreachReport, analyst: string, now
       printedAt: stamp(now), searchedAt: Number.isNaN(searched.getTime()) ? "—" : stamp(searched),
       classification: "RAHASIA — penggunaan internal", demo: report.demo,
     },
-    summary: SEVERITIES.map(severity => ({ severity, label: SEVERITY_LABEL[severity], count: report.counts[severity] ?? 0 })),
+    summary: aggregateOnly ? [] : SEVERITIES.map(severity => ({ severity, label: SEVERITY_LABEL[severity], count: report.counts[severity] ?? 0 })),
     conclusion: report.conclusion,
     complete: report.complete,
+    aggregateOnly,
     actionPlan,
     findings: report.findings.slice(0, MAX_PRINTED_FINDINGS),
     omitted: Math.max(0, total - Math.min(report.findings.length, MAX_PRINTED_FINDINGS)),
-    sources: report.sources.map(s => ({ label: SOURCE_LABEL[s.id] ?? s.id, status: STATUS_LABEL[s.status] ?? s.status, message: s.message, records: s.records })),
+    sources: report.sources.map(s => ({ label: SOURCE_LABEL[s.id] ?? s.id, status: STATUS_LABEL[s.status] ?? s.status, message: s.message,
+      records: s.id === "lunar_infostealer" && s.status !== "berhasil" && s.status !== "tidak_ada_hasil" ? null : s.records })),
     limits,
   };
 }

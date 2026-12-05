@@ -2,6 +2,7 @@
 
 import { PrefillNotice, useAssistantPrefill } from "@/features/assistant/use-prefill";
 import { useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { IdentityWorkspace } from "@/app/dashboard/modules/[module]/identity-workspace";
 import {
@@ -140,9 +141,15 @@ export function OsintWorkspace({ queueName }: { queueName: string }) {
   return (
     <div className="space-y-6">
       <PrefillNotice show={prefilled} />
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Mode pencarian OSINT">
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Pilihan pencarian OSINT">
         <button type="button" aria-pressed={mode === "domain"} onClick={() => setMode("domain")} className={`min-h-11 rounded-xl border px-4 text-sm font-semibold ${mode === "domain" ? "border-sky-400 bg-sky-400/10 text-sky-300" : "border-slate-700 text-slate-300"}`}>Domain / IP / URL</button>
         <button type="button" aria-pressed={mode === "identity"} onClick={() => setMode("identity")} className={`min-h-11 rounded-xl border px-4 text-sm font-semibold ${mode === "identity" ? "border-teal-400 bg-teal-400/10 text-teal-300" : "border-slate-700 text-slate-300"}`}>Akun Media Sosial, Email, Nomor Telepon</button>
+        <Link
+          href="/dashboard/modules/data-breach"
+          className="inline-flex min-h-11 items-center rounded-xl border border-slate-700 px-4 text-sm font-semibold text-slate-300 transition hover:border-fuchsia-400/60 hover:text-fuchsia-200"
+        >
+          Data Breach
+        </Link>
       </div>
       <div hidden={mode !== "identity"}><IdentityWorkspace /></div>
       <div hidden={mode !== "domain"} className="space-y-6">
