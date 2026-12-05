@@ -31,20 +31,20 @@ export function toHistoryJobId(queueName: string, jobId: string | number | undef
 }
 
 /**
- * Writes a finished scan to `scan_jobs` (Supabase) or the local simulation store.
- * Returns false instead of throwing: history is supplementary and must never turn a
- * completed scan into an error response.
+ * Writes a finished scan to `scan_jobs` (Supabase) or the local simulation store and
+ * returns the new row's id. Returns null instead of throwing: history is supplementary
+ * and must never turn a completed scan into an error response.
  */
 export async function recordCompletedScanJob(
   input: CompletedScanJobInput,
-): Promise<boolean> {
+): Promise<{ id: string } | null> {
   const completedAt = input.completedAt ?? new Date().toISOString();
   const startedAt = input.startedAt ?? completedAt;
 
   try {
     if (isSupabaseConfigured()) {
       const admin = createSupabaseAdminClient();
-      const { error } = await admin.from("scan_jobs").insert({
+      const { data, error } = await admin.from("scan_jobs").insert({
         incident_id: null,
         module: input.module,
         queue_name: input.queueName,
@@ -55,22 +55,22 @@ export async function recordCompletedScanJob(
         requested_by: input.requestedBy,
         started_at: startedAt,
         completed_at: completedAt,
-      });
-      if (error) {
+      }).select("id").single();
+      if (error || !data) {
         historyLogger.warn(
-          { module: input.module, jobId: input.jobId, errorMessage: error.message },
+          { module: input.module, jobId: input.jobId, errorMessage: error?.message ?? "no row returned" },
           "Failed to persist scan_jobs row",
         );
-        return false;
+        return null;
       }
-      return true;
+      return { id: data.id };
     }
 
     if (process.env.NODE_ENV === "production") {
-      return false;
+      return null;
     }
 
-    appendSimulationScanJob({
+    const saved = appendSimulationScanJob({
       queue_name: input.queueName,
       bullmq_job_id: input.jobId,
       module: input.module,
@@ -81,7 +81,7 @@ export async function recordCompletedScanJob(
       created_at: startedAt,
       completed_at: completedAt,
     });
-    return true;
+    return { id: saved.id };
   } catch (err) {
     historyLogger.warn(
       {
@@ -91,6 +91,6 @@ export async function recordCompletedScanJob(
       },
       "Exception while persisting scan history",
     );
-    return false;
+    return null;
   }
 }

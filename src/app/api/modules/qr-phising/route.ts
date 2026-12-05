@@ -69,7 +69,7 @@ export async function POST(request: Request) {
     const officialDomains = parsed.data.officialDomains.flatMap((entry) => normalizeDomain(entry) ?? []);
     const report = await inspectQrLink(parsed.data.url, { officialDomains });
     const jobId = `qr-${crypto.randomUUID()}`;
-    const persistedToHistory = await recordCompletedScanJob({
+    const savedHistory = await recordCompletedScanJob({
       module: "web_security",
       queueName: QR_HISTORY_QUEUE,
       jobId,
@@ -77,6 +77,7 @@ export async function POST(request: Request) {
       payload: { scanType: "qr_link", url: report.inputUrl },
       result: { module: "web_security", qrReport: report },
     });
+    const persistedToHistory = savedHistory !== null;
 
     try {
       await getSocWorkspaceRepository().appendAuditLog({

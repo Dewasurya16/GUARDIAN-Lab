@@ -97,7 +97,7 @@ export async function POST(request: Request) {
       : null;
 
     const jobId = `live-${crypto.randomUUID().slice(0, 8)}`;
-    const persistedToHistory = await recordCompletedScanJob({
+    const savedHistory = await recordCompletedScanJob({
       module: "os_hardening",
       queueName: "guardians-os-hardening",
       jobId,
@@ -111,6 +111,7 @@ export async function POST(request: Request) {
       },
       result: { module: "os_hardening", report, aiSummary },
     });
+    const persistedToHistory = savedHistory !== null;
 
     try {
       const repo = getSocWorkspaceRepository();
