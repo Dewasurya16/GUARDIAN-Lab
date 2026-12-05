@@ -81,6 +81,52 @@ export interface DetailedWebFinding {
   technicalDetail: string;
   evidence: string;
   remediation: string;
+  owaspTop10?: string;
+  owaspAsvs?: string;
+  cweId?: string;
+  wstgId?: string;
+}
+
+export interface TlsCipherAudit {
+  strength: "strong" | "weak" | "unknown";
+  hasForwardSecrecy: boolean;
+  isAead: boolean;
+  warnings: string[];
+  note: string;
+}
+
+export interface CspDirectiveAudit {
+  present: boolean;
+  missingHardeningDirectives: string[];
+  note: string;
+}
+
+export interface DeprecatedHeaderFinding {
+  header: string;
+  value: string;
+  reason: string;
+  recommendation: string;
+}
+
+export interface OwaspCompliancePillar {
+  id: "a02_crypto" | "a05_misconfig" | "a08_integrity" | "asvs_v3_session" | "a10_ssrf_guard";
+  code: string;
+  title: string;
+  standardRef: string;
+  passed: number;
+  total: number;
+  percent: number;
+  status: "pass" | "warn" | "fail";
+  summary: string;
+}
+
+export interface OwaspComplianceSummary {
+  overallPercent: number;
+  pillars: OwaspCompliancePillar[];
+  standardsReferenced: string[];
+  passiveScopeCovered: string[];
+  passiveScopeOutOfScope: string[];
+  scopeDisclaimer: string;
 }
 
 export interface HtmlSecurityAudit {
@@ -143,11 +189,17 @@ export interface DetectedTechnology {
   exposureRisk: "Low" | "Info";
 }
 
+export interface CookiePrefixScopeFinding {
+  cookieName: string;
+  issues: string[];
+}
+
 export interface CookieSecurityCheck {
   name: string;
   secure: boolean;
   httpOnly: boolean;
   sameSite: string | null;
+  isSessionCookie?: boolean;
   issues: string[];
   status: "pass" | "warn" | "fail";
 }
@@ -155,6 +207,11 @@ export interface CookieSecurityCheck {
 export interface CorsConfigurationAudit {
   allowOrigin: string | null;
   allowCredentials: boolean;
+  reflectedOriginTested?: boolean;
+  reflectedArbitraryOrigin?: boolean;
+  allowsNullOrigin?: boolean;
+  varyOrigin?: boolean;
+  missingVaryOrigin?: boolean;
   status: "pass" | "warn" | "fail";
   note: string;
 }

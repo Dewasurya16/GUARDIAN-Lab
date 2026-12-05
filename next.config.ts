@@ -40,6 +40,18 @@ const SECURITY_HEADERS = [
     value: "nosniff",
   },
   {
+    key: "X-XSS-Protection",
+    value: "0",
+  },
+  {
+    key: "Cross-Origin-Opener-Policy",
+    value: "same-origin",
+  },
+  {
+    key: "Cross-Origin-Resource-Policy",
+    value: "same-origin",
+  },
+  {
     key: "Referrer-Policy",
     value: "strict-origin-when-cross-origin",
   },
@@ -61,6 +73,7 @@ const SECURITY_HEADERS = [
       "media-src 'self' blob:",
       connectSrc,
       "worker-src 'self' blob:",
+      "object-src 'none'",
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "form-action 'self'",

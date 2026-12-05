@@ -49,9 +49,9 @@ const REPUTATION_STYLES: Record<
 const LOADING_STAGES: Record<WebScanType, string[]> = {
   website: [
     "Memvalidasi SSRF Guard, port aman & resolusi DNS publik",
-    "Memeriksa SSL/TLS, port 80->443, 6 security header, Cookie & CORS",
-    "Menganalisis HTML (Mixed Content, SRI, Form), SPF/DMARC & file publik",
-    "Menyusun skor kategori, pengelompokan risiko & konfigurasi perbaikan",
+    "Memeriksa SSL/TLS, cipher NIST SP 800-52, 6 header, direktif CSP, Cookie & CORS (Reflected/Null)",
+    "Menganalisis HTML (Mixed Content, SRI, Form), header usang, SPF/DMARC & CAA",
+    "Menyusun kepatuhan OWASP Top 10/ASVS, skor kategori & konfigurasi perbaikan",
   ],
   threat: [
     "Memvalidasi jenis indikator (URL/IP/Hash) & proteksi SSRF",
@@ -303,6 +303,24 @@ export function WebsiteVulnerabilityPanel({
       ? findingsList
       : findingsList.filter((f) => f.severity === riskFilter);
 
+  const cookieAudit = report.cookieAudit ?? [];
+  const cookiePrefixFindings = report.cookiePrefixFindings ?? [];
+  const corsAudit = report.corsAudit;
+  const browserIsolation = report.browserIsolation;
+  const htmlAudit = report.htmlAudit;
+  const httpToHttps = report.httpToHttpsCheck;
+  const emailAuth = report.emailAuthPosture;
+  const caaAudit = report.caaAudit;
+  const tlsCipherAudit = report.tlsCipherAudit;
+  const cspDirectiveAudit = report.cspDirectiveAudit;
+  const deprecatedHeaders = report.deprecatedHeaders ?? [];
+  const owaspCompliance = report.owaspCompliance;
+  const unsafeBlankLinks = htmlAudit?.unsafeBlankLinks ?? [];
+
+  const isLegacyTlsProtocol =
+    report.tls.protocol === "TLSv1" || report.tls.protocol === "TLSv1.1";
+  const isWeakTlsCipher = tlsCipherAudit?.strength === "weak";
+
   const tlsValidLabel =
     !report.isHttps
       ? "Tidak Memakai HTTPS"
@@ -314,25 +332,25 @@ export function WebsiteVulnerabilityPanel({
             ? report.tls.isSelfSigned
               ? "Self-Signed (Tidak Tepercaya)"
               : "Rantai Sertifikat Tidak Valid"
-            : report.tls.daysRemaining !== null && report.tls.daysRemaining <= 21
-              ? "Valid (Segera Kedaluwarsa)"
-              : "Valid & Tepercaya";
+            : isLegacyTlsProtocol
+              ? `Protokol Usang (${report.tls.protocol})`
+              : isWeakTlsCipher
+                ? "Valid (Cipher Lemah)"
+                : report.tls.daysRemaining !== null && report.tls.daysRemaining <= 21
+                  ? "Valid (Segera Kedaluwarsa)"
+                  : "Valid & Tepercaya";
 
   const tlsBadgeClass =
-    !report.isHttps || report.tls.isExpired || report.tls.authorized === false
+    !report.isHttps ||
+    report.tls.isExpired ||
+    report.tls.authorized === false ||
+    isLegacyTlsProtocol
       ? "border-rose-500/55 bg-rose-950/70 text-rose-200"
-      : report.tls.daysRemaining !== null && report.tls.daysRemaining <= 21
+      : Boolean(report.tls.error) ||
+          isWeakTlsCipher ||
+          (report.tls.daysRemaining !== null && report.tls.daysRemaining <= 21)
         ? "border-amber-500/55 bg-amber-950/70 text-amber-200"
         : "border-emerald-500/50 bg-emerald-950/70 text-emerald-200";
-
-  const cookieAudit = report.cookieAudit ?? [];
-  const corsAudit = report.corsAudit;
-  const browserIsolation = report.browserIsolation;
-  const htmlAudit = report.htmlAudit;
-  const httpToHttps = report.httpToHttpsCheck;
-  const emailAuth = report.emailAuthPosture;
-  const caaAudit = report.caaAudit;
-  const unsafeBlankLinks = htmlAudit?.unsafeBlankLinks ?? [];
 
   const htmlIssueCount = htmlAudit
     ? htmlAudit.mixedContentUrls.length +
@@ -352,6 +370,15 @@ export function WebsiteVulnerabilityPanel({
     }
     if (categoryId === "html") return "html-eksposur";
     return "temuan-perbaikan";
+  }
+
+  function mapOwaspPillarToSectionId(pillarId: string): string | null {
+    if (pillarId === "a02_crypto") return "ssl-tls-dns";
+    if (pillarId === "a05_misconfig" || pillarId === "asvs_v3_session") {
+      return "headers-cookie-cors";
+    }
+    if (pillarId === "a08_integrity") return "html-eksposur";
+    return null;
   }
 
   const websiteSections: ScanResultSectionItem[] = [
@@ -437,9 +464,159 @@ export function WebsiteVulnerabilityPanel({
               </p>
             </div>
           </div>
+
+          {owaspCompliance ? (
+            <div className="rounded-xl border border-slate-800 bg-[#060b16] p-3.5 text-xs leading-relaxed text-slate-300">
+              <span className="font-mono-data font-bold text-teal-300 uppercase">
+                Cakupan Pasif OWASP:
+              </span>{" "}
+              {owaspCompliance.scopeDisclaimer}
+            </div>
+          ) : null}
         </div>
       ),
     },
+    ...(owaspCompliance
+      ? [
+          {
+            id: "kepatuhan-owasp",
+            tag: "OWASP / ASVS",
+            title: "Kepatuhan Standar OWASP",
+            subtitle:
+              "Pemetaan hasil pasif ke OWASP Top 10:2021, ASVS v4.0.3, WSTG, NIST SP 800-52 & batas cakupan",
+            badge: `${owaspCompliance.overallPercent}% patuh`,
+            tone:
+              owaspCompliance.overallPercent >= 80
+                ? ("safe" as const)
+                : owaspCompliance.overallPercent >= 50
+                  ? ("warn" as const)
+                  : ("danger" as const),
+            content: (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {owaspCompliance.standardsReferenced.map((std) => (
+                    <span
+                      key={std}
+                      className="font-mono-data rounded border border-slate-700 bg-[#060b16] px-2.5 py-1 text-[10px] font-bold text-slate-200"
+                    >
+                      {std}
+                    </span>
+                  ))}
+                </div>
+
+                <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+                  {owaspCompliance.pillars.map((pillar) => {
+                    const isScannerControl = pillar.id === "a10_ssrf_guard";
+                    const targetSection = mapOwaspPillarToSectionId(pillar.id);
+                    const statusBadge = isScannerControl
+                      ? "bg-sky-950 text-sky-300"
+                      : pillar.status === "pass"
+                        ? "bg-emerald-950 text-emerald-300"
+                        : pillar.status === "warn"
+                          ? "bg-amber-950 text-amber-300"
+                          : "bg-rose-950 text-rose-300";
+                    const barColor = isScannerControl
+                      ? "bg-sky-400"
+                      : pillar.status === "pass"
+                        ? "bg-emerald-400"
+                        : pillar.status === "warn"
+                          ? "bg-amber-400"
+                          : "bg-rose-400";
+
+                    const cardBody = (
+                      <>
+                        <div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono-data text-[10px] font-bold text-teal-300 uppercase">
+                              {pillar.code}
+                            </span>
+                            <span
+                              className={`font-mono-data tabular-nums rounded px-2 py-0.5 text-[10px] font-bold ${statusBadge}`}
+                            >
+                              {isScannerControl
+                                ? "Kontrol Scanner Aktif"
+                                : `${pillar.passed}/${pillar.total} (${pillar.percent}%)`}
+                            </span>
+                          </div>
+                          <h4 className="mt-1 text-sm font-bold text-white">
+                            {pillar.title}
+                          </h4>
+                          <p className="font-mono-data mt-0.5 text-[10px] text-slate-400">
+                            {pillar.standardRef}
+                          </p>
+                          <p className="mt-2 leading-relaxed text-slate-300">
+                            {pillar.summary}
+                          </p>
+                        </div>
+
+                        <div className="mt-3 space-y-1.5">
+                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                            <div
+                              className={`h-full rounded-full ${barColor}`}
+                              style={{ width: `${Math.max(4, pillar.percent)}%` }}
+                            />
+                          </div>
+                          {targetSection ? (
+                            <p className="font-mono-data text-[10px] font-semibold text-teal-400">
+                              Lihat detail &rarr;
+                            </p>
+                          ) : null}
+                        </div>
+                      </>
+                    );
+
+                    if (targetSection) {
+                      return (
+                        <button
+                          key={pillar.id}
+                          type="button"
+                          onClick={() => setActiveSectionId(targetSection)}
+                          className="flex min-h-11 flex-col justify-between rounded-xl border border-slate-800 bg-[#060b16] p-4 text-left text-xs transition hover:border-teal-500/60 hover:bg-slate-900/80 focus-visible:outline-2 focus-visible:outline-teal-400"
+                        >
+                          {cardBody}
+                        </button>
+                      );
+                    }
+
+                    return (
+                      <div
+                        key={pillar.id}
+                        className="flex flex-col justify-between rounded-xl border border-sky-500/30 bg-[#060b16] p-4 text-xs"
+                      >
+                        {cardBody}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="grid gap-3 md:grid-cols-2">
+                  <div className="rounded-xl border border-emerald-500/35 bg-emerald-950/20 p-4 text-xs">
+                    <p className="font-mono-data font-bold text-emerald-300 uppercase">
+                      Termasuk Cakupan Audit Pasif Ini
+                    </p>
+                    <ul className="mt-2 list-disc space-y-1 pl-4 leading-relaxed text-slate-200">
+                      {owaspCompliance.passiveScopeCovered.map((item) => (
+                        <li key={item}>{item}</li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="rounded-xl border border-amber-500/35 bg-amber-950/20 p-4 text-xs">
+                    <p className="font-mono-data font-bold text-amber-300 uppercase">
+                      Di Luar Cakupan Pasif (Perlu Pentest Aktif Berizin / HITL)
+                    </p>
+                    <ul className="mt-2 list-disc space-y-1 pl-4 leading-relaxed text-slate-200">
+                      {owaspCompliance.passiveScopeOutOfScope.map((item) => (
+                        <li key={item}>{item}</li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            ),
+          },
+        ]
+      : []),
     {
       id: "ssl-tls-dns",
       tag: "ENKRIPSI & DNS",
@@ -466,6 +643,19 @@ export function WebsiteVulnerabilityPanel({
                 >
                   {tlsValidLabel}
                 </span>
+                {tlsCipherAudit && tlsCipherAudit.strength !== "unknown" ? (
+                  <span
+                    className={`font-mono-data rounded-md border px-2.5 py-0.5 text-[11px] font-bold ${
+                      tlsCipherAudit.strength === "strong"
+                        ? "border-emerald-500/45 bg-emerald-950/60 text-emerald-200"
+                        : "border-amber-500/50 bg-amber-950/60 text-amber-200"
+                    }`}
+                  >
+                    {tlsCipherAudit.strength === "strong"
+                      ? "Cipher AEAD + PFS Kuat"
+                      : "Cipher Lemah (NIST SP 800-52)"}
+                  </span>
+                ) : null}
                 {httpToHttps && httpToHttps.checked ? (
                   <span
                     className={`font-mono-data rounded-md border px-2.5 py-0.5 text-[11px] font-bold ${
@@ -579,6 +769,13 @@ export function WebsiteVulnerabilityPanel({
                   "Target diakses melalui HTTP tanpa enkripsi TLS. Aktifkan HTTPS untuk melindungi pengguna."}
               </p>
             )}
+
+            {tlsCipherAudit && tlsCipherAudit.strength === "weak" ? (
+              <p className="mt-2.5 rounded-lg border border-amber-500/40 bg-amber-950/35 px-3 py-2 text-[11px] text-amber-200">
+                <strong>Catatan NIST SP 800-52 / OWASP ASVS V9.1.2:</strong>{" "}
+                {tlsCipherAudit.warnings.join(" ")}
+              </p>
+            ) : null}
 
             {httpToHttps && httpToHttps.checked ? (
               <p className="mt-2.5 border-t border-slate-800/80 pt-2 text-[11px] text-slate-400">
@@ -732,6 +929,35 @@ export function WebsiteVulnerabilityPanel({
             </div>
           </div>
 
+          {/* OWASP CSP Directive Depth & Deprecated Headers */}
+          {cspDirectiveAudit?.present &&
+          cspDirectiveAudit.missingHardeningDirectives.length > 0 ? (
+            <div className="rounded-xl border border-amber-500/35 bg-amber-950/25 p-3.5 text-xs text-amber-100">
+              <p className="font-mono-data text-[11px] font-bold text-amber-300 uppercase">
+                Pengerasan Direktif CSP (OWASP ASVS V14.4.3)
+              </p>
+              <p className="mt-1 leading-relaxed">{cspDirectiveAudit.note}</p>
+            </div>
+          ) : null}
+
+          {deprecatedHeaders.length > 0 ? (
+            <div className="rounded-xl border border-amber-500/40 bg-amber-950/30 p-3.5 text-xs text-amber-100">
+              <p className="font-mono-data text-[11px] font-bold text-amber-300 uppercase">
+                Header Keamanan Usang / Tidak Disarankan OWASP OSHP ({deprecatedHeaders.length})
+              </p>
+              <ul className="mt-1.5 list-disc space-y-1 pl-4 leading-relaxed">
+                {deprecatedHeaders.map((dep) => (
+                  <li key={`${dep.header}-${dep.value}`}>
+                    <code className="font-mono-data font-bold">
+                      {dep.header}: {dep.value}
+                    </code>{" "}
+                    ({dep.recommendation})
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
           {/* Cookie Security & CORS Configuration Auditor */}
           {corsAudit ? (
             <div className="grid gap-3 sm:grid-cols-2">
@@ -744,14 +970,16 @@ export function WebsiteVulnerabilityPanel({
                     className={`font-mono-data rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
                       cookieAudit.some((c) => c.status === "fail")
                         ? "bg-rose-950 text-rose-300"
-                        : cookieAudit.some((c) => c.status === "warn")
+                        : cookieAudit.some((c) => c.status === "warn") ||
+                            cookiePrefixFindings.length > 0
                           ? "bg-amber-950 text-amber-300"
                           : "bg-emerald-950 text-emerald-300"
                     }`}
                   >
                     {cookieAudit.length === 0
                       ? "TIDAK ADA COOKIE"
-                      : cookieAudit.every((c) => c.status === "pass")
+                      : cookieAudit.every((c) => c.status === "pass") &&
+                          cookiePrefixFindings.length === 0
                         ? "AMAN"
                         : "PERLU PENGERASAN"}
                   </span>
@@ -761,33 +989,51 @@ export function WebsiteVulnerabilityPanel({
                     Respons utama tidak mengirimkan header Set-Cookie.
                   </p>
                 ) : (
-                  <ul className="mt-2 space-y-2">
-                    {cookieAudit.slice(0, 5).map((cookie, idx) => (
-                      <li
-                        key={`${cookie.name}-${idx}`}
-                        className="rounded-lg border border-slate-800/80 bg-[#0b1220]/80 p-2.5"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-1.5">
-                          <span className="font-mono-data font-bold text-white">
-                            {cookie.name}
-                          </span>
-                          <span className="font-mono-data text-[10px] text-slate-400">
-                            Secure:{cookie.secure ? "Ya" : "Tidak"} | HttpOnly:
-                            {cookie.httpOnly ? "Ya" : "Tidak"} | SameSite:{cookie.sameSite ?? "-"}
-                          </span>
-                        </div>
-                        {cookie.issues.length > 0 ? (
-                          <p className="mt-1 text-[11px] text-amber-300">
-                            {cookie.issues.join(" ")}
-                          </p>
-                        ) : (
-                          <p className="mt-1 text-[11px] text-emerald-300">
-                            Seluruh atribut keamanan cookie aktif.
-                          </p>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
+                  <div className="mt-2 space-y-2">
+                    <ul className="space-y-2">
+                      {cookieAudit.slice(0, 5).map((cookie, idx) => (
+                        <li
+                          key={`${cookie.name}-${idx}`}
+                          className="rounded-lg border border-slate-800/80 bg-[#0b1220]/80 p-2.5"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-1.5">
+                            <span className="font-mono-data font-bold text-white">
+                              {cookie.name}
+                            </span>
+                            <span className="font-mono-data text-[10px] text-slate-400">
+                              Secure:{cookie.secure ? "Ya" : "Tidak"} | HttpOnly:
+                              {cookie.httpOnly ? "Ya" : "Tidak"} | SameSite:{cookie.sameSite ?? "-"}
+                            </span>
+                          </div>
+                          {cookie.issues.length > 0 ? (
+                            <p className="mt-1 text-[11px] text-amber-300">
+                              {cookie.issues.join(" ")}
+                            </p>
+                          ) : (
+                            <p className="mt-1 text-[11px] text-emerald-300">
+                              Seluruh atribut keamanan cookie aktif.
+                            </p>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+
+                    {cookiePrefixFindings.length > 0 ? (
+                      <div className="rounded-lg border border-amber-500/35 bg-amber-950/25 p-2.5 text-[11px] text-amber-100">
+                        <p className="font-mono-data text-[10px] font-bold text-amber-300 uppercase">
+                          Audit Prefix &amp; Scope Cookie Sesi (OWASP ASVS V3.4.4 / V3.4.5)
+                        </p>
+                        <ul className="mt-1 list-disc space-y-1 pl-4">
+                          {cookiePrefixFindings.map((item) => (
+                            <li key={item.cookieName}>
+                              <span className="font-mono-data font-bold">{item.cookieName}:</span>{" "}
+                              {item.issues.join(" ")}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null}
+                  </div>
                 )}
               </div>
 
@@ -816,6 +1062,18 @@ export function WebsiteVulnerabilityPanel({
                 <p className="font-mono-data mt-2 text-[11px] text-slate-400">
                   Allow-Origin: {corsAudit.allowOrigin ?? "(Same-Origin default)"} | Credentials:{" "}
                   {corsAudit.allowCredentials ? "true" : "false"}
+                  {corsAudit.reflectedOriginTested
+                    ? ` | Uji Reflected/Null Origin: ${
+                        corsAudit.reflectedArbitraryOrigin
+                          ? "TERPANTUL"
+                          : corsAudit.allowsNullOrigin
+                            ? "Origin: null DIIZINKAN"
+                            : "Aman"
+                      }`
+                    : ""}
+                  {corsAudit.allowOrigin && corsAudit.allowOrigin !== "*"
+                    ? ` | Vary: Origin: ${corsAudit.varyOrigin ? "Aktif" : "Belum disetel"}`
+                    : ""}
                 </p>
               </div>
             </div>
@@ -1200,6 +1458,30 @@ export function WebsiteVulnerabilityPanel({
                         <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
                           {finding.summary}
                         </p>
+                        {finding.owaspTop10 || finding.owaspAsvs || finding.cweId ? (
+                          <div className="mt-2 flex flex-wrap gap-1">
+                            {finding.owaspTop10 ? (
+                              <span className="font-mono-data rounded border border-teal-500/35 bg-teal-950/50 px-2 py-0.5 text-[10px] font-semibold text-teal-200">
+                                {finding.owaspTop10}
+                              </span>
+                            ) : null}
+                            {finding.owaspAsvs ? (
+                              <span className="font-mono-data rounded border border-sky-500/35 bg-sky-950/50 px-2 py-0.5 text-[10px] font-semibold text-sky-200">
+                                {finding.owaspAsvs}
+                              </span>
+                            ) : null}
+                            {finding.cweId ? (
+                              <span className="font-mono-data rounded border border-slate-700 bg-[#0b1220] px-2 py-0.5 text-[10px] font-semibold text-slate-300">
+                                {finding.cweId}
+                              </span>
+                            ) : null}
+                            {finding.wstgId ? (
+                              <span className="font-mono-data rounded border border-slate-700 bg-[#0b1220] px-2 py-0.5 text-[10px] font-semibold text-slate-400">
+                                {finding.wstgId}
+                              </span>
+                            ) : null}
+                          </div>
+                        ) : null}
                       </div>
 
                       <div className="mt-3 space-y-2">

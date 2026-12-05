@@ -5,6 +5,7 @@ import { getSocWorkspaceRepository } from "@/features/soc-workspace/repository";
 import { recordCompletedScanJob } from "@/features/soc-workspace/scan-history";
 import type { UnifiedWebSecurityScanBundle } from "@/features/web-security/types";
 import { getCurrentAnalystSession } from "@/lib/auth/session";
+import { logger } from "@/lib/logger";
 import {
   MAX_WEB_SCAN_TIMEOUT_MS,
   assertSafePublicUrl,
@@ -99,7 +100,7 @@ export async function POST(request: Request) {
     await assertSafePublicUrl(parsed.data.targetUrl);
 
     const webScanPromise = runWebSecurityScan(
-      { targetUrl: parsed.data.targetUrl, mode: parsed.data.mode },
+      { targetUrl: parsed.data.targetUrl, mode: "passive_headers_tls" },
       { timeoutMs: MAX_WEB_SCAN_TIMEOUT_MS },
     );
 
@@ -160,6 +161,10 @@ export async function POST(request: Request) {
           corsStatus: websiteReport.corsAudit.status,
           insecureCookies: websiteReport.cookieAudit.filter((c) => c.status !== "pass")
             .length,
+          owaspOverallPercent: websiteReport.owaspCompliance?.overallPercent ?? null,
+          tlsCipherStrength: websiteReport.tlsCipherAudit?.strength ?? null,
+          deprecatedHeadersCount: websiteReport.deprecatedHeaders?.length ?? 0,
+          criticalFindingsCount: websiteReport.findingCounts.Critical,
           threatStatus: threatIntel?.reputationStatus ?? null,
           sourcesUsed: websiteReport.sourcesUsed,
         },
