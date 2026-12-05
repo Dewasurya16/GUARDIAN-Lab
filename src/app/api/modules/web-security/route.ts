@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSocWorkspaceRepository } from "@/features/soc-workspace/repository";
+import { recordCompletedScanJob } from "@/features/soc-workspace/scan-history";
 import type { UnifiedWebSecurityScanBundle } from "@/features/web-security/types";
 import { getCurrentAnalystSession } from "@/lib/auth/session";
 import {
@@ -118,6 +119,26 @@ export async function POST(request: Request) {
       webScanPromise,
       threatPromise,
     ]);
+
+    await recordCompletedScanJob({
+      module: "web_security",
+      queueName: "guardians-web-security",
+      jobId: requestId,
+      requestedBy: sessionCheck.session.userId,
+      payload: { scanType: "website", targetUrl: websiteReport.targetUrl },
+      result: {
+        module: "web_security",
+        website: {
+          targetUrl: websiteReport.targetUrl,
+          finalUrl: websiteReport.finalUrl,
+          grade: websiteReport.grade,
+          securityScore: websiteReport.securityScore,
+        },
+        threat: threatIntel
+          ? { reputationStatus: threatIntel.reputationStatus, riskScore: threatIntel.riskScore }
+          : null,
+      },
+    });
 
     try {
       const repo = getSocWorkspaceRepository();

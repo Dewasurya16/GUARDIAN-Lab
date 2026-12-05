@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSocWorkspaceRepository } from "@/features/soc-workspace/repository";
+import { recordCompletedScanJob } from "@/features/soc-workspace/scan-history";
 import {
   classifyAndResolveRoute,
   detectSensitiveIndicators,
@@ -314,6 +315,26 @@ export async function POST(request: Request) {
           routerConfig,
         )
       : null;
+
+    // Only a summary is kept: the full analysis can hold raw email content.
+    const phishingMode = isPhishingEmailMode ? "email" : "domain";
+    await recordCompletedScanJob({
+      module: "osint_phishing",
+      queueName: "guardians-osint",
+      jobId: requestId,
+      requestedBy: sessionCheck.session.userId,
+      payload: { target: safeTarget, mode: phishingMode },
+      result: {
+        module: "osint_phishing",
+        phishing: {
+          target: safeTarget,
+          domain: analysis.etldPlusOne ?? analysis.normalizedDomain ?? null,
+          verdict: analysis.verdict,
+          riskScore: analysis.riskScore,
+          mode: phishingMode,
+        },
+      },
+    });
 
     const repo = getSocWorkspaceRepository();
     try { await repo.appendAuditLog({

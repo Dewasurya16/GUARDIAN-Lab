@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { getSocWorkspaceRepository } from "@/features/soc-workspace/repository";
+import { recordCompletedScanJob } from "@/features/soc-workspace/scan-history";
 import type { UnifiedWebSecurityScanBundle } from "@/features/web-security/types";
 import { getCurrentAnalystSession } from "@/lib/auth/session";
 import { MAX_WEB_SCAN_TIMEOUT_MS } from "@/lib/tools/ssrf-guard";
@@ -89,6 +90,23 @@ export async function POST(request: Request) {
 
     const threatIntel = await runThreatIntelligenceCheck(parsed.data, {
       timeoutMs: MAX_WEB_SCAN_TIMEOUT_MS,
+    });
+
+    await recordCompletedScanJob({
+      module: "web_security",
+      queueName: "guardians-web-security",
+      jobId: requestId,
+      requestedBy: sessionCheck.session.userId,
+      payload: { scanType: "threat", indicatorKind: threatIntel.indicatorKind },
+      result: {
+        module: "web_security",
+        threat: {
+          target: threatIntel.normalizedTarget.slice(0, 200),
+          indicatorKind: threatIntel.indicatorKind,
+          reputationStatus: threatIntel.reputationStatus,
+          riskScore: threatIntel.riskScore,
+        },
+      },
     });
 
     try {
