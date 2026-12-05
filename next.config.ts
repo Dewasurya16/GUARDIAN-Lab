@@ -57,6 +57,8 @@ const SECURITY_HEADERS = [
       // OpenStreetMap tiles for the Google Maps business-listing map (identity OSINT).
       "img-src 'self' data: blob: https://tile.openstreetmap.org",
       "font-src 'self' data:",
+      // Voice assistant: the server TTS reply (WAV from /api/assistant/speech) is played from a blob: URL.
+      "media-src 'self' blob:",
       connectSrc,
       "worker-src 'self' blob:",
       "frame-ancestors 'none'",

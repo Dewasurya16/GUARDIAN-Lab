@@ -40,7 +40,7 @@ export async function POST(request: Request) {
     attempts.set(key, entry);
     active.add(key);
     activeUser = key;
-    const data = await runIdentityAnalysis(parsed.data, { signal });
+    const data = await runIdentityAnalysis(parsed.data, { signal, budgetMs: LOOKUP_BUDGET_MS });
     // Retain an activity record, never the queried name, email, phone or returned contacts.
     await getSocWorkspaceRepository().appendAuditLog({
       actorId: session.session.userId, actorType: "user", action: "identity_osint_lookup",

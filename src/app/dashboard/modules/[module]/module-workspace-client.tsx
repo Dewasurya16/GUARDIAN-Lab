@@ -6,8 +6,8 @@ import {
   MalwareWorkspace,
   type IncidentOption,
 } from "@/app/dashboard/modules/[module]/malware-workspace";
+import { IdentityWorkspace } from "@/app/dashboard/modules/[module]/identity-workspace";
 import { OsHardeningWorkspace } from "@/app/dashboard/modules/[module]/os-hardening-workspace";
-import { OsintWorkspace } from "@/app/dashboard/modules/[module]/osint-workspace";
 import { PhishingWorkspace } from "@/app/dashboard/modules/[module]/phishing-workspace";
 import { Ss7ComingSoonWorkspace } from "@/app/dashboard/modules/[module]/ss7-workspace";
 import { WebSecurityWorkspace } from "@/app/dashboard/modules/[module]/web-security-workspace";
@@ -54,7 +54,7 @@ export function ModuleWorkspaceClient({
   incidents = [],
 }: ModuleWorkspaceClientProps) {
   if (moduleSlug === "osint" || moduleSlug === "osint-phishing") {
-    return <OsintWorkspace queueName={queueName} />;
+    return <IdentityWorkspace />;
   }
 
   if (moduleSlug === "phishing") {

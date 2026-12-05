@@ -7,6 +7,7 @@ import { IdentityWorkspace } from "@/app/dashboard/modules/[module]/identity-wor
 import { AiSummaryCard } from "@/app/dashboard/modules/[module]/scan-result-cards";
 import { AptHuntPanel } from "./apt-hunt-panel";
 import { safeIndicatorLabel } from "@/features/apt-hunting/display";
+import { huntSourcesField } from "@/features/apt-hunting/request";
 import type { HuntReport, HuntSourceConfig, HuntSourceId } from "@/features/apt-hunting/types";
 import { ClassificationBadge } from "@/components/ui/badges";
 import {
@@ -43,7 +44,7 @@ export function OsintWorkspace({ queueName }: { queueName: string }) {
   const [includeInfrastructure, setIncludeInfrastructure] = useState(true);
   const [includeAi, setIncludeAi] = useState(false);
   const [includeDeepHunt, setIncludeDeepHunt] = useState(true);
-  const [sourceConfigs, setSourceConfigs] = useState<HuntSourceConfig[]>([]);
+  const [sourceConfigs, setSourceConfigs] = useState<HuntSourceConfig[] | null>(null);
   const [sources, setSources] = useState<HuntSourceId[]>([]);
   const [configError, setConfigError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -92,7 +93,7 @@ export function OsintWorkspace({ queueName }: { queueName: string }) {
           includeInfrastructure,
           includeAi,
           includeDeepHunt,
-          sources,
+          ...huntSourcesField(sourceConfigs, sources),
         }),
       });
 
@@ -194,7 +195,7 @@ export function OsintWorkspace({ queueName }: { queueName: string }) {
           <legend className="px-1 text-sm font-semibold text-slate-200">Sumber pemeriksaan</legend>
           <p className="text-xs text-teal-300">APT Mapping lokal selalu diperiksa. Kecocokan historis tidak menetapkan pelaku.</p>
           {configError ? <p role="status" className="text-xs text-amber-200">{configError} Pencocokan lokal tetap tersedia.</p> : null}
-          <div className="grid gap-3 sm:grid-cols-2">{sourceConfigs.map(source => <label key={source.id} className="flex min-h-11 items-start gap-3 text-sm text-slate-200">
+          <div className="grid gap-3 sm:grid-cols-2">{(sourceConfigs ?? []).map(source => <label key={source.id} className="flex min-h-11 items-start gap-3 text-sm text-slate-200">
             <input type="checkbox" disabled={!source.ready} checked={sources.includes(source.id)} onChange={e => setSources(current => e.target.checked ? [...current, source.id] : current.filter(id => id !== source.id))} className="mt-1 accent-teal-400"/>
             <span>{source.name} <span className={source.ready ? "text-xs text-teal-300" : "text-xs text-amber-200"}>{source.ready ? "Tersedia" : "Belum dikonfigurasi / diaktifkan"}</span>
               <span className="mt-1 block text-xs leading-relaxed text-slate-400">{source.note}</span></span>

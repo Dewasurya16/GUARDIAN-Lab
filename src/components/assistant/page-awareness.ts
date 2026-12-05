@@ -24,13 +24,30 @@ export interface FieldInfo { id: string; label: string; type: string }
 
 const PANEL = "[data-assistant-panel]";
 const OFF = '[data-assistant="off"]';
+/** Areas whose content never enters the snapshot at all (text, fields, buttons), e.g. leaked-data results. */
+export const PRIVATE_SELECTOR = "[data-assistant-private]";
 const SKIP_TYPES = new Set(["password", "hidden", "file", "submit", "button", "reset", "image"]);
 const SKIP_AUTOCOMPLETE = new Set(["current-password", "new-password", "one-time-code", "cc-number", "cc-csc", "cc-exp"]);
 /** Never pressed by voice, whatever the page says. */
 export const DENY_LABEL = CONTROL_DENY_LABEL;
 let counter = 0;
 const text = (v: string | null | undefined, n: number) => (v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
-const visible = (el: Element) => el.getClientRects().length > 0 && !el.closest(PANEL) && !el.closest("[hidden]");
+const visible = (el: Element) => el.getClientRects().length > 0 && !el.closest(PANEL) && !el.closest("[hidden]") && !el.closest(PRIVATE_SELECTOR);
+
+/**
+ * The page text without the private blocks. Fails closed: when a block cannot be cut out verbatim, no
+ * page text is returned at all rather than some of the private text.
+ */
+export function stripPrivateText(body: string, privateTexts: string[]): string {
+  let result = body;
+  for (const raw of privateTexts) {
+    const block = raw.trim();
+    if (!block) continue;
+    if (!result.includes(block)) return "";
+    result = result.split(block).join(" ");
+  }
+  return result;
+}
 const idOf = (el: HTMLElement, prefix: string) => (el.dataset.assistantId ||= `${prefix}${++counter}`);
 const root = (): HTMLElement => document.querySelector("main") ?? document.body;
 const byId = <T extends Element>(id: string) => document.querySelector<T>(`[data-assistant-id="${CSS.escape(id)}"]`);
@@ -75,7 +92,8 @@ export function controlKind(el: Element | null): ControlKind | null {
 export function snapshotPage(focus: string | null = null): PageSnapshot {
   const main = root();
   const panelText = document.querySelector<HTMLElement>(PANEL)?.innerText ?? "";
-  const bodyText = main.innerText.replace(panelText, "");
+  const privateTexts = Array.from(main.querySelectorAll<HTMLElement>(PRIVATE_SELECTOR)).map(el => el.innerText);
+  const bodyText = stripPrivateText(main.innerText.replace(panelText, ""), privateTexts);
   const controls: PageSnapshot["controls"] = [];
   for (const el of Array.from(main.querySelectorAll<HTMLElement>('button, [role="tab"], [data-assistant-action="ui"]'))) {
     const kind = controlKind(el);

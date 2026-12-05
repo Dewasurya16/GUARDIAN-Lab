@@ -23,8 +23,8 @@ const QUICK_MODULES: readonly QuickModuleCard[] = [
   {
     code: "01",
     href: "/dashboard/modules/osint",
-    title: "Threat OSINT",
-    desc: "DNS, RDAP, URLhaus & VirusTotal",
+    title: "OSINT Identitas",
+    desc: "Akun media sosial, email, dan nomor telepon",
   },
   {
     code: "02",
@@ -58,6 +58,12 @@ const QUICK_MODULES: readonly QuickModuleCard[] = [
   },
   {
     code: "07",
+    href: "/dashboard/modules/data-breach",
+    title: "Data Breach",
+    desc: "Cek kebocoran data email, domain & laporan insiden",
+  },
+  {
+    code: "08",
     href: "/dashboard/modules/ss7",
     title: "SS7 Security Scan",
     desc: "SS7 Signaling, MAP/CAP & Telecom Defense",

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { MalwareForensicsPanel } from "@/app/dashboard/modules/[module]/malware-forensics-panel";
 import type { OsHardeningReport } from "@/features/os-hardening/types";
 import type { AiScanSummary } from "@/lib/ai/scan-summarizer";
@@ -236,28 +235,24 @@ function MalwareResultCard({ report }: { report: MalwareScanReport }) {
           {extractedUrls.length > 0 || extractedIps.length > 0 ? (
             <div className="mt-3 border-t border-slate-800/80 pt-3">
               <p className="font-mono-data text-[11px] font-bold text-sky-300 uppercase">
-                IOC Otomatis Ditemukan di Dalam Berkas (Klik untuk Investigasi OSINT)
+                IOC Otomatis Ditemukan di Dalam Berkas
               </p>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {extractedUrls.map((u, idx) => (
-                  <Link
+                  <span
                     key={`url-${idx}-${u}`}
-                    href={`/dashboard/modules/osint?target=${encodeURIComponent(u)}`}
-                    title="Buka & isi otomatis di Modul Threat OSINT"
-                    className="font-mono-data rounded border border-sky-500/35 bg-sky-950/40 px-2 py-0.5 text-[11px] break-all text-sky-200 hover:border-sky-400"
+                    className="font-mono-data rounded border border-sky-500/35 bg-sky-950/40 px-2 py-0.5 text-[11px] break-all text-sky-200"
                   >
-                    URL: {u} &rarr;
-                  </Link>
+                    URL: {u}
+                  </span>
                 ))}
                 {extractedIps.map((ip, idx) => (
-                  <Link
+                  <span
                     key={`ip-${idx}-${ip}`}
-                    href={`/dashboard/modules/osint?target=${encodeURIComponent(ip)}`}
-                    title="Buka & isi otomatis di Modul Threat OSINT"
-                    className="font-mono-data rounded border border-teal-500/35 bg-teal-950/40 px-2 py-0.5 text-[11px] text-teal-200 hover:border-teal-400"
+                    className="font-mono-data rounded border border-teal-500/35 bg-teal-950/40 px-2 py-0.5 text-[11px] text-teal-200"
                   >
-                    IP: {ip} &rarr;
-                  </Link>
+                    IP: {ip}
+                  </span>
                 ))}
               </div>
             </div>

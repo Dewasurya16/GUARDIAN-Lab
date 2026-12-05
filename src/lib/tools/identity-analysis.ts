@@ -13,16 +13,26 @@ import { pivotPublishedContacts } from "./identity-pivot";
 import { linkPlatformsToProfiles } from "./registration-check";
 import { mergeSources } from "@/features/identity-osint/graph-merge";
 
+/** Time kept for the final stages (abuse reports ≤8 s, then AI ≤35 s) after gathering stops. */
+export const FINAL_STAGE_RESERVE_MS = 50_000;
+
 /**
  * Full identity OSINT pipeline shared by the web route and the Telegram bot:
  * lookup (username and/or email and/or phone into one graph) → account enrichment →
  * published-contact pivot → bot scores → abuse reports → corroboration → trust score → optional AI.
+ *
+ * `budgetMs`: the caller's total time. Gathering (scanners, profile checks, pivot) stops
+ * FINAL_STAGE_RESERVE_MS before it, so the abuse reports, trust score and AI still run and the
+ * response arrives before the caller gives up. Without it, gathering uses only `signal`.
  */
-export async function runIdentityAnalysis(input: z.input<typeof IdentityRequestSchema>, options: { signal?: AbortSignal; userScannerPivot?: boolean } = {}): Promise<IdentityReport> {
+export async function runIdentityAnalysis(input: z.input<typeof IdentityRequestSchema>, options: { signal?: AbortSignal; budgetMs?: number; userScannerPivot?: boolean } = {}): Promise<IdentityReport> {
   const parsed = IdentityRequestSchema.parse(input);
   const internalDomains = (process.env.INTERNAL_DOMAINS ?? "").split(",");
   const gravatarApiKey = process.env.GRAVATAR_API_KEY?.trim() || undefined;
-  const { signal } = options;
+  const final = options.signal;
+  const signal = options.budgetMs
+    ? AbortSignal.any([AbortSignal.timeout(Math.max(0, options.budgetMs - FINAL_STAGE_RESERVE_MS)), ...(final ? [final] : [])])
+    : final;
   const registrations = { enabled: parsed.includeRegistrations, signal };
   // user-scanner (username/email footprint + published emails/phones) shares the registration toggle.
   const userScanner = { enabled: parsed.includeRegistrations, signal, internalDomains };
@@ -37,10 +47,10 @@ export async function runIdentityAnalysis(input: z.input<typeof IdentityRequestS
   attachBotAssessments(data);
   // Paid Apify actors (Instagram bot detector, Google Maps business listings) share the paid-provider opt-in.
   const paidProviders = parsed.includeSocialProviders ?? parsed.includeAi;
-  await Promise.all([checkAbuseReports(data, { signal }),
-    ...(paidProviders ? [detectInstagramBots(data, { signal }), lookupMapsPlaces(data, { signal, internalDomains })] : [])]);
+  await Promise.all([checkAbuseReports(data, { signal: final }),
+    ...(paidProviders ? [detectInstagramBots(data, { signal: final }), lookupMapsPlaces(data, { signal: final, internalDomains })] : [])]);
   markCombinedCorroboration(data);
   data.trust = assessIdentityTrust(data);
-  if (parsed.includeAi) data.ai = await profileIdentityWithAi(data, { signal });
+  if (parsed.includeAi) data.ai = await profileIdentityWithAi(data, { signal: final });
   return data;
 }

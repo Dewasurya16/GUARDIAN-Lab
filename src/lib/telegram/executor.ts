@@ -2,7 +2,7 @@ import type { AnalystRole } from "@/lib/db/database.types";
 import { executeTool } from "@/lib/mcp/policy";
 import type { ToolContext } from "@/lib/mcp/registry";
 import { findTool } from "@/lib/mcp/server";
-import type { FeatureId } from "./catalog";
+import { incidentCode, type FeatureId } from "./catalog";
 import type { IdentityReport } from "@/features/identity-osint/types";
 import { getSocWorkspaceRepository } from "@/features/soc-workspace/repository";
 import { runIdentityAnalysis } from "@/lib/tools/identity-analysis";
@@ -42,6 +42,15 @@ export async function executeTelegramFeature(feature: FeatureId, input: string, 
   try {
     const value = input.trim();
     switch (feature) {
+      case "overview": return await run("soc_overview", {});
+      case "incidents": {
+        const code = incidentCode.exec(value)?.[0];
+        if (code) return await run("incidents_get", { code });
+        const list = await run("incidents_list", { search: value ? value.slice(0, 100) : null, limit: 5 });
+        return `${list}\n\nKirim kode insiden (mis. INC-2026-001) untuk detail, atau kata kunci untuk mencari.`;
+      }
+      case "approvals": return await run("approvals_list", { status: "pending" });
+      case "audit": return await run("audit_logs_search", { search: null, limit: 5 });
       case "osint": return await run("osint_domain_lookup", { target: value });
       case "osint_identity": return "Kirim username, atau gabungkan dengan email dan/atau nomor telepon, melalui menu OSINT Akun Media Sosial, Email, Nomor Telepon.";
       case "phishing": return await run("phishing_analyze", { url: value });

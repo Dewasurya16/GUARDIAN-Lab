@@ -55,6 +55,25 @@ describe("combined username + email + phone lookup", () => {
     expect(report.combined).toMatchObject({ inputs: [{ kind: "email" }, { kind: "phone" }], corroborated: [email.id] });
   });
 
+  it("starts the extra email's user-scanner run together with the username engines, not after them", async () => {
+    // Each scan takes minutes in production; run one after the other they exceed the request budget.
+    const events: string[] = [];
+    const scan = vi.fn(async (kind: "username" | "email", value: string) => {
+      events.push(`scan:${kind}`);
+      return { engine: "user-scanner", version: "t", kind, target: value, checked: 1, found: 0, registeredCount: 0, errors: 0, accounts: [], registered: [] };
+    });
+    const report = await lookupIdentity({ target: "jane", kind: "username", email: "jane@example.com" }, {
+      fetchImpl, resolveMx: async () => [],
+      run: async () => { await new Promise(resolve => setTimeout(resolve, 30)); events.push("maigret:done"); return result([]); },
+      runSherlock: async () => result([]),
+      userScanner: { enabled: true, run: scan },
+    });
+    expect(events.indexOf("scan:email")).toBeGreaterThan(-1);
+    expect(events.indexOf("scan:email")).toBeLessThan(events.indexOf("maigret:done"));
+    expect(scan).toHaveBeenCalledTimes(2);
+    expect(report.userScanner?.runs.map(r => `${r.kind}:${r.status}`).sort()).toEqual(["email:ok", "username:ok"]);
+  });
+
   it("rejects a second value of the primary kind and invalid extras", () => {
     expect(IdentityRequestSchema.safeParse({ target: "a@b.com", email: "c@d.com" }).success).toBe(false);
     expect(IdentityRequestSchema.safeParse({ target: "jane", email: "not-an-email" }).success).toBe(false);

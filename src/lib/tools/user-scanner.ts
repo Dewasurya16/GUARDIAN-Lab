@@ -41,7 +41,7 @@ export function usernameCategories(raw = process.env.USER_SCANNER_USERNAME_CATEG
 }
 const defaultRunner: UserScannerRunner = (kind, value, signal) => {
   const categories = kind === "username" ? usernameCategories() : undefined;
-  return runPythonScript("user_scanner_lookup.py", categories ? [kind, value, categories] : [kind, value], { signal, timeoutMs: 170_000 });
+  return runPythonScript("user_scanner_lookup.py", categories ? [kind, value, categories] : [kind, value], { signal, timeoutMs: 215_000 });
 };
 export const userScannerEnabled = (options?: UserScannerOptions | false) => !!options && options.enabled && process.env.USER_SCANNER_ENABLED !== "false";
 

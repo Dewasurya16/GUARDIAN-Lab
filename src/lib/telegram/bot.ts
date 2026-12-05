@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { createSupabaseAdminClient } from "@/lib/db/supabase-admin";
 import { telegramStore } from "./store";
-import { appOrigin,featureGroups,featureKeyboard,featurePrompts,groupKeyboard,telegramFeatures,type FeatureId } from "./catalog";
+import type { AnalystRole } from "@/lib/db/database.types";
+import { appOrigin,featureGroups,featureKeyboard,featurePrompts,groupKeyboard,incidentCode,isInstant,telegramFeatures,type FeatureId,type InstantFeatureId } from "./catalog";
 import { executeTelegramFeature,runTelegramIdentity } from "./executor";
 import { formatIdentitySummary,parseIdentityInput,renderIdentityGraphHtml,type IdentityInput } from "./identity";
 import type { IdentityReport } from "@/features/identity-osint/types";
@@ -51,8 +52,15 @@ async function activeUser(userId:string):Promise<boolean> {
     return !profileError&&data?.is_active===true;
   }catch{return false;}
 }
+/** The linked account's app role. Any lookup problem means the least-privileged role. */
+async function linkedRole(userId:string):Promise<AnalystRole> {
+  try{
+    const {data,error}=await createSupabaseAdminClient().from("user_profiles").select("role").eq("id",userId).maybeSingle();
+    return !error&&data?.role==="admin"?"admin":"soc_analyst";
+  }catch{return "soc_analyst";}
+}
 interface Dependencies {store:typeof telegramStore;send:typeof telegramApi;active:typeof activeUser;route:typeof routeTelegramMessage;
-  identity?:(input:IdentityInput,userId:string,signal:AbortSignal)=>Promise<IdentityReport>;document?:typeof telegramSendDocument}
+  role?:typeof linkedRole;identity?:(input:IdentityInput,userId:string,signal:AbortSignal)=>Promise<IdentityReport>;document?:typeof telegramSendDocument}
 export async function handleTelegramUpdate(raw:unknown,deps:Dependencies={store:telegramStore,send:telegramApi,active:activeUser,route:routeTelegramMessage}) {
   const parsed=Update.safeParse(raw);if(!parsed.success)return;
   const update=parsed.data,m=update.message??update.callback_query?.message;
@@ -143,10 +151,18 @@ export async function handleTelegramUpdate(raw:unknown,deps:Dependencies={store:
       }finally{identityJobs.delete(id);}
     })();
   };
+  /** Tools run as the linked app account with its app role, so admin-only menus and the audit trail match the website. */
+  const actor=async()=>({userId:linked.userId,role:await (deps.role??linkedRole)(linked.userId).catch(():AnalystRole=>"soc_analyst")});
+  /** SOC reads run at once. After a list of incidents, the next message may be a code (detail) or a keyword (search). */
+  const runInstant=async(feature:InstantFeatureId,input:string,prefix="")=>{
+    const result=await executeTelegramFeature(feature,input,await actor());
+    if(feature==="incidents"&&!incidentCode.test(input))await deps.store.setPending(id,"incidents");
+    await send(prefix+result,featureKeyboard([feature]));
+  };
   const callbackFeature=update.callback_query?.data?.startsWith("feature:")?update.callback_query.data.slice(8) as FeatureId:null;
   if(callbackFeature&&telegramFeatures.some(f=>f.id===callbackFeature)){
-    if(["overview","incidents","approvals","audit","network"].includes(callbackFeature)){
-      const result=await executeTelegramFeature(callbackFeature,text||"-");await send(result,featureKeyboard([callbackFeature]));
+    if(isInstant(callbackFeature)){
+      await deps.store.clearPending(id);await runInstant(callbackFeature,"");
     }else{
       await deps.store.setPending(id,callbackFeature);await send(featurePrompts[callbackFeature],featureKeyboard([callbackFeature]));
     }
@@ -162,17 +178,17 @@ export async function handleTelegramUpdate(raw:unknown,deps:Dependencies={store:
     const feature=pending as FeatureId;
     await deps.store.clearPending(id);
     if(feature==="osint_identity"){await startIdentity(text);return;}
-    const result=await executeTelegramFeature(feature,text,{userId:`tg_${id}`,role:"soc_analyst"});await send(result,featureKeyboard([feature]));return;
+    if(isInstant(feature)){await runInstant(feature,text);return;}
+    const result=await executeTelegramFeature(feature,text,await actor());await send(result,featureKeyboard([feature]));return;
   }
   const choice=await askAi(aiCommand?.[1]??text);
   // Revalidate after AI call so a concurrent unlink/deactivation takes effect.
   const current=await deps.store.get(id);
   if(!current||current.userId!==linked.userId||!await deps.active(current.userId))return;
   if(!choice.feature){await send(choice.reply??"Silakan pilih fitur dari /menu.",featureKeyboard());return;}
-  const feature=telegramFeatures.find(f=>f.id===choice.feature)!;
-  if(["overview","incidents","approvals","audit","network"].includes(feature.id)){
-    const result=await executeTelegramFeature(feature.id,text);await send(`${choice.ai?"AI menyarankan":"Menu yang sesuai"}: ${feature.label}.\n${result}`,featureKeyboard([feature.id]));
-  }else{
-    await deps.store.setPending(id,feature.id);await send(`${choice.reply?choice.reply+"\n\n":""}${choice.ai?"AI menyarankan":"Menu yang sesuai"}: ${feature.label}.\n${featurePrompts[feature.id]}`,featureKeyboard([feature.id]));
-  }
+  const {id:featureId,label}=telegramFeatures.find(f=>f.id===choice.feature)!;
+  const suggested=`${choice.ai?"AI menyarankan":"Menu yang sesuai"}: ${label}.\n`;
+  // A SOC menu needs no input; only an incident code in the message is passed on (detail instead of the list).
+  if(isInstant(featureId)){await runInstant(featureId,incidentCode.exec(text)?.[0]??"",suggested);return;}
+  await deps.store.setPending(id,featureId);await send(`${choice.reply?choice.reply+"\n\n":""}${suggested}${featurePrompts[featureId]}`,featureKeyboard([featureId]));
 }

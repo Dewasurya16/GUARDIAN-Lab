@@ -1,6 +1,6 @@
 "use client";
 
-import { useAssistantPrefill } from "@/features/assistant/use-prefill";
+import { PrefillNotice, useAssistantPrefill } from "@/features/assistant/use-prefill";
 import React, { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import type { EvidenceLevel, IdentityNode, IdentityReport } from "@/features/identity-osint/types";
 import { ButtonSpinner, ErrorStatePanel } from "@/components/ui/state-views";
@@ -120,9 +120,11 @@ export function IdentityWorkspace() {
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const [prefilled, setPrefilled] = useState(false);
   useAssistantPrefill(params => {
     if (params.get("mode") !== "identity") return;
     setUsername(params.get("username") ?? ""); setEmail(params.get("email") ?? ""); setPhone(params.get("phone") ?? "");
+    setPrefilled(true);
   });
   const [includeAi, setIncludeAi] = useState(true);
   const [includeSocialProviders, setIncludeSocialProviders] = useState(true);
@@ -176,9 +178,10 @@ export function IdentityWorkspace() {
     finally { setExpandingId(null); }
   }
   return <div className="space-y-5">
+    <PrefillNotice show={prefilled} />
     <form onSubmit={submit} className="space-y-4 rounded-2xl border border-slate-800 bg-[#0b1220] p-5 sm:p-6">
       <div>
-        <h2 className="text-2xl font-bold text-white">OSINT akun, email, dan nomor telepon</h2>
+        <h1 className="text-2xl font-bold text-white">OSINT akun, email, dan nomor telepon</h1>
         <p className="mt-2 text-sm text-slate-400">Isi minimal satu kolom. Nomor tanpa kode negara dianggap nomor Indonesia.</p>
       </div>
       <div className="grid gap-3 md:grid-cols-3">

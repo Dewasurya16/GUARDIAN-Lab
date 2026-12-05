@@ -11,7 +11,7 @@ const directories:string[]=[];
 async function store(now?:()=>number){const dir=await mkdtemp(path.join(os.tmpdir(),"guardian-telegram-"));directories.push(dir);return {dir,store:createTelegramStore(dir,now)};}
 afterEach(async()=>{vi.unstubAllEnvs();await Promise.all(directories.splice(0).map(dir=>rm(dir,{recursive:true,force:true})));});
 const update=(text:string,id=1,user=42)=>({update_id:id,message:{message_id:id,from:{id:user},chat:{id:user,type:"private"},text}});
-async function dependencies(){const {store:s}=await store();return {store:s,send:vi.fn().mockResolvedValue(undefined),active:vi.fn().mockResolvedValue(true),route:vi.fn().mockResolvedValue({feature:"osint",ai:true})};}
+async function dependencies(){const {store:s}=await store();return {store:s,send:vi.fn().mockResolvedValue(undefined),active:vi.fn().mockResolvedValue(true),route:vi.fn().mockResolvedValue({feature:"osint",ai:true}),role:vi.fn().mockResolvedValue("soc_analyst")};}
 describe("Telegram account linking",()=>{
   it("persists only a hash, consumes once, and locks concurrent redemptions across store instances",async()=>{
     const {dir,store:s}=await store();const code=await s.issue("user-a");
@@ -69,7 +69,7 @@ describe("GuardianLabBot access and menus",()=>{
   it("shows the menu for an already verified user sending /login",async()=>{
     const deps=await dependencies();await deps.store.redeem(await deps.store.issue("user"),"42");
     await handleTelegramUpdate(update("/login"),deps);
-    expect(deps.send.mock.calls[0]?.[1].reply_markup.inline_keyboard).toHaveLength(6);
+    expect(deps.send.mock.calls[0]?.[1].reply_markup.inline_keyboard).toHaveLength(7);
     expect(deps.route).not.toHaveBeenCalled();
   });
   it("answers through AI but does not run security features before login",async()=>{
@@ -113,13 +113,14 @@ describe("GuardianLabBot access and menus",()=>{
     await handleTelegramUpdate({update_id:5,message:{...update("/menu").message,from:{id:42,is_bot:true}}},deps);
     expect(deps.send).not.toHaveBeenCalled();expect(deps.route).not.toHaveBeenCalled();
   });
-  it("groups the two OSINT features under one main-menu button after account verification",async()=>{
+  it("groups the SOC menus and the two OSINT features under main-menu buttons after account verification",async()=>{
     vi.stubEnv("TELEGRAM_APP_URL","https://guardian.example");const deps=await dependencies();const code=await deps.store.issue("user");
     await handleTelegramUpdate(update('/login '+code),deps);
     expect(deps.active).toHaveBeenCalledWith("user");
-    expect(deps.send.mock.calls[0]?.[1].reply_markup.inline_keyboard).toHaveLength(6);
-    expect(telegramFeatures.map(f=>f.id)).toEqual(["osint","osint_identity","phishing","malware","web","hardening"]);
+    expect(deps.send.mock.calls[0]?.[1].reply_markup.inline_keyboard).toHaveLength(7);
+    expect(telegramFeatures.map(f=>f.id)).toEqual(["overview","incidents","approvals","audit","osint","osint_identity","phishing","malware","web","hardening"]);
     const labels=JSON.stringify(deps.send.mock.calls[0]?.[1].reply_markup);
+    expect(labels).toContain("menu:soc");expect(labels).not.toContain("feature:overview");
     expect(labels).toContain("menu:osint");expect(labels).not.toContain("feature:osint");
   });
   it("deactivation revokes the link and never calls AI",async()=>{
@@ -202,6 +203,64 @@ describe("GuardianLabBot access and menus",()=>{
   it("generates AI chat and feature callback buttons without Web App URLs",()=>{
     vi.stubEnv("TELEGRAM_APP_URL","https://guardian.example");expect(featureKeyboard(["phishing"]).inline_keyboard).toEqual([[{text:"AI Assistant",callback_data:"chat:ai"}],[{text:"Phishing & Email",callback_data:"feature:phishing"}]]);
     expect(JSON.stringify(featureKeyboard())).not.toContain("web_app");
+  });
+});
+
+describe("Telegram SOC command center",()=>{
+  const press=(data:string,id=60)=>({update_id:id,callback_query:{id:`c${id}`,from:{id:42},message:update("/menu").message,data}});
+  const linkedDeps=async()=>{const deps=await dependencies();await deps.store.redeem(await deps.store.issue("user"),"42");return deps;};
+  const sent=(deps:Awaited<ReturnType<typeof dependencies>>)=>deps.send.mock.calls.filter(c=>c[0]==="sendMessage").map(c=>c[1]);
+  it("opens the SOC submenu with the four read-only menus",async()=>{
+    const deps=await linkedDeps();
+    await handleTelegramUpdate(press("menu:soc"),deps);
+    expect(sent(deps)[0].reply_markup.inline_keyboard.map((r:{callback_data:string}[])=>r[0]!.callback_data))
+      .toEqual(["feature:overview","feature:incidents","feature:approvals","feature:audit","menu"]);
+  });
+  it.each(["overview","approvals","audit"])("runs %s at once as the linked app user with their app role",async feature=>{
+    const deps=await linkedDeps();deps.role.mockResolvedValue("admin");featureExecution.mockResolvedValue("SOC result");
+    await handleTelegramUpdate(press(`feature:${feature}`),deps);
+    expect(deps.role).toHaveBeenCalledWith("user");
+    expect(featureExecution).toHaveBeenCalledWith(feature,"",{userId:"user",role:"admin"});
+    expect(sent(deps)[0].text).toBe("SOC result");
+    expect(await deps.store.getPending("42")).toBeNull();
+  });
+  it("lists incidents, then shows the detail of the code sent next",async()=>{
+    const deps=await linkedDeps();
+    await handleTelegramUpdate(press("feature:incidents"),deps);
+    expect(featureExecution).toHaveBeenLastCalledWith("incidents","",{userId:"user",role:"soc_analyst"});
+    expect(await deps.store.getPending("42")).toBe("incidents");
+    await handleTelegramUpdate(update("INC-2026-001",61),deps);
+    expect(featureExecution).toHaveBeenLastCalledWith("incidents","INC-2026-001",{userId:"user",role:"soc_analyst"});
+    expect(await deps.store.getPending("42")).toBeNull();
+    expect(deps.route).not.toHaveBeenCalled();
+  });
+  it("runs the security scans as the linked app user too",async()=>{
+    const deps=await linkedDeps();await deps.store.setPending("42","web");
+    await handleTelegramUpdate(update("https://example.com"),deps);
+    expect(featureExecution).toHaveBeenCalledWith("web","https://example.com",{userId:"user",role:"soc_analyst"});
+  });
+  it("falls back to the analyst role when the role cannot be read",async()=>{
+    const deps=await linkedDeps();deps.role.mockRejectedValue(new Error("db down"));
+    await handleTelegramUpdate(press("feature:audit"),deps);
+    expect(featureExecution).toHaveBeenCalledWith("audit","",{userId:"user",role:"soc_analyst"});
+  });
+  it("runs a SOC menu the AI picked without asking for input",async()=>{
+    const deps=await linkedDeps();deps.route.mockResolvedValue({feature:"overview",ai:true});featureExecution.mockResolvedValue("SOC result");
+    await handleTelegramUpdate(update("bagaimana kondisi SOC hari ini?"),deps);
+    expect(featureExecution).toHaveBeenCalledWith("overview","",{userId:"user",role:"soc_analyst"});
+    expect(sent(deps)[0].text).toBe("AI menyarankan: Ringkasan SOC.\nSOC result");
+    expect(await deps.store.getPending("42")).toBeNull();
+  });
+  it("passes on an incident code when the AI picks the incidents menu",async()=>{
+    const deps=await linkedDeps();deps.route.mockResolvedValue({feature:"incidents",ai:true});
+    await handleTelegramUpdate(update("tolong detail INC-2026-002"),deps);
+    expect(featureExecution).toHaveBeenCalledWith("incidents","INC-2026-002",{userId:"user",role:"soc_analyst"});
+  });
+  it("asks unlinked users to log in for the SOC menu",async()=>{
+    const guest=await dependencies();
+    await handleTelegramUpdate(press("menu:soc"),guest);
+    expect(sent(guest)[0].text).toContain("Kode login");
+    expect(featureExecution).not.toHaveBeenCalled();
   });
 });
 

@@ -9,12 +9,14 @@ const incidents = [
   { id: "i1", code: "INC-2026-001", title: "Phishing ke bagian keuangan", description: "", severity: "high", status: "open", dataClassification: "internal_sensitive", sourceModule: "phishing", summary: null, createdBy: null, createdAt: "2026-12-01T00:00:00Z", updatedAt: "" },
   { id: "i2", code: "INC-2026-002", title: "Malware di laptop", description: "", severity: "low", status: "resolved", dataClassification: "internal_sensitive", sourceModule: "malware_scan", summary: null, createdBy: null, createdAt: "2026-12-02T00:00:00Z", updatedAt: "" },
 ];
+const auditLogs = [{ id: "l1", actorId: "u1", actorType: "user", action: "telegram_linked", resourceType: "telegram", resourceId: "t1", dataClassification: "internal_sensitive", modelProvider: null, modelName: null, metadata: {}, createdAt: "2026-12-03T10:15:00Z" }];
 vi.mock("@/features/soc-workspace/repository", () => {
   const repo = {
     appendAuditLog: audit,
     listIncidents: async () => incidents,
     listApprovals: async () => [{ id: "a1", incidentId: "i1", incidentCode: "INC-2026-001", actionType: "block_domain", actionSummary: "Blokir domain phishing", targetResource: "x", riskLevel: "high", status: "pending", requestedBy: null, decidedBy: null, decisionReason: null, decidedAt: null }],
-    listAuditLogs: async () => [],
+    listAuditLogs: async () => auditLogs,
+    getOverviewMetrics: async () => ({ openIncidents: 3, criticalIncidents: 1, pendingApprovals: 1, totalAuditLogs: 12, isSimulationMode: false }),
   };
   return { getSocWorkspaceRepository: () => repo, getServiceSocWorkspaceRepository: () => repo };
 });
@@ -115,6 +117,63 @@ describe("GUARDIAN MCP server (in-process)", () => {
     const admin = await connectGuardianMcp({ ...analyst, role: "admin" });
     expect(admin.tools.map(t => t.name)).toContain("audit_logs_search");
     await admin.close();
+  });
+});
+
+describe("SOC tools as chat text (Telegram)", () => {
+  const chat = { userId: "u1", role: "soc_analyst" as const, entry: "telegram" as const };
+
+  it("summarises the SOC workspace like the dashboard", async () => {
+    const outcome = await executeTool(findTool("soc_overview")!, {}, chat);
+    expect(outcome).toMatchObject({ status: "ok", href: "/dashboard", spoken: expect.stringContaining("3 insiden terbuka") });
+    expect(outcome).toMatchObject({ text: expect.stringContaining("Insiden terbuka: 3") });
+    expect(outcome).toMatchObject({ text: expect.stringContaining("Kritis: 1") });
+    expect(outcome).toMatchObject({ text: expect.stringContaining("Persetujuan menunggu: 1") });
+  });
+
+  it("lists incidents one per line with severity and status", async () => {
+    const outcome = await executeTool(findTool("incidents_list")!, {}, chat);
+    expect(outcome).toMatchObject({ text: expect.stringContaining("INC-2026-001 · Phishing ke bagian keuangan (tinggi, terbuka)") });
+    expect(outcome).toMatchObject({ text: expect.stringContaining("INC-2026-002 · Malware di laptop (rendah, selesai)") });
+  });
+
+  it("answers 'open incidents' with the set the dashboard counts, not only the exact 'open' status", async () => {
+    // Voice regression: "cek insiden yang masih terbuka" made the model send status "open"; the active
+    // simulation incidents were awaiting approval or under investigation, so the answer was "no incidents".
+    incidents.push({ ...incidents[0]!, id: "i3", code: "INC-2026-003", title: "Akun email diambil alih", status: "awaiting_approval" });
+    try {
+      const outcome = await executeTool(findTool("incidents_list")!, { status: "active" }, analyst);
+      expect(outcome).toMatchObject({ status: "ok", spoken: expect.stringContaining("2 insiden terbuka") });
+      expect(outcome.spoken).toContain("INC-2026-003");
+      expect(outcome.spoken).not.toContain("INC-2026-002");
+      const host = await connectGuardianMcp(analyst);
+      const schema = host.tools.find(t => t.name === "incidents_list")!.inputSchema as { properties: { status: { description?: string } } };
+      expect(schema.properties.status.description).toMatch(/terbuka.*active/i);
+      await host.close();
+    } finally { incidents.pop(); }
+  });
+
+  it("shows one incident's detail", async () => {
+    const outcome = await executeTool(findTool("incidents_get")!, { code: "INC-2026-002" }, chat);
+    expect(outcome).toMatchObject({ text: expect.stringContaining("Status: selesai") });
+    expect(outcome).toMatchObject({ text: expect.stringContaining("Tingkat: rendah") });
+  });
+
+  it("lists pending approvals read-only, pointing to the app for the decision", async () => {
+    const outcome = await executeTool(findTool("approvals_list")!, {}, chat);
+    expect(outcome).toMatchObject({ text: expect.stringContaining("INC-2026-001 · Blokir domain phishing (risiko tinggi)") });
+    expect(outcome).toMatchObject({ text: expect.stringContaining("halaman Persetujuan") });
+  });
+
+  it("lists audit entries for admins", async () => {
+    const outcome = await executeTool(findTool("audit_logs_search")!, {}, { ...chat, role: "admin" });
+    expect(outcome).toMatchObject({ text: expect.stringContaining("telegram linked") });
+  });
+
+  it("offers the overview to analysts over MCP", async () => {
+    const host = await connectGuardianMcp(analyst);
+    expect(host.tools.map(t => t.name)).toContain("soc_overview");
+    await host.close();
   });
 });
 
