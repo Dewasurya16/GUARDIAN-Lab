@@ -1,5 +1,6 @@
 import type {
   BrowserIsolationAndCacheAudit,
+  CookiePrefixScopeFinding,
   CookieSecurityCheck,
   CorsConfigurationAudit,
   CspDirectiveAudit,
@@ -14,10 +15,12 @@ import type {
   TlsCipherAudit,
 } from "@/features/web-security/types";
 
+export type { CookiePrefixScopeFinding };
+
 export interface WebFindingStandardRef {
   owaspTop10: string;
   owaspAsvs: string;
-  cweId: string;
+  cweId?: string;
   wstgId: string;
 }
 
@@ -58,6 +61,12 @@ const FINDING_STANDARD_MAP: Record<string, WebFindingStandardRef> = {
     cweId: "CWE-327",
     wstgId: "WSTG-CRYP-01",
   },
+  "tls-inspection-error": {
+    owaspTop10: "A02:2021 Cryptographic Failures",
+    owaspAsvs: "ASVS V9.2.1",
+    cweId: "CWE-295",
+    wstgId: "WSTG-CRYP-01",
+  },
   "tls-http-port80-no-redirect": {
     owaspTop10: "A02:2021 Cryptographic Failures",
     owaspAsvs: "ASVS V9.1.1",
@@ -65,7 +74,7 @@ const FINDING_STANDARD_MAP: Record<string, WebFindingStandardRef> = {
     wstgId: "WSTG-CRYP-03",
   },
   "header-strict-transport-security": {
-    owaspTop10: "A05:2021 Security Misconfiguration",
+    owaspTop10: "A02:2021 Cryptographic Failures",
     owaspAsvs: "ASVS V14.4.5",
     cweId: "CWE-523",
     wstgId: "WSTG-CONF-07",
@@ -184,6 +193,12 @@ const FINDING_STANDARD_MAP: Record<string, WebFindingStandardRef> = {
     cweId: "CWE-942",
     wstgId: "WSTG-CLNT-07",
   },
+  "cors-missing-vary-origin": {
+    owaspTop10: "A05:2021 Security Misconfiguration",
+    owaspAsvs: "ASVS V14.5.3",
+    cweId: "CWE-525",
+    wstgId: "WSTG-CLNT-07",
+  },
   "cache-sensitive-cookie-response": {
     owaspTop10: "A05:2021 Security Misconfiguration",
     owaspAsvs: "ASVS V8.2.1",
@@ -198,25 +213,25 @@ const FINDING_STANDARD_MAP: Record<string, WebFindingStandardRef> = {
   },
   "email-auth-spf-permissive": {
     owaspTop10: "A08:2021 Software and Data Integrity Failures",
-    owaspAsvs: "ASVS V14.4.1",
+    owaspAsvs: "RFC 7208 (SPF)",
     cweId: "CWE-290",
     wstgId: "WSTG-INFO-02",
   },
   "email-auth-spf-missing": {
     owaspTop10: "A08:2021 Software and Data Integrity Failures",
-    owaspAsvs: "ASVS V14.4.1",
+    owaspAsvs: "RFC 7208 (SPF)",
     cweId: "CWE-290",
     wstgId: "WSTG-INFO-02",
   },
   "email-auth-dmarc-missing": {
     owaspTop10: "A08:2021 Software and Data Integrity Failures",
-    owaspAsvs: "ASVS V14.4.1",
+    owaspAsvs: "RFC 7489 (DMARC)",
     cweId: "CWE-290",
     wstgId: "WSTG-INFO-02",
   },
   "email-auth-dmarc-none": {
     owaspTop10: "A08:2021 Software and Data Integrity Failures",
-    owaspAsvs: "ASVS V14.4.1",
+    owaspAsvs: "RFC 7489 (DMARC)",
     cweId: "CWE-290",
     wstgId: "WSTG-INFO-02",
   },
@@ -234,14 +249,13 @@ const FINDING_STANDARD_MAP: Record<string, WebFindingStandardRef> = {
   },
   "exposure-security-txt-missing": {
     owaspTop10: "A05:2021 Security Misconfiguration",
-    owaspAsvs: "ASVS V14.1.1",
+    owaspAsvs: "RFC 9116",
     cweId: "CWE-1059",
     wstgId: "WSTG-INFO-03",
   },
   "exposure-security-txt-found": {
     owaspTop10: "A05:2021 Security Misconfiguration",
-    owaspAsvs: "ASVS V14.1.1",
-    cweId: "CWE-1059",
+    owaspAsvs: "RFC 9116",
     wstgId: "WSTG-INFO-03",
   },
 };
@@ -249,6 +263,16 @@ const FINDING_STANDARD_MAP: Record<string, WebFindingStandardRef> = {
 export function getFindingStandardReference(
   findingId: string,
 ): WebFindingStandardRef {
+  if (findingId.startsWith("header-deprecated-")) {
+    return (
+      FINDING_STANDARD_MAP["header-deprecated-security"] ?? {
+        owaspTop10: "A05:2021 Security Misconfiguration",
+        owaspAsvs: "ASVS V14.4.1",
+        cweId: "CWE-693",
+        wstgId: "WSTG-CONF-07",
+      }
+    );
+  }
   return (
     FINDING_STANDARD_MAP[findingId] ?? {
       owaspTop10: "A05:2021 Security Misconfiguration",
@@ -303,6 +327,17 @@ export function evaluateTlsCipherStrength(
   }
 
   if (upperProto === "TLSV1.3") {
+    if (upperCipher.includes("CCM_8")) {
+      return {
+        strength: "weak",
+        hasForwardSecrecy: true,
+        isAead: true,
+        warnings: [
+          "Cipher TLSv1.3 dengan tag autentikasi 64-bit terpotong (CCM_8) tidak memenuhi standar NIST SP 800-52 Rev. 2.",
+        ],
+        note: `Cipher suite ${cipherName} memakai tag autentikasi pendek (CCM_8); gunakan AES-GCM atau ChaCha20-Poly1305.`,
+      };
+    }
     return {
       strength: "strong",
       hasForwardSecrecy: true,
@@ -356,6 +391,59 @@ export function evaluateTlsCipherStrength(
   };
 }
 
+const OVERLY_BROAD_CSP_TOKENS = new Set([
+  "*",
+  "http:",
+  "https:",
+  "data:",
+  "blob:",
+  "filesystem:",
+]);
+
+/**
+ * Parses a Content-Security-Policy header into a directive -> tokens map (W3C CSP first-directive-wins).
+ */
+export function parseCspDirectives(cspValue: string): Map<string, string[]> {
+  const directives = new Map<string, string[]>();
+  for (const rawPart of cspValue.split(";")) {
+    const trimmed = rawPart.trim();
+    if (!trimmed) continue;
+    const tokens = trimmed.split(/\s+/).filter(Boolean);
+    const name = tokens[0]?.toLowerCase();
+    if (!name || directives.has(name)) continue;
+    directives.set(
+      name,
+      tokens.slice(1).map((token) => token.toLowerCase()),
+    );
+  }
+  return directives;
+}
+
+/**
+ * Returns true only when CSP frame-ancestors is present and strictly restricts embedding (no '*', http:, https:, or plaintext http://).
+ */
+export function isCspFrameAncestorsStrict(cspValue: string | null): boolean {
+  if (!cspValue || !cspValue.trim()) return false;
+  const directives = parseCspDirectives(cspValue);
+  const tokens = directives.get("frame-ancestors");
+  if (!tokens || tokens.length === 0) return false;
+  if (tokens.length === 1 && tokens[0] === "'none'") return true;
+
+  return tokens.every((token) => {
+    if (token === "'self'") return true;
+    if (OVERLY_BROAD_CSP_TOKENS.has(token) || token.startsWith("http://")) {
+      return false;
+    }
+    return /^https:\/\/[^\s*]+$/.test(token);
+  });
+}
+
+function hasOverlyBroadDirectiveToken(tokens: string[]): boolean {
+  return tokens.some(
+    (token) => OVERLY_BROAD_CSP_TOKENS.has(token) || token.startsWith("http://"),
+  );
+}
+
 /**
  * Checks OWASP CSP Cheat Sheet & ASVS V14.4.3 defensive directives when CSP is present.
  */
@@ -368,20 +456,39 @@ export function evaluateCspDirectives(cspValue: string | null): CspDirectiveAudi
     };
   }
 
-  const lower = cspValue.toLowerCase();
-  const hasStrictDefaultNone = /\bdefault-src\s+'none'/.test(lower);
+  const directives = parseCspDirectives(cspValue);
+  const defaultTokens = directives.get("default-src") ?? [];
+  const hasStrictDefaultNone =
+    defaultTokens.length === 1 && defaultTokens[0] === "'none'";
   const missing: string[] = [];
 
-  if (!/\bobject-src\b/.test(lower) && !hasStrictDefaultNone) {
+  const objectTokens = directives.get("object-src");
+  const objectSrcStrict = objectTokens
+    ? objectTokens.length === 1 && objectTokens[0] === "'none'"
+    : hasStrictDefaultNone;
+  if (!objectSrcStrict) {
     missing.push("object-src 'none'");
   }
-  if (!/\bbase-uri\b/.test(lower)) {
+
+  const baseUriTokens = directives.get("base-uri");
+  if (
+    !baseUriTokens ||
+    baseUriTokens.length === 0 ||
+    hasOverlyBroadDirectiveToken(baseUriTokens)
+  ) {
     missing.push("base-uri 'self'");
   }
-  if (!/\bframe-ancestors\b/.test(lower)) {
+
+  if (!isCspFrameAncestorsStrict(cspValue)) {
     missing.push("frame-ancestors 'none'");
   }
-  if (!/\bform-action\b/.test(lower)) {
+
+  const formActionTokens = directives.get("form-action");
+  if (
+    !formActionTokens ||
+    formActionTokens.length === 0 ||
+    hasOverlyBroadDirectiveToken(formActionTokens)
+  ) {
     missing.push("form-action 'self'");
   }
 
@@ -396,7 +503,7 @@ export function evaluateCspDirectives(cspValue: string | null): CspDirectiveAudi
   return {
     present: true,
     missingHardeningDirectives: missing,
-    note: `CSP aktif, namun disarankan menambahkan direktif pengerasan OWASP: ${missing.join(", ")}.`,
+    note: `CSP aktif, namun disarankan menambahkan atau memperketat direktif pengerasan OWASP: ${missing.join(", ")}.`,
   };
 }
 
@@ -450,13 +557,19 @@ export function evaluateDeprecatedHeaders(
   return issues;
 }
 
-export interface CookiePrefixScopeFinding {
-  cookieName: string;
-  issues: string[];
-}
-
 const SESSION_COOKIE_NAME_RE =
   /(?:sess|sid|token|auth|jwt|csrf|xsrf|login|account|id_token)/i;
+
+const CLIENT_READABLE_COOKIE_NAME_RE =
+  /^(?:(?:__host-|__secure-)?(?:xsrf|csrf)[_-]?token|theme|locale|lang|language|timezone|tz|consent|cookie[_-]?consent|_ga|_gid|_gat)$/i;
+
+export function isLikelySessionCookieName(cookieName: string): boolean {
+  return SESSION_COOKIE_NAME_RE.test(cookieName);
+}
+
+export function isExpectedClientReadableCookie(cookieName: string): boolean {
+  return CLIENT_READABLE_COOKIE_NAME_RE.test(cookieName.trim());
+}
 
 /**
  * Evaluates OWASP ASVS V3.4.4 / V3.4.5 cookie prefix (__Host- / __Secure-) and broad Domain scope.
@@ -511,6 +624,7 @@ export function buildOwaspComplianceSummary(params: {
   corsAudit: CorsConfigurationAudit;
   browserIsolation: BrowserIsolationAndCacheAudit;
   cookieAudit: CookieSecurityCheck[];
+  cookiePrefixFindings?: CookiePrefixScopeFinding[];
   htmlAudit: HtmlSecurityAudit;
   emailAuthPosture: EmailAuthPosture;
   caaAudit: DnsCaaAudit;
@@ -564,11 +678,16 @@ export function buildOwaspComplianceSummary(params: {
   const a08Percent = Math.round((a08Passed / a08Checks.length) * 100);
 
   // 4. OWASP ASVS V3 Session & Cookie Protection
+  const hasCookiesObserved = params.cookieAudit.length > 0;
   const cookiesAllSecure = params.cookieAudit.every((c) => c.status === "pass");
-  const asvsV3Checks = [
-    cookiesAllSecure,
-    !params.browserIsolation.sensitiveCacheWarning,
-  ];
+  const cookiePrefixClean = (params.cookiePrefixFindings ?? []).length === 0;
+  const asvsV3Checks = hasCookiesObserved
+    ? [
+        cookiesAllSecure,
+        cookiePrefixClean,
+        !params.browserIsolation.sensitiveCacheWarning,
+      ]
+    : [!params.browserIsolation.sensitiveCacheWarning];
   const asvsV3Passed = asvsV3Checks.filter(Boolean).length;
   const asvsV3Percent = Math.round((asvsV3Passed / asvsV3Checks.length) * 100);
 
@@ -620,10 +739,9 @@ export function buildOwaspComplianceSummary(params: {
       total: asvsV3Checks.length,
       percent: asvsV3Percent,
       status: toStatus(asvsV3Percent),
-      summary:
-        params.cookieAudit.length === 0
-          ? "Respons tidak menetapkan cookie sesi dan cache respons aman."
-          : "Flag Secure, HttpOnly, SameSite, prefix cookie sensitif, dan proteksi Cache-Control.",
+      summary: hasCookiesObserved
+        ? "Flag Secure, HttpOnly, SameSite, prefix __Host-/__Secure- & scope cookie sesi, serta Cache-Control."
+        : "Respons tidak menetapkan cookie sesi; kontrol flag cookie tidak dapat diobservasi secara pasif, Cache-Control diperiksa.",
     },
     {
       id: "a10_ssrf_guard",
@@ -638,10 +756,13 @@ export function buildOwaspComplianceSummary(params: {
     },
   ];
 
-  // Overall passive compliance averages the 4 target-dependent security pillars.
-  const targetPillars = pillars.slice(0, 4);
+  // Avoid inflating overall compliance when no session cookies were observed on the response.
+  const scoredTargetPillars = hasCookiesObserved
+    ? pillars.slice(0, 4)
+    : pillars.slice(0, 3);
   const overallPercent = Math.round(
-    targetPillars.reduce((sum, p) => sum + p.percent, 0) / targetPillars.length,
+    scoredTargetPillars.reduce((sum, p) => sum + p.percent, 0) /
+      scoredTargetPillars.length,
   );
 
   return {

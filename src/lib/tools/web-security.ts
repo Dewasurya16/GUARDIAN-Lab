@@ -1,4 +1,5 @@
 import dns from "node:dns/promises";
+import net from "node:net";
 import tls from "node:tls";
 import { z } from "zod";
 import type {
@@ -28,6 +29,7 @@ import {
   isBlockedIpAddress,
   isReservedHostname,
   normalizeWebTargetUrl,
+  stripHostBrackets,
   type DnsLookupFn,
 } from "@/lib/tools/ssrf-guard";
 import { generateWebRemediationSnippets } from "@/lib/tools/web-remediation-snippets";
@@ -38,6 +40,10 @@ import {
   evaluateCspDirectives,
   evaluateDeprecatedHeaders,
   evaluateTlsCipherStrength,
+  isCspFrameAncestorsStrict,
+  isExpectedClientReadableCookie,
+  isLikelySessionCookieName,
+  parseCspDirectives,
   type CookiePrefixScopeFinding,
 } from "@/lib/tools/web-security-standards";
 
@@ -115,6 +121,7 @@ export interface WebSecurityScanReport {
   informationLeakHeaders: string[];
   detectedTechnologies: DetectedTechnology[];
   cookieAudit: CookieSecurityCheck[];
+  cookiePrefixFindings?: CookiePrefixScopeFinding[];
   corsAudit: CorsConfigurationAudit;
   browserIsolation: BrowserIsolationAndCacheAudit;
   htmlAudit: HtmlSecurityAudit;
@@ -233,15 +240,53 @@ function evaluateHeaderQuality(
           recommendation,
         };
       }
-      const lower = value.toLowerCase();
+      const directives = parseCspDirectives(value);
+      const scriptSrcElem = directives.get("script-src-elem");
+      const scriptSrc = directives.get("script-src");
+      const defaultSrc = directives.get("default-src");
+      const effectiveScriptDirectives: Array<{ name: string; tokens: string[] }> = [];
+      if (scriptSrcElem) {
+        effectiveScriptDirectives.push({ name: "script-src-elem", tokens: scriptSrcElem });
+      }
+      if (scriptSrc) {
+        effectiveScriptDirectives.push({ name: "script-src", tokens: scriptSrc });
+      }
+      if (effectiveScriptDirectives.length === 0 && defaultSrc) {
+        effectiveScriptDirectives.push({ name: "default-src", tokens: defaultSrc });
+      }
+
+      const evalTokens = scriptSrc ?? defaultSrc ?? [];
       const weakSignals: string[] = [];
-      if (lower.includes("'unsafe-eval'")) weakSignals.push("mengizinkan 'unsafe-eval'");
-      if (/(?:default-src|script-src)[^;]*(?:^|\s)\*(?:\s|;|$)/.test(lower)) {
+      if (
+        evalTokens.includes("'unsafe-eval'") ||
+        Boolean(scriptSrcElem?.includes("'unsafe-eval'"))
+      ) {
+        weakSignals.push("mengizinkan 'unsafe-eval'");
+      }
+      if (effectiveScriptDirectives.some((dir) => dir.tokens.includes("*"))) {
         weakSignals.push("memakai wildcard '*' pada sumber skrip");
       }
-      if (/script-src[^;]*'unsafe-inline'/.test(lower)) {
-        weakSignals.push("mengizinkan 'unsafe-inline' pada script-src");
+      const unsafeInlineDir = effectiveScriptDirectives.find((dir) => {
+        if (!dir.tokens.includes("'unsafe-inline'")) return false;
+        const hasNonceOrHash = dir.tokens.some((token) =>
+          /^'(?:nonce-|sha(?:256|384|512)-)/.test(token),
+        );
+        return !hasNonceOrHash;
+      });
+      if (unsafeInlineDir) {
+        weakSignals.push(`mengizinkan 'unsafe-inline' pada ${unsafeInlineDir.name}`);
       }
+      if (effectiveScriptDirectives.some((dir) => dir.tokens.includes("data:"))) {
+        weakSignals.push("mengizinkan skema data: pada sumber skrip");
+      }
+      if (
+        effectiveScriptDirectives.some((dir) =>
+          dir.tokens.some((token) => token === "http:" || token.startsWith("http://")),
+        )
+      ) {
+        weakSignals.push("mengizinkan sumber skrip HTTP tidak terenkripsi");
+      }
+
       if (weakSignals.length > 0) {
         return {
           header: headerName,
@@ -267,9 +312,7 @@ function evaluateHeaderQuality(
     case "x-frame-options": {
       const recommendation =
         "Tambahkan X-Frame-Options: DENY atau frame-ancestors pada CSP untuk mencegah clickjacking.";
-      const hasCspFrameAncestors = Boolean(
-        cspValue && /frame-ancestors\s+('none'|'self')/i.test(cspValue),
-      );
+      const hasCspFrameAncestors = isCspFrameAncestorsStrict(cspValue);
       if (!value) {
         if (hasCspFrameAncestors) {
           return {
@@ -402,6 +445,33 @@ function evaluateHeaderQuality(
   }
 }
 
+export function splitCombinedSetCookieHeader(combined: string): string[] {
+  const result: string[] = [];
+  let start = 0;
+  let inExpiresDate = false;
+
+  for (let i = 0; i < combined.length; i += 1) {
+    if (combined.slice(i, i + 8).toLowerCase() === "expires=") {
+      inExpiresDate = true;
+    } else if (inExpiresDate && combined[i] === ";") {
+      inExpiresDate = false;
+    } else if (combined[i] === ",") {
+      if (inExpiresDate) {
+        // IMF-fixdate contains a single comma right after the weekday (e.g. "Thu, 01 Jan 1970").
+        inExpiresDate = false;
+        continue;
+      }
+      const candidate = combined.slice(start, i).trim();
+      if (candidate) result.push(candidate);
+      start = i + 1;
+    }
+  }
+
+  const tail = combined.slice(start).trim();
+  if (tail) result.push(tail);
+  return result;
+}
+
 function extractSetCookieHeaders(headers: Headers): string[] {
   const withGetSetCookie = headers as Headers & { getSetCookie?: () => string[] };
   if (typeof withGetSetCookie.getSetCookie === "function") {
@@ -409,7 +479,7 @@ function extractSetCookieHeaders(headers: Headers): string[] {
     if (list.length > 0) return list;
   }
   const single = headers.get("set-cookie");
-  return single ? [single] : [];
+  return single ? splitCombinedSetCookieHeader(single) : [];
 }
 
 function auditCookies(rawSetCookies: string[]): CookieSecurityCheck[] {
@@ -427,9 +497,14 @@ function auditCookies(rawSetCookies: string[]): CookieSecurityCheck[] {
     const sameSiteAttr = attrs.find((a) => /^samesite\s*=/i.test(a));
     const sameSite = sameSiteAttr ? sameSiteAttr.split("=")[1]?.trim() ?? null : null;
 
+    const isClientReadable = isExpectedClientReadableCookie(namePart);
+    const isSessionCookie = isLikelySessionCookieName(namePart) && !isClientReadable;
+
     const issues: string[] = [];
     if (!secure) issues.push("Atribut Secure belum aktif (cookie berisiko terkirim lewat HTTP).");
-    if (!httpOnly) issues.push("Atribut HttpOnly belum aktif (cookie dapat dibaca skrip XSS).");
+    if (!httpOnly && !isClientReadable) {
+      issues.push("Atribut HttpOnly belum aktif (cookie dapat dibaca skrip XSS).");
+    }
     if (!sameSite) {
       issues.push("Atribut SameSite belum diatur (disarankan Lax atau Strict untuk mitigasi CSRF).");
     } else if (sameSite.toLowerCase() === "none" && !secure) {
@@ -437,13 +512,18 @@ function auditCookies(rawSetCookies: string[]): CookieSecurityCheck[] {
     }
 
     const status: CookieSecurityCheck["status"] =
-      !secure && !httpOnly ? "fail" : issues.length > 0 ? "warn" : "pass";
+      !secure && !httpOnly && !isClientReadable
+        ? "fail"
+        : issues.length > 0
+          ? "warn"
+          : "pass";
 
     return {
       name: namePart,
       secure,
       httpOnly,
       sameSite,
+      isSessionCookie,
       issues,
       status,
     };
@@ -451,6 +531,48 @@ function auditCookies(rawSetCookies: string[]): CookieSecurityCheck[] {
 }
 
 const SYNTHETIC_CORS_PROBE_ORIGIN = "https://cors-probe.guardians.invalid";
+
+function hasVaryOrigin(varyHeader: string | null | undefined): boolean {
+  if (!varyHeader) return false;
+  return varyHeader.split(",").some((token) => {
+    const normalized = token.trim().toLowerCase();
+    return normalized === "origin" || normalized === "*";
+  });
+}
+
+async function sendSingleCorsProbe(
+  finalUrl: string,
+  fetchImpl: typeof fetch,
+  originHeader: string,
+  timeoutMs: number,
+): Promise<{ allowOrigin: string | null; allowCredentials: boolean; varyOrigin: boolean } | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), Math.min(timeoutMs, 2_500));
+  try {
+    const res = await fetchImpl(finalUrl, {
+      method: "GET",
+      redirect: "manual",
+      signal: controller.signal,
+      headers: {
+        origin: originHeader,
+        "user-agent": "GUARDIANS-WebSecurity-PassiveAudit/1.0",
+      },
+    });
+    void res.body?.cancel?.();
+
+    const allowOrigin = res.headers.get("access-control-allow-origin")?.trim() ?? null;
+    const allowCredentials =
+      (res.headers.get("access-control-allow-credentials") ?? "")
+        .trim()
+        .toLowerCase() === "true";
+    const varyOrigin = hasVaryOrigin(res.headers.get("vary"));
+    return { allowOrigin, allowCredentials, varyOrigin };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 async function probePassiveReflectedCors(
   finalUrl: string,
@@ -467,84 +589,93 @@ async function probePassiveReflectedCors(
     };
   }
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), Math.min(timeoutMs, 3_000));
-  try {
-    const res = await fetchImpl(finalUrl, {
-      method: "GET",
-      redirect: "manual",
-      signal: controller.signal,
-      headers: {
-        origin: SYNTHETIC_CORS_PROBE_ORIGIN,
-        "user-agent": "GUARDIANS-WebSecurity-PassiveAudit/1.0",
-      },
-    });
-    void res.body?.cancel?.();
-
-    const probedOrigin = res.headers.get("access-control-allow-origin")?.trim() ?? null;
-    const probedCreds =
-      (res.headers.get("access-control-allow-credentials") ?? "")
-        .trim()
-        .toLowerCase() === "true";
-
-    const reflectedArbitraryOrigin =
-      probedOrigin?.toLowerCase() === SYNTHETIC_CORS_PROBE_ORIGIN;
-    const allowsNullOrigin =
-      probedOrigin?.toLowerCase() === "null" ||
-      baseCors.allowOrigin?.trim().toLowerCase() === "null";
-
-    if (reflectedArbitraryOrigin && probedCreds) {
-      return {
-        allowOrigin: probedOrigin,
-        allowCredentials: true,
-        reflectedOriginTested: true,
-        reflectedArbitraryOrigin: true,
-        allowsNullOrigin,
-        status: "fail",
-        note: "CORS memantulkan sembarang Origin eksternal disertai Access-Control-Allow-Credentials: true (celah kritis OWASP WSTG-CLNT-07).",
-      };
-    }
-
-    if (reflectedArbitraryOrigin) {
-      return {
-        allowOrigin: probedOrigin,
-        allowCredentials: false,
-        reflectedOriginTested: true,
-        reflectedArbitraryOrigin: true,
-        allowsNullOrigin,
-        status: "warn",
-        note: "Server memantulkan sembarang header Origin secara dinamis. Pastikan whitelist origin divalidasi ketat di server.",
-      };
-    }
-
-    if (allowsNullOrigin) {
-      return {
-        allowOrigin: "null",
-        allowCredentials: probedCreds || baseCors.allowCredentials,
-        reflectedOriginTested: true,
-        reflectedArbitraryOrigin: false,
-        allowsNullOrigin: true,
-        status: probedCreds || baseCors.allowCredentials ? "fail" : "warn",
-        note: "Header Access-Control-Allow-Origin: null dapat dimanfaatkan melalui sandboxed iframe lintas origin.",
-      };
-    }
-
-    return {
-      ...baseCors,
-      reflectedOriginTested: true,
-      reflectedArbitraryOrigin: false,
-      allowsNullOrigin: false,
-    };
-  } catch {
+  const arbitraryProbe = await sendSingleCorsProbe(
+    finalUrl,
+    fetchImpl,
+    SYNTHETIC_CORS_PROBE_ORIGIN,
+    timeoutMs,
+  );
+  if (!arbitraryProbe) {
     return {
       ...baseCors,
       reflectedOriginTested: false,
       reflectedArbitraryOrigin: false,
       allowsNullOrigin: baseCors.allowOrigin?.trim().toLowerCase() === "null",
     };
-  } finally {
-    clearTimeout(timer);
   }
+
+  const reflectedArbitraryOrigin =
+    arbitraryProbe.allowOrigin?.toLowerCase() === SYNTHETIC_CORS_PROBE_ORIGIN;
+
+  if (reflectedArbitraryOrigin && arbitraryProbe.allowCredentials) {
+    return {
+      allowOrigin: arbitraryProbe.allowOrigin,
+      allowCredentials: true,
+      reflectedOriginTested: true,
+      reflectedArbitraryOrigin: true,
+      allowsNullOrigin: false,
+      varyOrigin: arbitraryProbe.varyOrigin,
+      missingVaryOrigin: !arbitraryProbe.varyOrigin,
+      status: "fail",
+      note: "CORS memantulkan sembarang Origin eksternal disertai Access-Control-Allow-Credentials: true (celah kritis OWASP WSTG-CLNT-07).",
+    };
+  }
+
+  if (reflectedArbitraryOrigin) {
+    return {
+      allowOrigin: arbitraryProbe.allowOrigin,
+      allowCredentials: false,
+      reflectedOriginTested: true,
+      reflectedArbitraryOrigin: true,
+      allowsNullOrigin: false,
+      varyOrigin: arbitraryProbe.varyOrigin,
+      missingVaryOrigin: !arbitraryProbe.varyOrigin,
+      status: "warn",
+      note: "Server memantulkan sembarang header Origin secara dinamis. Pastikan whitelist origin divalidasi ketat di server.",
+    };
+  }
+
+  // Probe 2: OWASP WSTG-CLNT-07 Origin: null reflection test (sandboxed iframe bypass).
+  let allowsNullOrigin =
+    arbitraryProbe.allowOrigin?.toLowerCase() === "null" ||
+    baseCors.allowOrigin?.trim().toLowerCase() === "null";
+  let nullProbeCreds = arbitraryProbe.allowCredentials || baseCors.allowCredentials;
+  let nullProbeVaryOrigin =
+    arbitraryProbe.allowOrigin?.toLowerCase() === "null"
+      ? arbitraryProbe.varyOrigin
+      : Boolean(baseCors.varyOrigin);
+
+  if (!allowsNullOrigin) {
+    const nullProbe = await sendSingleCorsProbe(finalUrl, fetchImpl, "null", timeoutMs);
+    if (nullProbe?.allowOrigin?.toLowerCase() === "null") {
+      allowsNullOrigin = true;
+      nullProbeCreds = nullProbe.allowCredentials;
+      nullProbeVaryOrigin = nullProbe.varyOrigin;
+    }
+  }
+
+  if (allowsNullOrigin) {
+    return {
+      allowOrigin: "null",
+      allowCredentials: nullProbeCreds,
+      reflectedOriginTested: true,
+      reflectedArbitraryOrigin: false,
+      allowsNullOrigin: true,
+      varyOrigin: nullProbeVaryOrigin,
+      missingVaryOrigin: !nullProbeVaryOrigin,
+      status: nullProbeCreds ? "fail" : "warn",
+      note: nullProbeCreds
+        ? "Server menerima Origin: null bersama Access-Control-Allow-Credentials: true (celah kritis bypass sandboxed iframe OWASP WSTG-CLNT-07)."
+        : "Header Access-Control-Allow-Origin: null dapat dimanfaatkan melalui sandboxed iframe lintas origin.",
+    };
+  }
+
+  return {
+    ...baseCors,
+    reflectedOriginTested: true,
+    reflectedArbitraryOrigin: false,
+    allowsNullOrigin: false,
+  };
 }
 
 function auditCorsHeaders(responseHeaders: Map<string, string>): CorsConfigurationAudit {
@@ -552,11 +683,15 @@ function auditCorsHeaders(responseHeaders: Map<string, string>): CorsConfigurati
   const allowCredentials =
     (responseHeaders.get("access-control-allow-credentials") ?? "").trim().toLowerCase() ===
     "true";
+  const varyOrigin = hasVaryOrigin(responseHeaders.get("vary"));
+  const missingVaryOrigin = Boolean(allowOrigin && allowOrigin !== "*" && !varyOrigin);
 
   if (allowOrigin === "*" && allowCredentials) {
     return {
       allowOrigin,
       allowCredentials,
+      varyOrigin,
+      missingVaryOrigin: false,
       status: "fail",
       note: "Konfigurasi CORS berbahaya: wildcard '*' dikombinasikan dengan Allow-Credentials: true.",
     };
@@ -565,6 +700,8 @@ function auditCorsHeaders(responseHeaders: Map<string, string>): CorsConfigurati
     return {
       allowOrigin,
       allowCredentials,
+      varyOrigin,
+      missingVaryOrigin: false,
       status: "warn",
       note: "CORS mengizinkan seluruh origin ('*'). Pastikan endpoint ini memang publik dan tidak memuat data sensitif.",
     };
@@ -573,13 +710,19 @@ function auditCorsHeaders(responseHeaders: Map<string, string>): CorsConfigurati
     return {
       allowOrigin,
       allowCredentials,
+      varyOrigin,
+      missingVaryOrigin,
       status: "pass",
-      note: `CORS dibatasi ke origin spesifik (${allowOrigin}).`,
+      note: missingVaryOrigin
+        ? `CORS dibatasi ke origin spesifik (${allowOrigin}), tetapi header Vary: Origin belum disetel.`
+        : `CORS dibatasi ke origin spesifik (${allowOrigin}).`,
     };
   }
   return {
     allowOrigin: null,
     allowCredentials: false,
+    varyOrigin,
+    missingVaryOrigin: false,
     status: "pass",
     note: "Tidak ada header CORS permisif (mengikuti Same-Origin Policy default browser).",
   };
@@ -1045,20 +1188,53 @@ function parseValidDateOrNull(raw: string | undefined): Date | null {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
+export function buildSafeTlsConnectOptions(
+  rawHost: string,
+  port: number,
+  pinnedPublicIp: string,
+): tls.ConnectionOptions {
+  const cleanHost = stripHostBrackets(rawHost);
+  const isIpTarget = net.isIP(cleanHost) !== 0;
+
+  // RFC 6066 prohibits IP literals in TLS SNI; pin TCP target to the SSRF-validated IP to prevent DNS rebinding.
+  return {
+    host: pinnedPublicIp,
+    port,
+    ...(isIpTarget ? {} : { servername: cleanHost }),
+    rejectUnauthorized: false,
+  };
+}
+
 async function defaultInspectTls(
   host: string,
   port: number,
   timeoutMs = 6_000,
+  dnsLookupImpl?: DnsLookupFn,
 ): Promise<TlsInspectionResult> {
   const safeTimeout = clampScanTimeoutMs(timeoutMs);
+  let pinnedIp: string;
+  try {
+    const resolvedIps = await assertSafePublicHost(host, dnsLookupImpl);
+    pinnedIp = resolvedIps[0] ?? stripHostBrackets(host);
+  } catch (err) {
+    return {
+      inspected: false,
+      protocol: null,
+      subjectCn: null,
+      issuer: null,
+      validFrom: null,
+      validTo: null,
+      daysRemaining: null,
+      isExpired: false,
+      authorized: false,
+      validStatus: "error",
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+
   return new Promise((resolve) => {
     const socket = tls.connect(
-      {
-        host,
-        port,
-        servername: host,
-        rejectUnauthorized: false,
-      },
+      buildSafeTlsConnectOptions(host, port, pinnedIp),
       () => {
         try {
           const cert = socket.getPeerCertificate();
@@ -1180,6 +1356,7 @@ async function defaultInspectTls(
     });
 
     socket.on("error", (err) => {
+      socket.destroy();
       resolve({
         inspected: true,
         protocol: null,
@@ -1430,9 +1607,15 @@ async function queryUrlscanSearch(
 function buildCategoryScores(params: {
   isHttps: boolean;
   tls: TlsInspectionResult;
+  tlsCipherAudit: TlsCipherAudit;
+  httpToHttpsCheck: HttpToHttpsRedirectCheck;
   headers: SecurityHeaderCheck[];
+  cspDirectiveAudit: CspDirectiveAudit;
+  deprecatedHeaders: DeprecatedHeaderFinding[];
   cookieAudit: CookieSecurityCheck[];
+  cookiePrefixFindings: CookiePrefixScopeFinding[];
   corsAudit: CorsConfigurationAudit;
+  browserIsolation: BrowserIsolationAndCacheAudit;
   htmlAudit: HtmlSecurityAudit;
   emailAuthPosture: EmailAuthPosture;
 }): CategoryScoreItem[] {
@@ -1443,10 +1626,18 @@ function buildCategoryScores(params: {
   let tlsScore = 100;
   if (!params.isHttps) tlsScore = 0;
   else {
+    if (params.tls.error) tlsScore -= 45;
     if (params.tls.isExpired) tlsScore -= 60;
     if (params.tls.authorized === false && !params.tls.error) tlsScore -= 40;
-    if (params.tls.protocol === "TLSv1" || params.tls.protocol === "TLSv1.1") tlsScore -= 40;
+    if (params.tls.protocol === "TLSv1" || params.tls.protocol === "TLSv1.1") {
+      tlsScore -= 40;
+    } else if (params.tlsCipherAudit.strength === "weak") {
+      tlsScore -= 20;
+    }
     if (params.tls.daysRemaining !== null && params.tls.daysRemaining >= 0 && params.tls.daysRemaining <= 21) {
+      tlsScore -= 15;
+    }
+    if (params.httpToHttpsCheck.status === "not_enforced") {
       tlsScore -= 15;
     }
   }
@@ -1458,15 +1649,27 @@ function buildCategoryScores(params: {
     if (h.status === "fail") headersScore -= 20;
     if (h.status === "warn") headersScore -= 10;
   }
+  if (
+    params.cspDirectiveAudit.present &&
+    params.cspDirectiveAudit.missingHardeningDirectives.length > 0
+  ) {
+    headersScore -= Math.min(12, params.cspDirectiveAudit.missingHardeningDirectives.length * 3);
+  }
+  if (params.deprecatedHeaders.length > 0) {
+    headersScore -= Math.min(10, params.deprecatedHeaders.length * 5);
+  }
   headersScore = Math.max(0, Math.min(100, headersScore));
 
   // 3. Cookies & CORS
   let cookieCorsScore = 100;
   if (params.corsAudit.status === "fail") cookieCorsScore -= 50;
   else if (params.corsAudit.status === "warn") cookieCorsScore -= 20;
+  if (params.corsAudit.missingVaryOrigin) cookieCorsScore -= 5;
   const failCookies = params.cookieAudit.filter((c) => c.status === "fail").length;
   const warnCookies = params.cookieAudit.filter((c) => c.status === "warn").length;
   cookieCorsScore -= failCookies * 30 + warnCookies * 15;
+  if (params.cookiePrefixFindings.length > 0) cookieCorsScore -= 10;
+  if (params.browserIsolation.sensitiveCacheWarning) cookieCorsScore -= 10;
   cookieCorsScore = Math.max(0, Math.min(100, cookieCorsScore));
 
   // 4. HTML & Mixed Content
@@ -1531,7 +1734,18 @@ function buildFindings(params: {
       remediation: "Pasang sertifikat SSL/TLS valid dan aktifkan pengalihan 301 dari HTTP ke HTTPS.",
     });
   } else {
-    if (params.tls.isExpired) {
+    if (params.tls.error) {
+      findings.push({
+        id: "tls-inspection-error",
+        title: "Inspeksi Sertifikat SSL/TLS Tidak Dapat Diverifikasi",
+        category: "tls",
+        severity: "Medium",
+        summary: "Handshake TLS gagal diselesaikan sehingga validitas sertifikat dan cipher suite belum terverifikasi.",
+        technicalDetail: params.tls.error,
+        evidence: `TLS inspector error: ${params.tls.error}`,
+        remediation: "Pastikan port HTTPS target merespons handshake TLS 1.2/1.3 dengan rantai sertifikat lengkap.",
+      });
+    } else if (params.tls.isExpired) {
       findings.push({
         id: "tls-expired",
         title: "Sertifikat SSL/TLS Sudah Kedaluwarsa",
@@ -1652,7 +1866,7 @@ function buildFindings(params: {
 
   for (const dep of params.deprecatedHeaders) {
     findings.push({
-      id: "header-deprecated-security",
+      id: `header-deprecated-${dep.header}`,
       title: `Header Keamanan Usang Terdeteksi (${dep.header})`,
       category: "headers",
       severity: "Low",
@@ -1796,14 +2010,19 @@ function buildFindings(params: {
   } else if (params.corsAudit.allowsNullOrigin) {
     findings.push({
       id: "cors-null-origin",
-      title: "CORS Mengizinkan Origin 'null'",
+      title: params.corsAudit.allowCredentials
+        ? "CORS Mengizinkan Origin 'null' Dengan Allow-Credentials: true"
+        : "CORS Mengizinkan Origin 'null'",
       category: "cookies_cors",
-      severity: params.corsAudit.allowCredentials ? "High" : "Medium",
+      severity: params.corsAudit.allowCredentials ? "Critical" : "Medium",
       summary: params.corsAudit.note,
       technicalDetail:
-        "Origin 'null' dapat dipalsukan lewat iframe sandboxed atau redirect lokal sehingga membahayakan isolasi data.",
+        "Origin 'null' dapat dipalsukan lewat iframe sandboxed atau redirect lokal sehingga membahayakan isolasi data terautentikasi (OWASP WSTG-CLNT-07).",
       evidence: `Access-Control-Allow-Origin: null | Allow-Credentials: ${params.corsAudit.allowCredentials}`,
       remediation: "Tolak Origin 'null' dan terapkan whitelist origin HTTPS yang eksplisit.",
+      owaspTop10: params.corsAudit.allowCredentials
+        ? "A01:2021 Broken Access Control"
+        : undefined,
     });
   } else if (params.corsAudit.status === "fail") {
     findings.push({
@@ -1830,6 +2049,21 @@ function buildFindings(params: {
       technicalDetail: "Semua domain luar diizinkan membaca respons halaman/endpoint ini melalui browser.",
       evidence: `Access-Control-Allow-Origin: ${params.corsAudit.allowOrigin}`,
       remediation: "Batasi header Access-Control-Allow-Origin ke domain tepercaya apabila endpoint memuat data non-publik.",
+    });
+  }
+
+  if (params.corsAudit.missingVaryOrigin) {
+    findings.push({
+      id: "cors-missing-vary-origin",
+      title: "Header Vary: Origin Belum Disetel pada Respons CORS Dinamis",
+      category: "cookies_cors",
+      severity: "Low",
+      summary:
+        "Server mengembalikan Access-Control-Allow-Origin spesifik/dinamis tanpa header Vary: Origin.",
+      technicalDetail:
+        "Tanpa Vary: Origin, proxy atau CDN dapat menyimpan respons CORS untuk satu origin lalu menyajikannya ke origin lain (risiko cache poisoning / CWE-525).",
+      evidence: `Access-Control-Allow-Origin: ${params.corsAudit.allowOrigin ?? "-"} | Vary: Origin tidak ditemukan`,
+      remediation: "Tambahkan header Vary: Origin setiap kali server mengeluarkan Access-Control-Allow-Origin non-wildcard.",
     });
   }
 
@@ -2015,7 +2249,8 @@ export async function runWebSecurityScan(
     deps.dnsCaaLookupImpl ?? ((h: string) => dns.resolveCaa(h));
   const tlsInspectImpl =
     deps.tlsInspectImpl ??
-    ((h: string, p: number) => defaultInspectTls(h, p, Math.min(timeoutMs, 6_000)));
+    ((h: string, p: number) =>
+      defaultInspectTls(h, p, Math.min(timeoutMs, 6_000), dnsLookupImpl));
   const urlscanApiKey = deps.urlscanApiKey ?? process.env.URLSCAN_API_KEY?.trim();
 
   const sourcesUsed = [
@@ -2238,7 +2473,14 @@ export async function runWebSecurityScan(
   }
   if (informationLeakHeaders.length > 0) score -= 5;
   if (deprecatedHeaders.length > 0) score -= 3;
-  if (corsAudit.status === "fail") score -= 12;
+  if (
+    (corsAudit.reflectedArbitraryOrigin || corsAudit.allowsNullOrigin) &&
+    corsAudit.allowCredentials
+  ) {
+    score -= 25;
+  } else if (corsAudit.status === "fail") {
+    score -= 12;
+  }
   const insecureCookies = cookieAudit.filter((c) => c.status !== "pass");
   if (insecureCookies.length > 0) {
     score -= insecureCookies.some((c) => c.status === "fail") ? 8 : 4;
@@ -2247,25 +2489,19 @@ export async function runWebSecurityScan(
   if (htmlAudit.insecureFormActions.length > 0) score -= 10;
   if (browserIsolation.sensitiveCacheWarning) score -= 4;
   if (emailAuthPosture.spf.status === "fail") score -= 6;
-  score = Math.max(0, Math.min(100, score));
-
-  const grade: WebSecurityScanReport["grade"] =
-    score >= 90
-      ? "A"
-      : score >= 75
-        ? "B"
-        : score >= 60
-          ? "C"
-          : score >= 40
-            ? "D"
-            : "F";
 
   const categoryScores = buildCategoryScores({
     isHttps,
     tls: tlsResult,
+    tlsCipherAudit,
+    httpToHttpsCheck,
     headers,
+    cspDirectiveAudit,
+    deprecatedHeaders,
     cookieAudit,
+    cookiePrefixFindings,
     corsAudit,
+    browserIsolation,
     htmlAudit,
     emailAuthPosture,
   });
@@ -2289,6 +2525,23 @@ export async function runWebSecurityScan(
     publicFiles: { robotsTxt, securityTxt },
   });
 
+  // OWASP risk-based grade cap: a target with any active Critical finding cannot receive Grade A, B, or C.
+  if (findings.some((f) => f.severity === "Critical")) {
+    score = Math.min(score, 59);
+  }
+  score = Math.max(0, Math.min(100, score));
+
+  const grade: WebSecurityScanReport["grade"] =
+    score >= 90
+      ? "A"
+      : score >= 75
+        ? "B"
+        : score >= 60
+          ? "C"
+          : score >= 40
+            ? "D"
+            : "F";
+
   const owaspCompliance = buildOwaspComplianceSummary({
     isHttps,
     tlsExpired: tlsResult.isExpired,
@@ -2303,6 +2556,7 @@ export async function runWebSecurityScan(
     corsAudit,
     browserIsolation,
     cookieAudit,
+    cookiePrefixFindings,
     htmlAudit,
     emailAuthPosture,
     caaAudit,
@@ -2345,6 +2599,7 @@ export async function runWebSecurityScan(
     hasHtmlMixedContent:
       htmlAudit.mixedContentUrls.length > 0 || htmlAudit.insecureFormActions.length > 0,
     sensitiveCacheWarning: browserIsolation.sensitiveCacheWarning,
+    missingCrossOriginIsolation: !browserIsolation.coop && !browserIsolation.corp,
   });
 
   return {
@@ -2359,6 +2614,7 @@ export async function runWebSecurityScan(
     informationLeakHeaders,
     detectedTechnologies,
     cookieAudit,
+    cookiePrefixFindings,
     corsAudit,
     browserIsolation,
     htmlAudit,

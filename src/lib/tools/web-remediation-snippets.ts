@@ -21,6 +21,7 @@ export interface SnippetGenerationInput {
   emailAuthMissing?: string[];
   hasHtmlMixedContent?: boolean;
   sensitiveCacheWarning?: boolean;
+  missingCrossOriginIsolation?: boolean;
 }
 
 const RECOMMENDED_HEADER_VALUES: Record<string, { label: string; value: string }> = {
@@ -31,7 +32,7 @@ const RECOMMENDED_HEADER_VALUES: Record<string, { label: string; value: string }
   "content-security-policy": {
     label: "Content-Security-Policy",
     value:
-      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; upgrade-insecure-requests",
+      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests",
   },
   "x-frame-options": {
     label: "X-Frame-Options",
@@ -143,6 +144,19 @@ export function generateWebRemediationSnippets(
       "Tambahkan header Cache-Control: private, no-store pada halaman yang mengirim Set-Cookie agar sesi tidak tersimpan di proxy/CDN bersama.",
     );
   }
+  if (input.missingCrossOriginIsolation) {
+    summaryNotes.push(
+      "Aktifkan Cross-Origin-Opener-Policy: same-origin dan Cross-Origin-Resource-Policy: same-origin untuk isolasi lintas-origin modern.",
+    );
+  }
+
+  const extraHardeningHeaders: Array<{ label: string; value: string }> = [];
+  if (input.missingCrossOriginIsolation) {
+    extraHardeningHeaders.push(
+      { label: "Cross-Origin-Opener-Policy", value: "same-origin" },
+      { label: "Cross-Origin-Resource-Policy", value: "same-origin" },
+    );
+  }
 
   // --- Nginx snippet ---
   const nginxLines: string[] = [];
@@ -161,8 +175,13 @@ export function generateWebRemediationSnippets(
     "    listen 443 ssl http2;",
     `    server_name ${safeHost};`,
     "    ssl_protocols TLSv1.2 TLSv1.3;",
-    "    ssl_prefer_server_ciphers off;",
   );
+  if (input.tlsWeakCipher) {
+    nginxLines.push(
+      '    ssl_ciphers "ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305";',
+    );
+  }
+  nginxLines.push("    ssl_prefer_server_ciphers off;");
   if (hasLeak || headersToFix.length > 0) {
     nginxLines.push(
       "    server_tokens off;",
@@ -179,7 +198,7 @@ export function generateWebRemediationSnippets(
     nginxLines.push('    add_header X-XSS-Protection "0" always;');
   }
   nginxLines.push("");
-  for (const h of effectiveHeaders) {
+  for (const h of [...effectiveHeaders, ...extraHardeningHeaders]) {
     nginxLines.push(`    add_header ${h.label} "${h.value}" always;`);
   }
   nginxLines.push("}");
@@ -207,16 +226,30 @@ export function generateWebRemediationSnippets(
   if ((input.insecureCookieCount ?? 0) > 0) {
     apacheLines.push('    Header edit Set-Cookie ^(.*)$ "$1; HttpOnly; Secure; SameSite=Lax"');
   }
+  if (input.sensitiveCacheWarning) {
+    apacheLines.push('    Header always set Cache-Control "private, no-store"');
+  }
   if (input.hasDeprecatedXssHeader) {
     apacheLines.push('    Header always set X-XSS-Protection "0"');
   }
-  for (const h of effectiveHeaders) {
+  for (const h of [...effectiveHeaders, ...extraHardeningHeaders]) {
     apacheLines.push(`    Header always set ${h.label} "${h.value}"`);
   }
   apacheLines.push("</IfModule>");
 
   // --- Next.js snippet (next.config.ts) ---
-  const nextHeaderEntries = effectiveHeaders
+  const nextHeadersList: Array<{ label: string; value: string }> = [
+    ...effectiveHeaders,
+    ...extraHardeningHeaders,
+  ];
+  if (input.sensitiveCacheWarning) {
+    nextHeadersList.push({ label: "Cache-Control", value: "private, no-store" });
+  }
+  if (input.hasDeprecatedXssHeader) {
+    nextHeadersList.push({ label: "X-XSS-Protection", value: "0" });
+  }
+
+  const nextHeaderEntries = nextHeadersList
     .map(
       (h) =>
         `          { key: "${h.label}", value: "${h.value.replace(/"/g, '\\"')}" },`,

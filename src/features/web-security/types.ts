@@ -192,11 +192,17 @@ export interface DetectedTechnology {
   exposureRisk: "Low" | "Info";
 }
 
+export interface CookiePrefixScopeFinding {
+  cookieName: string;
+  issues: string[];
+}
+
 export interface CookieSecurityCheck {
   name: string;
   secure: boolean;
   httpOnly: boolean;
   sameSite: string | null;
+  isSessionCookie?: boolean;
   issues: string[];
   status: "pass" | "warn" | "fail";
 }
@@ -207,6 +213,8 @@ export interface CorsConfigurationAudit {
   reflectedOriginTested?: boolean;
   reflectedArbitraryOrigin?: boolean;
   allowsNullOrigin?: boolean;
+  varyOrigin?: boolean;
+  missingVaryOrigin?: boolean;
   status: "pass" | "warn" | "fail";
   note: string;
 }

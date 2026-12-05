@@ -167,8 +167,8 @@ function buildMarkdownReport(bundle: UnifiedWebSecurityScanBundle): string {
       ...r.findings.map(
         (f) =>
           `- **[${f.severity}] ${f.title}**${
-            f.owaspTop10 || f.cweId
-              ? ` \`${[f.owaspTop10, f.owaspAsvs, f.cweId].filter(Boolean).join(" | ")}\``
+            f.owaspTop10 || f.cweId || f.wstgId
+              ? ` \`${[f.owaspTop10, f.owaspAsvs, f.cweId, f.wstgId].filter(Boolean).join(" | ")}\``
               : ""
           }: ${f.summary} *(Perbaikan: ${f.remediation})*`,
       ),
@@ -539,7 +539,7 @@ export function WebSecurityWorkspace({ queueName }: { queueName: string }) {
       <div className="no-print flex flex-col gap-3 border-b border-hairline pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <p className="font-mono-data text-xs font-semibold tracking-[0.2em] text-terracotta uppercase">
-            Module 03 // Unified Web Security Command
+            Module 04 // Unified Web Security Command
           </p>
           <div className="mt-1 flex flex-wrap items-center gap-2.5">
             <h1 className="text-2xl font-bold tracking-tight text-ink">

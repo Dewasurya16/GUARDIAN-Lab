@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getSocWorkspaceRepository } from "@/features/soc-workspace/repository";
 import type { UnifiedWebSecurityScanBundle } from "@/features/web-security/types";
 import { getCurrentAnalystSession } from "@/lib/auth/session";
+import { logger } from "@/lib/logger";
 import {
   MAX_WEB_SCAN_TIMEOUT_MS,
   assertSafePublicUrl,
@@ -94,10 +95,24 @@ export async function POST(request: Request) {
       );
     }
 
+    if (parsed.data.mode === "authorized_active_scan") {
+      return NextResponse.json(
+        {
+          error: {
+            code: "HITL_APPROVAL_REQUIRED",
+            message:
+              "Endpoint ini khusus pemindaian pasif. Active scan memerlukan persetujuan HITL (approvalId) terverifikasi melalui jalur dispatch resmi.",
+            requestId,
+          },
+        },
+        { status: 403 },
+      );
+    }
+
     await assertSafePublicUrl(parsed.data.targetUrl);
 
     const webScanPromise = runWebSecurityScan(
-      { targetUrl: parsed.data.targetUrl, mode: parsed.data.mode },
+      { targetUrl: parsed.data.targetUrl, mode: "passive_headers_tls" },
       { timeoutMs: MAX_WEB_SCAN_TIMEOUT_MS },
     );
 
@@ -138,6 +153,10 @@ export async function POST(request: Request) {
           corsStatus: websiteReport.corsAudit.status,
           insecureCookies: websiteReport.cookieAudit.filter((c) => c.status !== "pass")
             .length,
+          owaspOverallPercent: websiteReport.owaspCompliance?.overallPercent ?? null,
+          tlsCipherStrength: websiteReport.tlsCipherAudit?.strength ?? null,
+          deprecatedHeadersCount: websiteReport.deprecatedHeaders?.length ?? 0,
+          criticalFindingsCount: websiteReport.findingCounts.Critical,
           threatStatus: threatIntel?.reputationStatus ?? null,
           sourcesUsed: websiteReport.sourcesUsed,
         },
@@ -157,18 +176,50 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ requestId, data: bundle }, { status: 200 });
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Gagal menjalankan web security scan.";
-    const isSsrf = message.startsWith("SSRF Guard:");
+    const rawMessage = error instanceof Error ? error.message : String(error);
+    if (rawMessage.startsWith("SSRF Guard:")) {
+      return NextResponse.json(
+        { error: { code: "SSRF_BLOCKED", message: rawMessage, requestId } },
+        { status: 400 },
+      );
+    }
+
+    if (
+      /Gagal meresolve DNS|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ETIMEDOUT|AbortError|fetch failed|Terlalu banyak pengalihan/i.test(
+        rawMessage,
+      )
+    ) {
+      logger.warn(
+        { requestId, route: "/api/modules/web-security", err: rawMessage },
+        "Target web security scan unreachable or DNS failed",
+      );
+      return NextResponse.json(
+        {
+          error: {
+            code: "TARGET_UNREACHABLE",
+            message:
+              "Target tidak dapat dijangkau, DNS domain tidak ditemukan, atau koneksi melebihi batas waktu. Periksa URL target lalu coba lagi.",
+            requestId,
+          },
+        },
+        { status: 502 },
+      );
+    }
+
+    logger.error(
+      { requestId, route: "/api/modules/web-security", err: error },
+      "Unexpected error during web security scan",
+    );
     return NextResponse.json(
       {
         error: {
-          code: isSsrf ? "SSRF_BLOCKED" : "INTERNAL_ERROR",
-          message,
+          code: "INTERNAL_ERROR",
+          message:
+            "Terjadi gangguan internal saat menjalankan pemindaian Web Security. Silakan coba kembali.",
           requestId,
         },
       },
-      { status: isSsrf ? 400 : 500 },
+      { status: 500 },
     );
   }
 }

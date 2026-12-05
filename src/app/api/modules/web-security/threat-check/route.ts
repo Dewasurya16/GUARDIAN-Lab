@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getSocWorkspaceRepository } from "@/features/soc-workspace/repository";
 import type { UnifiedWebSecurityScanBundle } from "@/features/web-security/types";
 import { getCurrentAnalystSession } from "@/lib/auth/session";
+import { logger } from "@/lib/logger";
 import { MAX_WEB_SCAN_TIMEOUT_MS } from "@/lib/tools/ssrf-guard";
 import { webSecurityRateLimiter } from "@/lib/tools/web-rate-limiter";
 import {
@@ -123,18 +124,57 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ requestId, data: bundle }, { status: 200 });
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Gagal memeriksa reputasi ancaman.";
-    const isSsrf = message.startsWith("SSRF Guard:");
+    const rawMessage = error instanceof Error ? error.message : String(error);
+    if (rawMessage.startsWith("SSRF Guard:")) {
+      return NextResponse.json(
+        { error: { code: "SSRF_BLOCKED", message: rawMessage, requestId } },
+        { status: 400 },
+      );
+    }
+
+    if (/Format URL atau domain tidak valid/i.test(rawMessage)) {
+      return NextResponse.json(
+        { error: { code: "INVALID_TARGET", message: rawMessage, requestId } },
+        { status: 400 },
+      );
+    }
+
+    if (
+      /Gagal meresolve DNS|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ETIMEDOUT|AbortError|fetch failed/i.test(
+        rawMessage,
+      )
+    ) {
+      logger.warn(
+        { requestId, route: "/api/modules/web-security/threat-check", err: rawMessage },
+        "Threat intelligence target unreachable or DNS failed",
+      );
+      return NextResponse.json(
+        {
+          error: {
+            code: "TARGET_UNREACHABLE",
+            message:
+              "Indikator target tidak dapat dijangkau atau DNS domain tidak ditemukan. Periksa kembali indikator lalu coba lagi.",
+            requestId,
+          },
+        },
+        { status: 502 },
+      );
+    }
+
+    logger.error(
+      { requestId, route: "/api/modules/web-security/threat-check", err: error },
+      "Unexpected error during threat intelligence check",
+    );
     return NextResponse.json(
       {
         error: {
-          code: isSsrf ? "SSRF_BLOCKED" : "INTERNAL_ERROR",
-          message,
+          code: "INTERNAL_ERROR",
+          message:
+            "Terjadi gangguan internal saat memeriksa reputasi ancaman. Silakan coba kembali.",
           requestId,
         },
       },
-      { status: isSsrf ? 400 : 500 },
+      { status: 500 },
     );
   }
 }
