@@ -33,6 +33,7 @@
 :root,
 html[data-theme="light"] {
   --scrim-color: #f5f6f4;
+  --loader-scrim: rgba(18, 30, 24, 0.55);
   --theme-duration: 280ms;
   --theme-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --bg-base: #f5f6f4;
@@ -95,6 +96,7 @@ html[data-theme="light"] {
 /* Dark Mode — Raw Iron / Dark Basalt / Muted Terracotta */
 html[data-theme="dark"] {
   --scrim-color: #141312;
+  --loader-scrim: rgba(10, 9, 8, 0.55);
   --bg-base: #141312;
   --bg-surface: #201e1c;
   --bg-surface-subtle: #1a1816;
@@ -1003,6 +1005,14 @@ pre {
   transition: width 180ms ease-out, opacity 260ms ease-out;
 }
 
+#loader {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  overflow: hidden;
+  background: var(--loader-scrim);
+}
+
 @keyframes loader3d-ring-x {
   0% {
     transform: rotateX(68deg) rotateY(15deg) rotateZ(0deg);
@@ -1105,6 +1115,7 @@ button:not(:disabled):active {
   aside,
   header,
   canvas,
+  #loader,
   .no-print,
   body::before {
     display: none !important;

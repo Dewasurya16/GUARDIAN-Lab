@@ -1,6 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import {
+  ScanResultSectionSwitcher,
+  type ScanResultSectionItem,
+} from "@/components/ui/scan-result-sections";
 import { ButtonSpinner } from "@/components/ui/state-views";
 import { defangIndicator } from "@/features/web-security/formatters";
 import type {
@@ -253,14 +257,20 @@ export function RemediationSnippetsPanel({
 export function WebsiteVulnerabilityPanel({
   report,
   scoreDelta,
+  threatIntelReport,
+  onPivotIndicator,
 }: {
   report: WebSecurityScanReport;
   scoreDelta?: number | null;
+  threatIntelReport?: ThreatIntelReport | null;
+  onPivotIndicator?: (indicator: string) => void;
 }) {
+  const [activeSectionId, setActiveSectionId] = useState("ringkasan-kesehatan");
   const [riskFilter, setRiskFilter] = useState<"ALL" | FindingRiskLevel>("ALL");
   const [checkedFindingIds, setCheckedFindingIds] = useState<string[]>([]);
 
   useEffect(() => {
+    setActiveSectionId("ringkasan-kesehatan");
     setRiskFilter("ALL");
     setCheckedFindingIds([]);
   }, [report.scannedAt, report.finalUrl]);
@@ -332,14 +342,937 @@ export function WebsiteVulnerabilityPanel({
       (htmlAudit.metaGenerator ? 1 : 0)
     : 0;
 
+  const passHeadersCount = report.headers.filter((h) => h.status === "pass").length;
+  const criticalOrHighCount = findingCounts.Critical + findingCounts.High;
+
+  function mapCategoryToSectionId(categoryId: string): string {
+    if (categoryId === "tls" || categoryId === "email_auth") return "ssl-tls-dns";
+    if (categoryId === "headers" || categoryId === "cookies_cors") {
+      return "headers-cookie-cors";
+    }
+    if (categoryId === "html") return "html-eksposur";
+    return "temuan-perbaikan";
+  }
+
+  const websiteSections: ScanResultSectionItem[] = [
+    {
+      id: "ringkasan-kesehatan",
+      tag: "SKOR KATEGORI",
+      title: "Ringkasan Kesehatan Web",
+      subtitle: "Skor 5 kategori keamanan web dan ringkasan cepat (klik kartu untuk buka detail)",
+      badge: `Grade ${report.grade} (${report.securityScore}/100)`,
+      tone:
+        report.grade === "A" || report.grade === "B"
+          ? "safe"
+          : report.grade === "C"
+            ? "warn"
+            : "danger",
+      content: (
+        <div className="space-y-4">
+          {categoryScores.length > 0 ? (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              {categoryScores.map((cat) => {
+                const barColor =
+                  cat.status === "pass"
+                    ? "bg-emerald-400"
+                    : cat.status === "warn"
+                      ? "bg-amber-400"
+                      : "bg-rose-400";
+                const targetSectionId = mapCategoryToSectionId(cat.id);
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setActiveSectionId(targetSectionId)}
+                    className="group min-h-14 rounded-xl border border-slate-800 bg-[#060b16] p-3.5 text-left text-xs transition hover:border-teal-400/70"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-slate-300 group-hover:text-white">
+                        {cat.label}
+                      </span>
+                      <span className="font-mono-data tabular-nums font-bold text-white">
+                        {cat.score}
+                      </span>
+                    </div>
+                    <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                      <div
+                        className={`h-full rounded-full ${barColor}`}
+                        style={{ width: `${cat.score}%` }}
+                      />
+                    </div>
+                    <p className="font-mono-data mt-2 text-[10px] font-semibold text-slate-400 group-hover:text-teal-300">
+                      Buka detail &rarr;
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="rounded-xl border border-slate-800 bg-[#060b16] p-4 text-xs text-slate-400">
+              Skor per kategori belum tersedia untuk hasil pemindaian ini.
+            </p>
+          )}
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="rounded-xl border border-slate-800 bg-[#060b16] p-3.5 text-xs">
+              <p className="font-mono-data text-[10px] font-bold text-slate-400 uppercase">
+                Status Enkripsi TLS
+              </p>
+              <p className="mt-1 font-bold text-white">{tlsValidLabel}</p>
+            </div>
+            <div className="rounded-xl border border-slate-800 bg-[#060b16] p-3.5 text-xs">
+              <p className="font-mono-data text-[10px] font-bold text-slate-400 uppercase">
+                Security Headers Patuh
+              </p>
+              <p className="font-mono-data tabular-nums mt-1 font-bold text-white">
+                {passHeadersCount} / {report.headers.length} header aman
+              </p>
+            </div>
+            <div className="rounded-xl border border-slate-800 bg-[#060b16] p-3.5 text-xs">
+              <p className="font-mono-data text-[10px] font-bold text-slate-400 uppercase">
+                Temuan Risiko Terdeteksi
+              </p>
+              <p className="font-mono-data tabular-nums mt-1 font-bold text-white">
+                {findingsList.length} temuan ({criticalOrHighCount} Critical/High)
+              </p>
+            </div>
+          </div>
+        </div>
+      ),
+    },
+    {
+      id: "ssl-tls-dns",
+      tag: "ENKRIPSI & DNS",
+      title: "SSL/TLS, HTTPS & DNS",
+      subtitle: "Sertifikat SSL/TLS, penegakan port 80 ke HTTPS, SPF, DMARC & CAA",
+      badge: tlsValidLabel,
+      tone:
+        !report.isHttps || report.tls.isExpired || report.tls.authorized === false
+          ? "danger"
+          : report.tls.daysRemaining !== null && report.tls.daysRemaining <= 21
+            ? "warn"
+            : "safe",
+      content: (
+        <div className="space-y-4">
+          {/* SSL/TLS & HTTP->HTTPS Enforcement Inspector */}
+          <div className="rounded-xl border border-slate-800 bg-[#060b16] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-mono-data text-xs font-bold text-teal-300 uppercase">
+                Inspektor SSL / TLS &amp; Penegakan HTTPS
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                <span
+                  className={`font-mono-data rounded-md border px-2.5 py-0.5 text-[11px] font-bold ${tlsBadgeClass}`}
+                >
+                  {tlsValidLabel}
+                </span>
+                {httpToHttps && httpToHttps.checked ? (
+                  <span
+                    className={`font-mono-data rounded-md border px-2.5 py-0.5 text-[11px] font-bold ${
+                      httpToHttps.status === "enforced" || httpToHttps.status === "unreachable"
+                        ? "border-emerald-500/45 bg-emerald-950/60 text-emerald-200"
+                        : "border-amber-500/50 bg-amber-950/60 text-amber-200"
+                    }`}
+                  >
+                    {httpToHttps.status === "enforced"
+                      ? `Port 80 -> HTTPS (${httpToHttps.httpStatus})`
+                      : httpToHttps.status === "unreachable"
+                        ? "Port 80 Tertutup"
+                        : `Port 80 Tidak Redirect (${httpToHttps.httpStatus ?? "-"})`}
+                  </span>
+                ) : null}
+              </div>
+            </div>
+
+            {report.tls.inspected && !report.tls.error ? (
+              <>
+                <dl className="font-mono-data mt-3 grid gap-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
+                  <div>
+                    <dt className="text-slate-400">Protokol &amp; Cipher</dt>
+                    <dd
+                      className="mt-0.5 truncate font-bold text-white"
+                      title={
+                        report.tls.cipherName
+                          ? `${report.tls.protocol ?? "-"} (${report.tls.cipherName})`
+                          : (report.tls.protocol ?? "-")
+                      }
+                    >
+                      {report.tls.protocol ?? "-"}
+                      {report.tls.cipherName ? ` | ${report.tls.cipherName}` : ""}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-slate-400">Subject CN</dt>
+                    <dd
+                      className="mt-0.5 truncate font-bold text-white"
+                      title={report.tls.subjectCn ?? "-"}
+                    >
+                      {report.tls.subjectCn ?? "-"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-slate-400">Penerbit (Issuer)</dt>
+                    <dd
+                      className="mt-0.5 truncate font-bold text-white"
+                      title={report.tls.issuer ?? "-"}
+                    >
+                      {report.tls.issuer ?? "-"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-slate-400">Berlaku Sejak</dt>
+                    <dd className="mt-0.5 font-bold text-white">
+                      {report.tls.validFrom
+                        ? new Date(report.tls.validFrom).toLocaleDateString("id-ID", {
+                            day: "2-digit",
+                            month: "short",
+                            year: "numeric",
+                          })
+                        : "-"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-slate-400">Kedaluwarsa</dt>
+                    <dd className="mt-0.5 font-bold text-white">
+                      {report.tls.validTo
+                        ? new Date(report.tls.validTo).toLocaleDateString("id-ID", {
+                            day: "2-digit",
+                            month: "short",
+                            year: "numeric",
+                          })
+                        : "-"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-slate-400">Sisa Masa Aktif</dt>
+                    <dd
+                      className={`tabular-nums mt-0.5 font-bold ${
+                        report.tls.isExpired
+                          ? "text-rose-300"
+                          : report.tls.daysRemaining !== null && report.tls.daysRemaining <= 21
+                            ? "text-amber-300"
+                            : "text-emerald-300"
+                      }`}
+                    >
+                      {report.tls.daysRemaining !== null ? `${report.tls.daysRemaining} hari` : "-"}
+                    </dd>
+                  </div>
+                </dl>
+
+                {report.tls.subjectAltNames && report.tls.subjectAltNames.length > 0 ? (
+                  <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-slate-800/70 pt-2.5 text-[11px]">
+                    <span className="font-mono-data font-semibold text-slate-400">SAN:</span>
+                    {report.tls.subjectAltNames.slice(0, 6).map((san) => (
+                      <span
+                        key={san}
+                        className="font-mono-data rounded border border-slate-700 bg-[#0b1220] px-2 py-0.5 text-slate-200"
+                      >
+                        {san}
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
+              </>
+            ) : (
+              <p className="mt-2 text-xs text-amber-300">
+                {report.tls.error ??
+                  "Target diakses melalui HTTP tanpa enkripsi TLS. Aktifkan HTTPS untuk melindungi pengguna."}
+              </p>
+            )}
+
+            {httpToHttps && httpToHttps.checked ? (
+              <p className="mt-2.5 border-t border-slate-800/80 pt-2 text-[11px] text-slate-400">
+                {httpToHttps.note}
+              </p>
+            ) : null}
+          </div>
+
+          {/* Domain DNS Security Posture (SPF, DMARC & CAA) */}
+          {emailAuth?.domainChecked ? (
+            <div className="rounded-xl border border-slate-800 bg-[#060b16] p-4 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-mono-data font-bold text-teal-300 uppercase">
+                  Postur DNS Anti-Spoofing &amp; Otorisasi CA ({emailAuth.domainChecked})
+                </p>
+                <span className="font-mono-data text-[10px] text-slate-400 uppercase">
+                  Passive DNS TXT &amp; CAA Audit
+                </span>
+              </div>
+
+              <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                <div className="rounded-lg border border-slate-800/80 bg-[#0b1220]/80 p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono-data font-bold text-white">SPF Record</span>
+                    <span
+                      className={`font-mono-data rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
+                        emailAuth.spf.status === "pass"
+                          ? "bg-emerald-950 text-emerald-300"
+                          : emailAuth.spf.status === "fail"
+                            ? "bg-rose-950 text-rose-300"
+                            : "bg-amber-950 text-amber-300"
+                      }`}
+                    >
+                      {emailAuth.spf.present ? emailAuth.spf.status.toUpperCase() : "BELUM ADA"}
+                    </span>
+                  </div>
+                  {emailAuth.spf.record ? (
+                    <p className="font-mono-data mt-1.5 break-all rounded bg-slate-900/90 px-2 py-1 text-[10px] text-slate-300">
+                      {emailAuth.spf.record}
+                    </p>
+                  ) : null}
+                  <p className="mt-1.5 text-slate-400">{emailAuth.spf.note}</p>
+                </div>
+
+                <div className="rounded-lg border border-slate-800/80 bg-[#0b1220]/80 p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono-data font-bold text-white">DMARC Policy</span>
+                    <span
+                      className={`font-mono-data rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
+                        emailAuth.dmarc.status === "pass"
+                          ? "bg-emerald-950 text-emerald-300"
+                          : "bg-amber-950 text-amber-300"
+                      }`}
+                    >
+                      {emailAuth.dmarc.policy
+                        ? `p=${emailAuth.dmarc.policy}`
+                        : "BELUM ADA"}
+                    </span>
+                  </div>
+                  {emailAuth.dmarc.record ? (
+                    <p className="font-mono-data mt-1.5 break-all rounded bg-slate-900/90 px-2 py-1 text-[10px] text-slate-300">
+                      {emailAuth.dmarc.record}
+                    </p>
+                  ) : null}
+                  <p className="mt-1.5 text-slate-400">{emailAuth.dmarc.note}</p>
+                </div>
+
+                <div className="rounded-lg border border-slate-800/80 bg-[#0b1220]/80 p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono-data font-bold text-white">DNS CAA Record</span>
+                    <span
+                      className={`font-mono-data rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
+                        caaAudit?.present
+                          ? "bg-emerald-950 text-emerald-300"
+                          : "bg-slate-800 text-slate-300"
+                      }`}
+                    >
+                      {caaAudit?.present ? "AKTIF" : "BELUM ADA"}
+                    </span>
+                  </div>
+                  {caaAudit && caaAudit.issuers.length > 0 ? (
+                    <p className="font-mono-data mt-1.5 break-all rounded bg-slate-900/90 px-2 py-1 text-[10px] text-slate-300">
+                      {caaAudit.issuers.join(", ")}
+                    </p>
+                  ) : null}
+                  <p className="mt-1.5 text-slate-400">
+                    {caaAudit?.note ?? "Catatan DNS CAA belum diperiksa."}
+                  </p>
+                </div>
+              </div>
+            </div>
+          ) : null}
+        </div>
+      ),
+    },
+    {
+      id: "headers-cookie-cors",
+      tag: "HEADER & SESI",
+      title: "HTTP Headers, Cookie & CORS",
+      subtitle: "6 HTTP Security Headers, keamanan cookie, CORS, COOP/CORP/COEP & cache",
+      badge: `${passHeadersCount}/${report.headers.length} aman`,
+      tone:
+        passHeadersCount === report.headers.length && corsAudit?.status === "pass"
+          ? "safe"
+          : corsAudit?.status === "fail" || passHeadersCount <= 2
+            ? "danger"
+            : "warn",
+      content: (
+        <div className="space-y-4">
+          {/* HTTP Security Headers Analyzer */}
+          <div className="space-y-2.5">
+            <p className="font-mono-data text-xs font-bold tracking-wider text-slate-300 uppercase">
+              Analisis 6 HTTP Security Headers
+            </p>
+            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              {report.headers.map((header) => (
+                <div
+                  key={header.header}
+                  className="min-w-0 rounded-xl border border-slate-800 bg-[#060b16] p-3.5 text-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono-data truncate font-bold text-white">
+                      {header.header}
+                    </span>
+                    <span
+                      className={`font-mono-data shrink-0 rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
+                        header.status === "pass"
+                          ? "bg-emerald-950 text-emerald-300"
+                          : header.status === "warn"
+                            ? "bg-amber-950 text-amber-300"
+                            : "bg-rose-950 text-rose-300"
+                      }`}
+                    >
+                      {header.status === "pass"
+                        ? "AMAN"
+                        : header.status === "warn"
+                          ? "LEMAH"
+                          : "TIDAK ADA"}
+                    </span>
+                  </div>
+                  {header.present && header.value ? (
+                    <p className="font-mono-data mt-1.5 break-all rounded bg-slate-900/90 px-2 py-1 text-[11px] text-slate-300">
+                      {header.value}
+                    </p>
+                  ) : null}
+                  <p className="mt-1.5 leading-relaxed text-slate-400">
+                    {header.qualityNote ?? header.recommendation}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Cookie Security & CORS Configuration Auditor */}
+          {corsAudit ? (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="rounded-xl border border-slate-800 bg-[#060b16] p-4 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-mono-data font-bold text-teal-300 uppercase">
+                    Audit Keamanan Cookie ({cookieAudit.length})
+                  </p>
+                  <span
+                    className={`font-mono-data rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
+                      cookieAudit.some((c) => c.status === "fail")
+                        ? "bg-rose-950 text-rose-300"
+                        : cookieAudit.some((c) => c.status === "warn")
+                          ? "bg-amber-950 text-amber-300"
+                          : "bg-emerald-950 text-emerald-300"
+                    }`}
+                  >
+                    {cookieAudit.length === 0
+                      ? "TIDAK ADA COOKIE"
+                      : cookieAudit.every((c) => c.status === "pass")
+                        ? "AMAN"
+                        : "PERLU PENGERASAN"}
+                  </span>
+                </div>
+                {cookieAudit.length === 0 ? (
+                  <p className="mt-2 text-slate-400">
+                    Respons utama tidak mengirimkan header Set-Cookie.
+                  </p>
+                ) : (
+                  <ul className="mt-2 space-y-2">
+                    {cookieAudit.slice(0, 5).map((cookie, idx) => (
+                      <li
+                        key={`${cookie.name}-${idx}`}
+                        className="rounded-lg border border-slate-800/80 bg-[#0b1220]/80 p-2.5"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <span className="font-mono-data font-bold text-white">
+                            {cookie.name}
+                          </span>
+                          <span className="font-mono-data text-[10px] text-slate-400">
+                            Secure:{cookie.secure ? "Ya" : "Tidak"} | HttpOnly:
+                            {cookie.httpOnly ? "Ya" : "Tidak"} | SameSite:{cookie.sameSite ?? "-"}
+                          </span>
+                        </div>
+                        {cookie.issues.length > 0 ? (
+                          <p className="mt-1 text-[11px] text-amber-300">
+                            {cookie.issues.join(" ")}
+                          </p>
+                        ) : (
+                          <p className="mt-1 text-[11px] text-emerald-300">
+                            Seluruh atribut keamanan cookie aktif.
+                          </p>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              <div className="rounded-xl border border-slate-800 bg-[#060b16] p-4 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-mono-data font-bold text-sky-300 uppercase">
+                    Audit Kebijakan CORS
+                  </p>
+                  <span
+                    className={`font-mono-data rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
+                      corsAudit.status === "fail"
+                        ? "bg-rose-950 text-rose-300"
+                        : corsAudit.status === "warn"
+                          ? "bg-amber-950 text-amber-300"
+                          : "bg-emerald-950 text-emerald-300"
+                    }`}
+                  >
+                    {corsAudit.status === "pass"
+                      ? "AMAN"
+                      : corsAudit.status === "warn"
+                        ? "TERBUKA"
+                        : "BERBAHAYA"}
+                  </span>
+                </div>
+                <p className="mt-2 leading-relaxed text-slate-300">{corsAudit.note}</p>
+                <p className="font-mono-data mt-2 text-[11px] text-slate-400">
+                  Allow-Origin: {corsAudit.allowOrigin ?? "(Same-Origin default)"} | Credentials:{" "}
+                  {corsAudit.allowCredentials ? "true" : "false"}
+                </p>
+              </div>
+            </div>
+          ) : null}
+
+          {/* Modern Browser Isolation (COOP/CORP/COEP) & Sensitive Cache Audit */}
+          {browserIsolation ? (
+            <div className="rounded-xl border border-slate-800 bg-[#060b16] p-4 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-mono-data font-bold text-sky-300 uppercase">
+                  Isolasi Browser Modern (COOP / CORP / COEP) &amp; Cache-Control
+                </p>
+                <span
+                  className={`font-mono-data rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
+                    browserIsolation.sensitiveCacheWarning
+                      ? "bg-amber-950 text-amber-300"
+                      : browserIsolation.isolationScore >= 75
+                        ? "bg-emerald-950 text-emerald-300"
+                        : "bg-slate-800 text-slate-300"
+                  }`}
+                >
+                  {browserIsolation.sensitiveCacheWarning
+                    ? "CACHE COOKIE BERISIKO"
+                    : `ISOLASI ${browserIsolation.isolationScore}%`}
+                </span>
+              </div>
+              <div className="font-mono-data mt-2.5 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="rounded-lg border border-slate-800/80 bg-[#0b1220]/80 p-2.5">
+                  <p className="text-[10px] text-slate-400">COOP</p>
+                  <p className="mt-0.5 truncate font-bold text-white">
+                    {browserIsolation.coop ?? "Belum diatur"}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-slate-800/80 bg-[#0b1220]/80 p-2.5">
+                  <p className="text-[10px] text-slate-400">CORP</p>
+                  <p className="mt-0.5 truncate font-bold text-white">
+                    {browserIsolation.corp ?? "Belum diatur"}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-slate-800/80 bg-[#0b1220]/80 p-2.5">
+                  <p className="text-[10px] text-slate-400">COEP</p>
+                  <p className="mt-0.5 truncate font-bold text-white">
+                    {browserIsolation.coep ?? "Belum diatur"}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-slate-800/80 bg-[#0b1220]/80 p-2.5">
+                  <p className="text-[10px] text-slate-400">Cache-Control</p>
+                  <p
+                    className={`mt-0.5 truncate font-bold ${
+                      browserIsolation.sensitiveCacheWarning ? "text-amber-300" : "text-white"
+                    }`}
+                    title={browserIsolation.cacheControl ?? "Tidak diatur"}
+                  >
+                    {browserIsolation.cacheControl ?? "Tidak diatur"}
+                  </p>
+                </div>
+              </div>
+              <p className="mt-2 text-slate-400">{browserIsolation.note}</p>
+            </div>
+          ) : null}
+        </div>
+      ),
+    },
+    {
+      id: "html-eksposur",
+      tag: "KONTEN & PUBLIK",
+      title: "Audit HTML & Eksposur",
+      subtitle: "Mixed Content, Form HTTP, SRI, tabnabbing, deteksi server, robots & security.txt",
+      badge: htmlIssueCount === 0 ? "HTML Bersih" : `${htmlIssueCount} catatan`,
+      tone:
+        htmlAudit &&
+        (htmlAudit.mixedContentUrls.length > 0 || htmlAudit.insecureFormActions.length > 0)
+          ? "danger"
+          : htmlIssueCount > 0
+            ? "warn"
+            : "safe",
+      content: (
+        <div className="space-y-4">
+          {/* Passive HTML Security & Mixed-Content Auditor */}
+          {htmlAudit ? (
+            <div className="rounded-xl border border-slate-800 bg-[#060b16] p-4 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-mono-data font-bold text-teal-300 uppercase">
+                  Audit HTML Pasif (Mixed Content, Form HTTP, SRI &amp; Generator)
+                </p>
+                <span
+                  className={`font-mono-data rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
+                    htmlAudit.mixedContentUrls.length > 0 ||
+                    htmlAudit.insecureFormActions.length > 0
+                      ? "bg-rose-950 text-rose-300"
+                      : htmlIssueCount > 0
+                        ? "bg-amber-950 text-amber-300"
+                        : "bg-emerald-950 text-emerald-300"
+                  }`}
+                >
+                  {!htmlAudit.inspected
+                    ? "NON-HTML"
+                    : htmlIssueCount === 0
+                      ? "BERSIH"
+                      : `${htmlIssueCount} CATATAN`}
+                </span>
+              </div>
+
+              {!htmlAudit.inspected ? (
+                <p className="mt-2 text-slate-400">
+                  Respons bukan dokumen HTML standar sehingga inspeksi tag dilewati.
+                </p>
+              ) : (
+                <>
+                  <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+                    <div className="rounded-lg border border-slate-800/80 bg-[#0b1220]/80 p-3">
+                      <p className="text-[11px] font-semibold text-slate-400">
+                        Mixed Content (HTTP)
+                      </p>
+                      <p
+                        className={`font-mono-data tabular-nums mt-1 text-sm font-bold ${
+                          htmlAudit.mixedContentUrls.length > 0
+                            ? "text-rose-300"
+                            : "text-emerald-300"
+                        }`}
+                      >
+                        {htmlAudit.mixedContentUrls.length} aset
+                      </p>
+                    </div>
+                    <div className="rounded-lg border border-slate-800/80 bg-[#0b1220]/80 p-3">
+                      <p className="text-[11px] font-semibold text-slate-400">Form Action HTTP</p>
+                      <p
+                        className={`font-mono-data tabular-nums mt-1 text-sm font-bold ${
+                          htmlAudit.insecureFormActions.length > 0
+                            ? "text-rose-300"
+                            : "text-emerald-300"
+                        }`}
+                      >
+                        {htmlAudit.insecureFormActions.length} formulir
+                      </p>
+                    </div>
+                    <div className="rounded-lg border border-slate-800/80 bg-[#0b1220]/80 p-3">
+                      <p className="text-[11px] font-semibold text-slate-400">Skrip Tanpa SRI</p>
+                      <p
+                        className={`font-mono-data tabular-nums mt-1 text-sm font-bold ${
+                          htmlAudit.externalScriptsWithoutSri.length > 0
+                            ? "text-amber-300"
+                            : "text-emerald-300"
+                        }`}
+                      >
+                        {htmlAudit.externalScriptsWithoutSri.length} skrip
+                      </p>
+                    </div>
+                    <div className="rounded-lg border border-slate-800/80 bg-[#0b1220]/80 p-3">
+                      <p className="text-[11px] font-semibold text-slate-400">
+                        Tabnabbing (_blank)
+                      </p>
+                      <p
+                        className={`font-mono-data tabular-nums mt-1 text-sm font-bold ${
+                          unsafeBlankLinks.length > 0 ? "text-amber-300" : "text-emerald-300"
+                        }`}
+                      >
+                        {unsafeBlankLinks.length} tautan
+                      </p>
+                    </div>
+                    <div className="rounded-lg border border-slate-800/80 bg-[#0b1220]/80 p-3">
+                      <p className="text-[11px] font-semibold text-slate-400">Meta Generator</p>
+                      <p
+                        className={`font-mono-data mt-1 truncate text-xs font-bold ${
+                          htmlAudit.metaGenerator ? "text-amber-300" : "text-emerald-300"
+                        }`}
+                        title={htmlAudit.metaGenerator ?? "Tidak terekspos"}
+                      >
+                        {htmlAudit.metaGenerator ?? "Tidak terekspos"}
+                      </p>
+                    </div>
+                  </div>
+
+                  {htmlAudit.mixedContentUrls.length > 0 ||
+                  htmlAudit.insecureFormActions.length > 0 ||
+                  htmlAudit.externalScriptsWithoutSri.length > 0 ||
+                  unsafeBlankLinks.length > 0 ? (
+                    <div className="mt-2.5 space-y-1 rounded-lg border border-slate-800/80 bg-[#0b1220]/70 p-2.5 text-[11px] text-slate-300">
+                      {htmlAudit.mixedContentUrls.length > 0 ? (
+                        <p className="font-mono-data break-all">
+                          <span className="text-rose-300">Mixed HTTP:</span>{" "}
+                          {htmlAudit.mixedContentUrls.slice(0, 3).join(", ")}
+                        </p>
+                      ) : null}
+                      {htmlAudit.insecureFormActions.length > 0 ? (
+                        <p className="font-mono-data break-all">
+                          <span className="text-rose-300">Form HTTP:</span>{" "}
+                          {htmlAudit.insecureFormActions.slice(0, 3).join(", ")}
+                        </p>
+                      ) : null}
+                      {htmlAudit.externalScriptsWithoutSri.length > 0 ? (
+                        <p className="font-mono-data break-all">
+                          <span className="text-amber-300">Tanpa SRI:</span>{" "}
+                          {htmlAudit.externalScriptsWithoutSri.slice(0, 3).join(", ")}
+                        </p>
+                      ) : null}
+                      {unsafeBlankLinks.length > 0 ? (
+                        <p className="font-mono-data break-all">
+                          <span className="text-amber-300">Tanpa noopener:</span>{" "}
+                          {unsafeBlankLinks.slice(0, 3).join(", ")}
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </>
+              )}
+            </div>
+          ) : null}
+
+          {/* Technology & Public Exposure Check */}
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="rounded-xl border border-slate-800 bg-[#060b16] p-3.5 text-xs">
+              <p className="font-mono-data font-bold text-sky-300 uppercase">
+                Deteksi Teknologi &amp; Server
+              </p>
+              {(report.detectedTechnologies ?? []).length > 0 ? (
+                <ul className="mt-2 space-y-1.5">
+                  {(report.detectedTechnologies ?? []).map((tech) => (
+                    <li key={`${tech.sourceHeader}-${tech.rawValue}`} className="text-slate-200">
+                      <span className="font-mono-data text-[11px] text-slate-400">
+                        {tech.sourceHeader}:
+                      </span>{" "}
+                      <strong className="break-all">{tech.rawValue}</strong>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-2 text-emerald-300">
+                  Header identitas server disembunyikan dengan baik (tidak ada kebocoran
+                  Server/X-Powered-By).
+                </p>
+              )}
+            </div>
+
+            <div className="rounded-xl border border-slate-800 bg-[#060b16] p-3.5 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-mono-data font-bold text-teal-300 uppercase">robots.txt</p>
+                <span
+                  className={`font-mono-data rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
+                    report.publicFiles?.robotsTxt.found
+                      ? "bg-sky-950 text-sky-300"
+                      : "bg-slate-800 text-slate-400"
+                  }`}
+                >
+                  {report.publicFiles?.robotsTxt.found ? "ADA" : "TIDAK ADA"}
+                </span>
+              </div>
+              <p className="mt-1.5 text-slate-300">
+                {report.publicFiles?.robotsTxt.summary ?? "-"}
+              </p>
+              {report.publicFiles?.robotsTxt.preview ? (
+                <pre className="font-mono-data mt-2 max-h-24 overflow-auto rounded bg-slate-900/90 p-2 text-[10px] text-slate-300">
+                  {report.publicFiles.robotsTxt.preview}
+                </pre>
+              ) : null}
+            </div>
+
+            <div className="rounded-xl border border-slate-800 bg-[#060b16] p-3.5 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-mono-data font-bold text-teal-300 uppercase">security.txt</p>
+                <span
+                  className={`font-mono-data rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
+                    report.publicFiles?.securityTxt.found
+                      ? "bg-emerald-950 text-emerald-300"
+                      : "bg-slate-800 text-slate-400"
+                  }`}
+                >
+                  {report.publicFiles?.securityTxt.found ? "ADA" : "BELUM ADA"}
+                </span>
+              </div>
+              <p className="mt-1.5 text-slate-300">
+                {report.publicFiles?.securityTxt.summary ?? "-"}
+              </p>
+              {report.publicFiles?.securityTxt.preview ? (
+                <pre className="font-mono-data mt-2 max-h-24 overflow-auto rounded bg-slate-900/90 p-2 text-[10px] text-slate-300">
+                  {report.publicFiles.securityTxt.preview}
+                </pre>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      ),
+    },
+    {
+      id: "temuan-perbaikan",
+      tag: "TEMUAN & FIX",
+      title: "Temuan Risiko & Perbaikan",
+      subtitle: "Kartu temuan filterable per tingkat risiko dan konfigurasi Nginx/Apache/Next.js",
+      badge: `${findingsList.length} temuan`,
+      tone:
+        criticalOrHighCount > 0
+          ? "danger"
+          : findingsList.length > 0
+            ? "warn"
+            : "safe",
+      content: (
+        <div className="space-y-5">
+          {/* Grouped Vulnerability Findings Cards */}
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="font-mono-data text-[11px] font-bold tracking-[0.16em] text-slate-400 uppercase">
+                  Temuan Berdasarkan Tingkat Risiko
+                </p>
+                <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                  <h4 className="text-base font-bold text-white">
+                    Kartu Temuan Teknis ({filteredFindings.length})
+                  </h4>
+                  {findingsList.length > 0 ? (
+                    <span className="font-mono-data tabular-nums rounded-md border border-teal-500/40 bg-teal-950/50 px-2 py-0.5 text-[11px] font-semibold text-teal-200">
+                      Ditinjau: {checkedFindingIds.length}/{findingsList.length}
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+
+              <div
+                className="no-print flex flex-wrap gap-1.5"
+                role="group"
+                aria-label="Filter tingkat risiko temuan"
+              >
+                <button
+                  type="button"
+                  onClick={() => setRiskFilter("ALL")}
+                  className={`font-mono-data min-h-11 rounded-lg border px-3 text-xs font-bold transition ${
+                    riskFilter === "ALL"
+                      ? "border-teal-400 bg-teal-500/20 text-teal-200"
+                      : "border-slate-700 bg-[#060b16] text-slate-300 hover:border-slate-500"
+                  }`}
+                >
+                  Semua ({findingsList.length})
+                </button>
+                {(["Critical", "High", "Medium", "Low", "Info"] as const).map((level) => (
+                  <button
+                    key={level}
+                    type="button"
+                    onClick={() => setRiskFilter(level)}
+                    className={`font-mono-data min-h-11 rounded-lg border px-3 text-xs font-bold transition ${
+                      riskFilter === level
+                        ? RISK_STYLES[level]
+                        : "border-slate-800 bg-[#060b16] text-slate-400 hover:border-slate-600 hover:text-slate-200"
+                    }`}
+                  >
+                    {level} ({findingCounts[level]})
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {filteredFindings.length === 0 ? (
+              <p className="rounded-xl border border-slate-800 bg-[#060b16] p-4 text-xs text-slate-400">
+                Tidak ada temuan pada tingkat risiko {riskFilter}.
+              </p>
+            ) : (
+              <div className="grid gap-3 lg:grid-cols-2">
+                {filteredFindings.map((finding) => {
+                  const isChecked = checkedFindingIds.includes(finding.id);
+                  return (
+                    <article
+                      key={finding.id}
+                      className={`flex flex-col justify-between rounded-xl border p-4 transition ${
+                        isChecked
+                          ? "border-emerald-500/45 bg-emerald-950/20"
+                          : "border-slate-800 bg-[#060b16]"
+                      }`}
+                    >
+                      <div>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h5
+                            className={`text-sm font-bold ${
+                              isChecked ? "text-emerald-200 line-through" : "text-white"
+                            }`}
+                          >
+                            {finding.title}
+                          </h5>
+                          <span
+                            className={`font-mono-data rounded-md border px-2.5 py-0.5 text-[11px] font-bold uppercase ${RISK_STYLES[finding.severity]}`}
+                          >
+                            {finding.severity}
+                          </span>
+                        </div>
+                        <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
+                          {finding.summary}
+                        </p>
+                      </div>
+
+                      <div className="mt-3 space-y-2">
+                        <div className="space-y-1 rounded-lg border border-slate-800/90 bg-[#0b1220]/90 p-2.5 text-xs">
+                          <p className="font-mono-data break-all text-slate-300">
+                            <span className="text-slate-400">Bukti Teknis:</span>{" "}
+                            {finding.evidence}
+                          </p>
+                          <p className="text-slate-400">{finding.technicalDetail}</p>
+                          <p className="pt-1 text-teal-300">
+                            <strong>Saran Perbaikan:</strong> {finding.remediation}
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => toggleFindingChecked(finding.id)}
+                          aria-pressed={isChecked}
+                          className={`no-print inline-flex min-h-11 w-full items-center justify-center rounded-lg border px-3 text-xs font-semibold transition ${
+                            isChecked
+                              ? "border-emerald-500/50 bg-emerald-950/60 text-emerald-200 hover:bg-emerald-950/80"
+                              : "border-slate-700 bg-[#0b1220] text-slate-300 hover:border-teal-400 hover:text-white"
+                          }`}
+                        >
+                          {isChecked ? "✓ Ditandai Sudah Ditinjau" : "Tandai Sudah Ditinjau"}
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {report.fixSnippets ? (
+            <RemediationSnippetsPanel snippets={report.fixSnippets} />
+          ) : null}
+        </div>
+      ),
+    },
+  ];
+
+  if (threatIntelReport) {
+    websiteSections.push({
+      id: "threat-intel-redirect",
+      tag: "THREAT INTEL",
+      title: "Reputasi & Jalur Redirect",
+      subtitle: "Threat feeds, pelacakan hop redirect server-side, indikator & DNS/RDAP",
+      badge: `${threatIntelReport.reputationStatus} (${threatIntelReport.riskScore}/100)`,
+      tone:
+        threatIntelReport.reputationStatus === "Berbahaya"
+          ? "danger"
+          : threatIntelReport.reputationStatus === "Mencurigakan"
+            ? "warn"
+            : "safe",
+      content: (
+        <ThreatIntelPanel
+          report={threatIntelReport}
+          onPivotIndicator={onPivotIndicator}
+          nested
+        />
+      ),
+    });
+  }
+
   return (
     <section className="space-y-5">
-      {/* Score & Overview Strip */}
+      {/* Persistent Score & Overview Strip */}
       <div className="rounded-2xl border border-slate-800 bg-[#0b1220]/95 p-5 shadow-lg">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800/80 pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="min-w-0">
             <p className="font-mono-data text-[11px] font-bold tracking-[0.16em] text-teal-400 uppercase">
-              A. Website Vulnerability Scanner (Pasif &amp; Aman)
+              Website Vulnerability Scanner (Pasif &amp; Aman)
             </p>
             <h3 className="font-mono-data mt-1 break-all text-base font-bold text-white">
               {report.finalUrl}
@@ -388,754 +1321,15 @@ export function WebsiteVulnerabilityPanel({
             </div>
           </div>
         </div>
-
-        {/* Category Scorecard Breakdown */}
-        {categoryScores.length > 0 ? (
-          <div className="mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
-            {categoryScores.map((cat) => {
-              const barColor =
-                cat.status === "pass"
-                  ? "bg-emerald-400"
-                  : cat.status === "warn"
-                    ? "bg-amber-400"
-                    : "bg-rose-400";
-              return (
-                <div
-                  key={cat.id}
-                  className="rounded-xl border border-slate-800 bg-[#060b16] p-3 text-xs"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-slate-300">{cat.label}</span>
-                    <span className="font-mono-data tabular-nums font-bold text-white">
-                      {cat.score}
-                    </span>
-                  </div>
-                  <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
-                    <div
-                      className={`h-full rounded-full ${barColor}`}
-                      style={{ width: `${cat.score}%` }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        ) : null}
-
-        {/* SSL/TLS & HTTP->HTTPS Enforcement Inspector */}
-        <div className="mt-4 rounded-xl border border-slate-800 bg-[#060b16] p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="font-mono-data text-xs font-bold text-teal-300 uppercase">
-              Inspektor SSL / TLS &amp; Penegakan HTTPS
-            </p>
-            <div className="flex flex-wrap gap-1.5">
-              <span
-                className={`font-mono-data rounded-md border px-2.5 py-0.5 text-[11px] font-bold ${tlsBadgeClass}`}
-              >
-                {tlsValidLabel}
-              </span>
-              {httpToHttps && httpToHttps.checked ? (
-                <span
-                  className={`font-mono-data rounded-md border px-2.5 py-0.5 text-[11px] font-bold ${
-                    httpToHttps.status === "enforced" || httpToHttps.status === "unreachable"
-                      ? "border-emerald-500/45 bg-emerald-950/60 text-emerald-200"
-                      : "border-amber-500/50 bg-amber-950/60 text-amber-200"
-                  }`}
-                >
-                  {httpToHttps.status === "enforced"
-                    ? `Port 80 -> HTTPS (${httpToHttps.httpStatus})`
-                    : httpToHttps.status === "unreachable"
-                      ? "Port 80 Tertutup"
-                      : `Port 80 Tidak Redirect (${httpToHttps.httpStatus ?? "-"})`}
-                </span>
-              ) : null}
-            </div>
-          </div>
-
-          {report.tls.inspected && !report.tls.error ? (
-            <>
-              <dl className="font-mono-data mt-3 grid gap-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
-                <div>
-                  <dt className="text-slate-400">Protokol &amp; Cipher</dt>
-                  <dd
-                    className="mt-0.5 truncate font-bold text-white"
-                    title={
-                      report.tls.cipherName
-                        ? `${report.tls.protocol ?? "-"} (${report.tls.cipherName})`
-                        : (report.tls.protocol ?? "-")
-                    }
-                  >
-                    {report.tls.protocol ?? "-"}
-                    {report.tls.cipherName ? ` | ${report.tls.cipherName}` : ""}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-slate-400">Subject CN</dt>
-                  <dd className="mt-0.5 truncate font-bold text-white" title={report.tls.subjectCn ?? "-"}>
-                    {report.tls.subjectCn ?? "-"}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-slate-400">Penerbit (Issuer)</dt>
-                  <dd className="mt-0.5 truncate font-bold text-white" title={report.tls.issuer ?? "-"}>
-                    {report.tls.issuer ?? "-"}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-slate-400">Berlaku Sejak</dt>
-                  <dd className="mt-0.5 font-bold text-white">
-                    {report.tls.validFrom
-                      ? new Date(report.tls.validFrom).toLocaleDateString("id-ID", {
-                          day: "2-digit",
-                          month: "short",
-                          year: "numeric",
-                        })
-                      : "-"}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-slate-400">Kedaluwarsa</dt>
-                  <dd className="mt-0.5 font-bold text-white">
-                    {report.tls.validTo
-                      ? new Date(report.tls.validTo).toLocaleDateString("id-ID", {
-                          day: "2-digit",
-                          month: "short",
-                          year: "numeric",
-                        })
-                      : "-"}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-slate-400">Sisa Masa Aktif</dt>
-                  <dd
-                    className={`tabular-nums mt-0.5 font-bold ${
-                      report.tls.isExpired
-                        ? "text-rose-300"
-                        : report.tls.daysRemaining !== null && report.tls.daysRemaining <= 21
-                          ? "text-amber-300"
-                          : "text-emerald-300"
-                    }`}
-                  >
-                    {report.tls.daysRemaining !== null ? `${report.tls.daysRemaining} hari` : "-"}
-                  </dd>
-                </div>
-              </dl>
-
-              {report.tls.subjectAltNames && report.tls.subjectAltNames.length > 0 ? (
-                <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-slate-800/70 pt-2.5 text-[11px]">
-                  <span className="font-mono-data font-semibold text-slate-400">SAN:</span>
-                  {report.tls.subjectAltNames.slice(0, 6).map((san) => (
-                    <span
-                      key={san}
-                      className="font-mono-data rounded border border-slate-700 bg-[#0b1220] px-2 py-0.5 text-slate-200"
-                    >
-                      {san}
-                    </span>
-                  ))}
-                </div>
-              ) : null}
-            </>
-          ) : (
-            <p className="mt-2 text-xs text-amber-300">
-              {report.tls.error ??
-                "Target diakses melalui HTTP tanpa enkripsi TLS. Aktifkan HTTPS untuk melindungi pengguna."}
-            </p>
-          )}
-
-          {httpToHttps && httpToHttps.checked ? (
-            <p className="mt-2.5 border-t border-slate-800/80 pt-2 text-[11px] text-slate-400">
-              {httpToHttps.note}
-            </p>
-          ) : null}
-        </div>
-
-        {/* HTTP Security Headers Analyzer */}
-        <div className="mt-5 space-y-2.5">
-          <p className="font-mono-data text-xs font-bold tracking-wider text-slate-300 uppercase">
-            Analisis 6 HTTP Security Headers
-          </p>
-          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-            {report.headers.map((header) => (
-              <div
-                key={header.header}
-                className="min-w-0 rounded-xl border border-slate-800 bg-[#060b16] p-3.5 text-xs"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono-data truncate font-bold text-white">
-                    {header.header}
-                  </span>
-                  <span
-                    className={`font-mono-data shrink-0 rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
-                      header.status === "pass"
-                        ? "bg-emerald-950 text-emerald-300"
-                        : header.status === "warn"
-                          ? "bg-amber-950 text-amber-300"
-                          : "bg-rose-950 text-rose-300"
-                    }`}
-                  >
-                    {header.status === "pass"
-                      ? "AMAN"
-                      : header.status === "warn"
-                        ? "LEMAH"
-                        : "TIDAK ADA"}
-                  </span>
-                </div>
-                {header.present && header.value ? (
-                  <p className="font-mono-data mt-1.5 break-all rounded bg-slate-900/90 px-2 py-1 text-[11px] text-slate-300">
-                    {header.value}
-                  </p>
-                ) : null}
-                <p className="mt-1.5 leading-relaxed text-slate-400">
-                  {header.qualityNote ?? header.recommendation}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Passive HTML Security & Mixed-Content Auditor */}
-        {htmlAudit ? (
-          <div className="mt-5 rounded-xl border border-slate-800 bg-[#060b16] p-4 text-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="font-mono-data font-bold text-teal-300 uppercase">
-                Audit HTML Pasif (Mixed Content, Form HTTP, SRI &amp; Generator)
-              </p>
-              <span
-                className={`font-mono-data rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
-                  htmlAudit.mixedContentUrls.length > 0 || htmlAudit.insecureFormActions.length > 0
-                    ? "bg-rose-950 text-rose-300"
-                    : htmlIssueCount > 0
-                      ? "bg-amber-950 text-amber-300"
-                      : "bg-emerald-950 text-emerald-300"
-                }`}
-              >
-                {!htmlAudit.inspected
-                  ? "NON-HTML"
-                  : htmlIssueCount === 0
-                    ? "BERSIH"
-                    : `${htmlIssueCount} CATATAN`}
-              </span>
-            </div>
-
-            {!htmlAudit.inspected ? (
-              <p className="mt-2 text-slate-400">
-                Respons bukan dokumen HTML standar sehingga inspeksi tag dilewati.
-              </p>
-            ) : (
-              <>
-                <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
-                  <div className="rounded-lg border border-slate-800/80 bg-[#0b1220]/80 p-3">
-                    <p className="text-[11px] font-semibold text-slate-400">Mixed Content (HTTP)</p>
-                    <p
-                      className={`font-mono-data tabular-nums mt-1 text-sm font-bold ${
-                        htmlAudit.mixedContentUrls.length > 0 ? "text-rose-300" : "text-emerald-300"
-                      }`}
-                    >
-                      {htmlAudit.mixedContentUrls.length} aset
-                    </p>
-                  </div>
-                  <div className="rounded-lg border border-slate-800/80 bg-[#0b1220]/80 p-3">
-                    <p className="text-[11px] font-semibold text-slate-400">Form Action HTTP</p>
-                    <p
-                      className={`font-mono-data tabular-nums mt-1 text-sm font-bold ${
-                        htmlAudit.insecureFormActions.length > 0 ? "text-rose-300" : "text-emerald-300"
-                      }`}
-                    >
-                      {htmlAudit.insecureFormActions.length} formulir
-                    </p>
-                  </div>
-                  <div className="rounded-lg border border-slate-800/80 bg-[#0b1220]/80 p-3">
-                    <p className="text-[11px] font-semibold text-slate-400">Skrip Tanpa SRI</p>
-                    <p
-                      className={`font-mono-data tabular-nums mt-1 text-sm font-bold ${
-                        htmlAudit.externalScriptsWithoutSri.length > 0
-                          ? "text-amber-300"
-                          : "text-emerald-300"
-                      }`}
-                    >
-                      {htmlAudit.externalScriptsWithoutSri.length} skrip
-                    </p>
-                  </div>
-                  <div className="rounded-lg border border-slate-800/80 bg-[#0b1220]/80 p-3">
-                    <p className="text-[11px] font-semibold text-slate-400">Tabnabbing (_blank)</p>
-                    <p
-                      className={`font-mono-data tabular-nums mt-1 text-sm font-bold ${
-                        unsafeBlankLinks.length > 0 ? "text-amber-300" : "text-emerald-300"
-                      }`}
-                    >
-                      {unsafeBlankLinks.length} tautan
-                    </p>
-                  </div>
-                  <div className="rounded-lg border border-slate-800/80 bg-[#0b1220]/80 p-3">
-                    <p className="text-[11px] font-semibold text-slate-400">Meta Generator</p>
-                    <p
-                      className={`font-mono-data mt-1 truncate text-xs font-bold ${
-                        htmlAudit.metaGenerator ? "text-amber-300" : "text-emerald-300"
-                      }`}
-                      title={htmlAudit.metaGenerator ?? "Tidak terekspos"}
-                    >
-                      {htmlAudit.metaGenerator ?? "Tidak terekspos"}
-                    </p>
-                  </div>
-                </div>
-
-                {htmlAudit.mixedContentUrls.length > 0 ||
-                htmlAudit.insecureFormActions.length > 0 ||
-                htmlAudit.externalScriptsWithoutSri.length > 0 ||
-                unsafeBlankLinks.length > 0 ? (
-                  <div className="mt-2.5 space-y-1 rounded-lg border border-slate-800/80 bg-[#0b1220]/70 p-2.5 text-[11px] text-slate-300">
-                    {htmlAudit.mixedContentUrls.length > 0 ? (
-                      <p className="font-mono-data break-all">
-                        <span className="text-rose-300">Mixed HTTP:</span>{" "}
-                        {htmlAudit.mixedContentUrls.slice(0, 3).join(", ")}
-                      </p>
-                    ) : null}
-                    {htmlAudit.insecureFormActions.length > 0 ? (
-                      <p className="font-mono-data break-all">
-                        <span className="text-rose-300">Form HTTP:</span>{" "}
-                        {htmlAudit.insecureFormActions.slice(0, 3).join(", ")}
-                      </p>
-                    ) : null}
-                    {htmlAudit.externalScriptsWithoutSri.length > 0 ? (
-                      <p className="font-mono-data break-all">
-                        <span className="text-amber-300">Tanpa SRI:</span>{" "}
-                        {htmlAudit.externalScriptsWithoutSri.slice(0, 3).join(", ")}
-                      </p>
-                    ) : null}
-                    {unsafeBlankLinks.length > 0 ? (
-                      <p className="font-mono-data break-all">
-                        <span className="text-amber-300">Tanpa noopener:</span>{" "}
-                        {unsafeBlankLinks.slice(0, 3).join(", ")}
-                      </p>
-                    ) : null}
-                  </div>
-                ) : null}
-              </>
-            )}
-          </div>
-        ) : null}
-
-        {/* Cookie Security & CORS Configuration Auditor */}
-        {corsAudit ? (
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <div className="rounded-xl border border-slate-800 bg-[#060b16] p-4 text-xs">
-              <div className="flex items-center justify-between gap-2">
-                <p className="font-mono-data font-bold text-teal-300 uppercase">
-                  Audit Keamanan Cookie ({cookieAudit.length})
-                </p>
-                <span
-                  className={`font-mono-data rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
-                    cookieAudit.some((c) => c.status === "fail")
-                      ? "bg-rose-950 text-rose-300"
-                      : cookieAudit.some((c) => c.status === "warn")
-                        ? "bg-amber-950 text-amber-300"
-                        : "bg-emerald-950 text-emerald-300"
-                  }`}
-                >
-                  {cookieAudit.length === 0
-                    ? "TIDAK ADA COOKIE"
-                    : cookieAudit.every((c) => c.status === "pass")
-                      ? "AMAN"
-                      : "PERLU PENGERASAN"}
-                </span>
-              </div>
-              {cookieAudit.length === 0 ? (
-                <p className="mt-2 text-slate-400">
-                  Respons utama tidak mengirimkan header Set-Cookie.
-                </p>
-              ) : (
-                <ul className="mt-2 space-y-2">
-                  {cookieAudit.slice(0, 5).map((cookie, idx) => (
-                    <li
-                      key={`${cookie.name}-${idx}`}
-                      className="rounded-lg border border-slate-800/80 bg-[#0b1220]/80 p-2.5"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-1.5">
-                        <span className="font-mono-data font-bold text-white">
-                          {cookie.name}
-                        </span>
-                        <span className="font-mono-data text-[10px] text-slate-400">
-                          Secure:{cookie.secure ? "Ya" : "Tidak"} | HttpOnly:
-                          {cookie.httpOnly ? "Ya" : "Tidak"} | SameSite:{cookie.sameSite ?? "-"}
-                        </span>
-                      </div>
-                      {cookie.issues.length > 0 ? (
-                        <p className="mt-1 text-[11px] text-amber-300">
-                          {cookie.issues.join(" ")}
-                        </p>
-                      ) : (
-                        <p className="mt-1 text-[11px] text-emerald-300">
-                          Seluruh atribut keamanan cookie aktif.
-                        </p>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-
-            <div className="rounded-xl border border-slate-800 bg-[#060b16] p-4 text-xs">
-              <div className="flex items-center justify-between gap-2">
-                <p className="font-mono-data font-bold text-sky-300 uppercase">
-                  Audit Kebijakan CORS
-                </p>
-                <span
-                  className={`font-mono-data rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
-                    corsAudit.status === "fail"
-                      ? "bg-rose-950 text-rose-300"
-                      : corsAudit.status === "warn"
-                        ? "bg-amber-950 text-amber-300"
-                        : "bg-emerald-950 text-emerald-300"
-                  }`}
-                >
-                  {corsAudit.status === "pass"
-                    ? "AMAN"
-                    : corsAudit.status === "warn"
-                      ? "TERBUKA"
-                      : "BERBAHAYA"}
-                </span>
-              </div>
-              <p className="mt-2 leading-relaxed text-slate-300">{corsAudit.note}</p>
-              <p className="font-mono-data mt-2 text-[11px] text-slate-400">
-                Allow-Origin: {corsAudit.allowOrigin ?? "(Same-Origin default)"} | Credentials:{" "}
-                {corsAudit.allowCredentials ? "true" : "false"}
-              </p>
-            </div>
-          </div>
-        ) : null}
-
-        {/* Modern Browser Isolation (COOP/CORP/COEP) & Sensitive Cache Audit */}
-        {browserIsolation ? (
-          <div className="mt-4 rounded-xl border border-slate-800 bg-[#060b16] p-4 text-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="font-mono-data font-bold text-sky-300 uppercase">
-                Isolasi Browser Modern (COOP / CORP / COEP) &amp; Cache-Control
-              </p>
-              <span
-                className={`font-mono-data rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
-                  browserIsolation.sensitiveCacheWarning
-                    ? "bg-amber-950 text-amber-300"
-                    : browserIsolation.isolationScore >= 75
-                      ? "bg-emerald-950 text-emerald-300"
-                      : "bg-slate-800 text-slate-300"
-                }`}
-              >
-                {browserIsolation.sensitiveCacheWarning
-                  ? "CACHE COOKIE BERISIKO"
-                  : `ISOLASI ${browserIsolation.isolationScore}%`}
-              </span>
-            </div>
-            <div className="font-mono-data mt-2.5 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="rounded-lg border border-slate-800/80 bg-[#0b1220]/80 p-2.5">
-                <p className="text-[10px] text-slate-400">COOP</p>
-                <p className="mt-0.5 truncate font-bold text-white">
-                  {browserIsolation.coop ?? "Belum diatur"}
-                </p>
-              </div>
-              <div className="rounded-lg border border-slate-800/80 bg-[#0b1220]/80 p-2.5">
-                <p className="text-[10px] text-slate-400">CORP</p>
-                <p className="mt-0.5 truncate font-bold text-white">
-                  {browserIsolation.corp ?? "Belum diatur"}
-                </p>
-              </div>
-              <div className="rounded-lg border border-slate-800/80 bg-[#0b1220]/80 p-2.5">
-                <p className="text-[10px] text-slate-400">COEP</p>
-                <p className="mt-0.5 truncate font-bold text-white">
-                  {browserIsolation.coep ?? "Belum diatur"}
-                </p>
-              </div>
-              <div className="rounded-lg border border-slate-800/80 bg-[#0b1220]/80 p-2.5">
-                <p className="text-[10px] text-slate-400">Cache-Control</p>
-                <p
-                  className={`mt-0.5 truncate font-bold ${
-                    browserIsolation.sensitiveCacheWarning ? "text-amber-300" : "text-white"
-                  }`}
-                  title={browserIsolation.cacheControl ?? "Tidak diatur"}
-                >
-                  {browserIsolation.cacheControl ?? "Tidak diatur"}
-                </p>
-              </div>
-            </div>
-            <p className="mt-2 text-slate-400">{browserIsolation.note}</p>
-          </div>
-        ) : null}
-
-        {/* Domain DNS Security Posture (SPF, DMARC & CAA) */}
-        {emailAuth?.domainChecked ? (
-          <div className="mt-4 rounded-xl border border-slate-800 bg-[#060b16] p-4 text-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="font-mono-data font-bold text-teal-300 uppercase">
-                Postur DNS Anti-Spoofing &amp; Otorisasi CA ({emailAuth.domainChecked})
-              </p>
-              <span className="font-mono-data text-[10px] text-slate-400 uppercase">
-                Passive DNS TXT &amp; CAA Audit
-              </span>
-            </div>
-
-            <div className="mt-3 grid gap-3 sm:grid-cols-3">
-              <div className="rounded-lg border border-slate-800/80 bg-[#0b1220]/80 p-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono-data font-bold text-white">SPF Record</span>
-                  <span
-                    className={`font-mono-data rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
-                      emailAuth.spf.status === "pass"
-                        ? "bg-emerald-950 text-emerald-300"
-                        : emailAuth.spf.status === "fail"
-                          ? "bg-rose-950 text-rose-300"
-                          : "bg-amber-950 text-amber-300"
-                    }`}
-                  >
-                    {emailAuth.spf.present ? emailAuth.spf.status.toUpperCase() : "BELUM ADA"}
-                  </span>
-                </div>
-                {emailAuth.spf.record ? (
-                  <p className="font-mono-data mt-1.5 break-all rounded bg-slate-900/90 px-2 py-1 text-[10px] text-slate-300">
-                    {emailAuth.spf.record}
-                  </p>
-                ) : null}
-                <p className="mt-1.5 text-slate-400">{emailAuth.spf.note}</p>
-              </div>
-
-              <div className="rounded-lg border border-slate-800/80 bg-[#0b1220]/80 p-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono-data font-bold text-white">DMARC Policy</span>
-                  <span
-                    className={`font-mono-data rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
-                      emailAuth.dmarc.status === "pass"
-                        ? "bg-emerald-950 text-emerald-300"
-                        : "bg-amber-950 text-amber-300"
-                    }`}
-                  >
-                    {emailAuth.dmarc.policy
-                      ? `p=${emailAuth.dmarc.policy}`
-                      : "BELUM ADA"}
-                  </span>
-                </div>
-                {emailAuth.dmarc.record ? (
-                  <p className="font-mono-data mt-1.5 break-all rounded bg-slate-900/90 px-2 py-1 text-[10px] text-slate-300">
-                    {emailAuth.dmarc.record}
-                  </p>
-                ) : null}
-                <p className="mt-1.5 text-slate-400">{emailAuth.dmarc.note}</p>
-              </div>
-
-              <div className="rounded-lg border border-slate-800/80 bg-[#0b1220]/80 p-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono-data font-bold text-white">DNS CAA Record</span>
-                  <span
-                    className={`font-mono-data rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
-                      caaAudit?.present
-                        ? "bg-emerald-950 text-emerald-300"
-                        : "bg-slate-800 text-slate-300"
-                    }`}
-                  >
-                    {caaAudit?.present ? "AKTIF" : "BELUM ADA"}
-                  </span>
-                </div>
-                {caaAudit && caaAudit.issuers.length > 0 ? (
-                  <p className="font-mono-data mt-1.5 break-all rounded bg-slate-900/90 px-2 py-1 text-[10px] text-slate-300">
-                    {caaAudit.issuers.join(", ")}
-                  </p>
-                ) : null}
-                <p className="mt-1.5 text-slate-400">
-                  {caaAudit?.note ?? "Catatan DNS CAA belum diperiksa."}
-                </p>
-              </div>
-            </div>
-          </div>
-        ) : null}
-
-        {/* Technology & Public Exposure Check */}
-        <div className="mt-4 grid gap-3 sm:grid-cols-3">
-          <div className="rounded-xl border border-slate-800 bg-[#060b16] p-3.5 text-xs">
-            <p className="font-mono-data font-bold text-sky-300 uppercase">
-              Deteksi Teknologi &amp; Server
-            </p>
-            {(report.detectedTechnologies ?? []).length > 0 ? (
-              <ul className="mt-2 space-y-1.5">
-                {(report.detectedTechnologies ?? []).map((tech) => (
-                  <li key={`${tech.sourceHeader}-${tech.rawValue}`} className="text-slate-200">
-                    <span className="font-mono-data text-[11px] text-slate-400">
-                      {tech.sourceHeader}:
-                    </span>{" "}
-                    <strong className="break-all">{tech.rawValue}</strong>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-2 text-emerald-300">
-                Header identitas server disembunyikan dengan baik (tidak ada kebocoran Server/X-Powered-By).
-              </p>
-            )}
-          </div>
-
-          <div className="rounded-xl border border-slate-800 bg-[#060b16] p-3.5 text-xs">
-            <div className="flex items-center justify-between gap-2">
-              <p className="font-mono-data font-bold text-teal-300 uppercase">robots.txt</p>
-              <span
-                className={`font-mono-data rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
-                  report.publicFiles?.robotsTxt.found
-                    ? "bg-sky-950 text-sky-300"
-                    : "bg-slate-800 text-slate-400"
-                }`}
-              >
-                {report.publicFiles?.robotsTxt.found ? "ADA" : "TIDAK ADA"}
-              </span>
-            </div>
-            <p className="mt-1.5 text-slate-300">
-              {report.publicFiles?.robotsTxt.summary ?? "-"}
-            </p>
-            {report.publicFiles?.robotsTxt.preview ? (
-              <pre className="font-mono-data mt-2 max-h-24 overflow-auto rounded bg-slate-900/90 p-2 text-[10px] text-slate-300">
-                {report.publicFiles.robotsTxt.preview}
-              </pre>
-            ) : null}
-          </div>
-
-          <div className="rounded-xl border border-slate-800 bg-[#060b16] p-3.5 text-xs">
-            <div className="flex items-center justify-between gap-2">
-              <p className="font-mono-data font-bold text-teal-300 uppercase">security.txt</p>
-              <span
-                className={`font-mono-data rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
-                  report.publicFiles?.securityTxt.found
-                    ? "bg-emerald-950 text-emerald-300"
-                    : "bg-slate-800 text-slate-400"
-                }`}
-              >
-                {report.publicFiles?.securityTxt.found ? "ADA" : "BELUM ADA"}
-              </span>
-            </div>
-            <p className="mt-1.5 text-slate-300">
-              {report.publicFiles?.securityTxt.summary ?? "-"}
-            </p>
-            {report.publicFiles?.securityTxt.preview ? (
-              <pre className="font-mono-data mt-2 max-h-24 overflow-auto rounded bg-slate-900/90 p-2 text-[10px] text-slate-300">
-                {report.publicFiles.securityTxt.preview}
-              </pre>
-            ) : null}
-          </div>
-        </div>
       </div>
 
-      {/* Grouped Vulnerability Findings Cards */}
-      <div className="space-y-3 rounded-2xl border border-slate-800 bg-[#0b1220]/95 p-5 shadow-lg">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="font-mono-data text-[11px] font-bold tracking-[0.16em] text-slate-400 uppercase">
-              Temuan Berdasarkan Tingkat Risiko
-            </p>
-            <div className="mt-0.5 flex flex-wrap items-center gap-2">
-              <h3 className="text-base font-bold text-white">
-                Kartu Temuan Teknis ({filteredFindings.length})
-              </h3>
-              {findingsList.length > 0 ? (
-                <span className="font-mono-data tabular-nums rounded-md border border-teal-500/40 bg-teal-950/50 px-2 py-0.5 text-[11px] font-semibold text-teal-200">
-                  Ditinjau: {checkedFindingIds.length}/{findingsList.length}
-                </span>
-              ) : null}
-            </div>
-          </div>
-
-          <div className="no-print flex flex-wrap gap-1.5" role="group" aria-label="Filter tingkat risiko temuan">
-            <button
-              type="button"
-              onClick={() => setRiskFilter("ALL")}
-              className={`font-mono-data min-h-11 rounded-lg border px-3 text-xs font-bold transition ${
-                riskFilter === "ALL"
-                  ? "border-teal-400 bg-teal-500/20 text-teal-200"
-                  : "border-slate-700 bg-[#060b16] text-slate-300 hover:border-slate-500"
-              }`}
-            >
-              Semua ({findingsList.length})
-            </button>
-            {(["Critical", "High", "Medium", "Low", "Info"] as const).map((level) => (
-              <button
-                key={level}
-                type="button"
-                onClick={() => setRiskFilter(level)}
-                className={`font-mono-data min-h-11 rounded-lg border px-3 text-xs font-bold transition ${
-                  riskFilter === level
-                    ? RISK_STYLES[level]
-                    : "border-slate-800 bg-[#060b16] text-slate-400 hover:border-slate-600 hover:text-slate-200"
-                }`}
-              >
-                {level} ({findingCounts[level]})
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {filteredFindings.length === 0 ? (
-          <p className="rounded-xl border border-slate-800 bg-[#060b16] p-4 text-xs text-slate-400">
-            Tidak ada temuan pada tingkat risiko {riskFilter}.
-          </p>
-        ) : (
-          <div className="grid gap-3 lg:grid-cols-2">
-            {filteredFindings.map((finding) => {
-              const isChecked = checkedFindingIds.includes(finding.id);
-              return (
-                <article
-                  key={finding.id}
-                  className={`flex flex-col justify-between rounded-xl border p-4 transition ${
-                    isChecked
-                      ? "border-emerald-500/45 bg-emerald-950/20"
-                      : "border-slate-800 bg-[#060b16]"
-                  }`}
-                >
-                  <div>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h4
-                        className={`text-sm font-bold ${
-                          isChecked ? "text-emerald-200 line-through" : "text-white"
-                        }`}
-                      >
-                        {finding.title}
-                      </h4>
-                      <span
-                        className={`font-mono-data rounded-md border px-2.5 py-0.5 text-[11px] font-bold uppercase ${RISK_STYLES[finding.severity]}`}
-                      >
-                        {finding.severity}
-                      </span>
-                    </div>
-                    <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
-                      {finding.summary}
-                    </p>
-                  </div>
-
-                  <div className="mt-3 space-y-2">
-                    <div className="space-y-1 rounded-lg border border-slate-800/90 bg-[#0b1220]/90 p-2.5 text-xs">
-                      <p className="font-mono-data break-all text-slate-300">
-                        <span className="text-slate-400">Bukti Teknis:</span> {finding.evidence}
-                      </p>
-                      <p className="text-slate-400">{finding.technicalDetail}</p>
-                      <p className="pt-1 text-teal-300">
-                        <strong>Saran Perbaikan:</strong> {finding.remediation}
-                      </p>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => toggleFindingChecked(finding.id)}
-                      aria-pressed={isChecked}
-                      className={`no-print inline-flex min-h-11 w-full items-center justify-center rounded-lg border px-3 text-xs font-semibold transition ${
-                        isChecked
-                          ? "border-emerald-500/50 bg-emerald-950/60 text-emerald-200 hover:bg-emerald-950/80"
-                          : "border-slate-700 bg-[#0b1220] text-slate-300 hover:border-teal-400 hover:text-white"
-                      }`}
-                    >
-                      {isChecked ? "✓ Ditandai Sudah Ditinjau" : "Tandai Sudah Ditinjau"}
-                    </button>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      {report.fixSnippets ? (
-        <RemediationSnippetsPanel snippets={report.fixSnippets} />
-      ) : null}
+      <ScanResultSectionSwitcher
+        sections={websiteSections}
+        ariaLabel="Kategori hasil scan Website Security"
+        activeId={activeSectionId}
+        onChange={setActiveSectionId}
+        printAllSections
+      />
     </section>
   );
 }
@@ -1247,9 +1441,11 @@ export function BulkThreatBatchPanel({
 export function ThreatIntelPanel({
   report,
   onPivotIndicator,
+  nested = false,
 }: {
   report: ThreatIntelReport;
   onPivotIndicator?: (indicator: string) => void;
+  nested?: boolean;
 }) {
   const [copiedDefang, setCopiedDefang] = useState(false);
   const repStyle = REPUTATION_STYLES[report.reputationStatus];
@@ -1269,44 +1465,11 @@ export function ThreatIntelPanel({
     }
   }
 
-  return (
-    <section className={`space-y-4 rounded-2xl border bg-[#0b1220]/95 p-5 shadow-lg ${repStyle.border}`}>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 pb-4">
-        <div className="min-w-0">
-          <p className="font-mono-data text-[11px] font-bold tracking-[0.16em] text-sky-400 uppercase">
-            B. Threat Intelligence Checker ({report.indicatorKind.toUpperCase()})
-          </p>
-          <h3 className="font-mono-data mt-1 break-all text-base font-bold text-white">
-            {report.normalizedTarget}
-          </h3>
-          <p className="mt-1 text-xs text-slate-400">{repStyle.desc}</p>
-        </div>
+  const flaggedFeedsCount = report.threatFeeds.filter((feed) => feed.flagged).length;
+  const redirectHopsCount = report.redirectTrace?.hops.length ?? 0;
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => void handleCopyDefanged()}
-            title={`Salin versi aman (defang): ${defangedTarget}`}
-            className="no-print font-mono-data inline-flex min-h-11 items-center rounded-xl border border-slate-700 bg-[#060b16] px-3 text-xs font-semibold text-slate-200 transition hover:border-teal-400 hover:text-white"
-          >
-            {copiedDefang ? "Defang Tersalin!" : "Salin Defang IOC"}
-          </button>
-          <span
-            className={`font-mono-data rounded-xl border px-3.5 py-2 text-sm font-black uppercase ${repStyle.badge}`}
-          >
-            {report.reputationStatus}
-          </span>
-          <div className="rounded-xl border border-slate-700 bg-[#060b16] px-3.5 py-2 text-right">
-            <p className="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
-              Skor Risiko
-            </p>
-            <p className="font-mono-data tabular-nums text-lg font-black text-white">
-              {report.riskScore}/100
-            </p>
-          </div>
-        </div>
-      </div>
-
+  const feedsContent = (
+    <div className="space-y-3">
       {report.demoFallbackActive && report.demoFallbackNotice ? (
         <div
           role="status"
@@ -1317,7 +1480,6 @@ export function ThreatIntelPanel({
         </div>
       ) : null}
 
-      {/* Threat Feeds Grid */}
       <div className="grid gap-3 sm:grid-cols-2">
         {report.threatFeeds.map((feed) => (
           <div
@@ -1352,159 +1514,295 @@ export function ThreatIntelPanel({
           </div>
         ))}
       </div>
+    </div>
+  );
 
-      {/* Redirect Chain Tracer */}
-      {report.redirectTrace && report.redirectTrace.hops.length > 0 ? (
-        <div className="space-y-2.5 rounded-xl border border-slate-800 bg-[#060b16] p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="font-mono-data text-xs font-bold text-teal-300 uppercase">
-              Jalur Redirect Server-Side ({report.redirectTrace.totalHops} hop)
-            </p>
-            <div className="flex flex-wrap gap-1.5 text-[10px]">
-              {report.redirectTrace.hasProtocolDowngrade ? (
-                <span className="font-mono-data rounded bg-rose-950 px-2 py-0.5 font-bold text-rose-300 uppercase">
-                  Downgrade HTTPS ke HTTP
-                </span>
-              ) : null}
-              {report.redirectTrace.hasCrossDomainJump ? (
-                <span className="font-mono-data rounded bg-amber-950 px-2 py-0.5 font-bold text-amber-300 uppercase">
-                  Lintas Domain
-                </span>
-              ) : null}
-              {report.redirectTrace.blockedBySsrf ? (
-                <span className="font-mono-data rounded bg-rose-950 px-2 py-0.5 font-bold text-rose-200 uppercase">
-                  SSRF Guard Terpicu
-                </span>
-              ) : null}
-            </div>
+  const redirectContent =
+    report.redirectTrace && report.redirectTrace.hops.length > 0 ? (
+      <div className="space-y-2.5 rounded-xl border border-slate-800 bg-[#060b16] p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="font-mono-data text-xs font-bold text-teal-300 uppercase">
+            Jalur Redirect Server-Side ({report.redirectTrace.totalHops} hop)
+          </p>
+          <div className="flex flex-wrap gap-1.5 text-[10px]">
+            {report.redirectTrace.hasProtocolDowngrade ? (
+              <span className="font-mono-data rounded bg-rose-950 px-2 py-0.5 font-bold text-rose-300 uppercase">
+                Downgrade HTTPS ke HTTP
+              </span>
+            ) : null}
+            {report.redirectTrace.hasCrossDomainJump ? (
+              <span className="font-mono-data rounded bg-amber-950 px-2 py-0.5 font-bold text-amber-300 uppercase">
+                Lintas Domain
+              </span>
+            ) : null}
+            {report.redirectTrace.blockedBySsrf ? (
+              <span className="font-mono-data rounded bg-rose-950 px-2 py-0.5 font-bold text-rose-200 uppercase">
+                SSRF Guard Terpicu
+              </span>
+            ) : null}
           </div>
-
-          <ol className="space-y-2">
-            {report.redirectTrace.hops.map((hop) => (
-              <li
-                key={`${hop.hop}-${hop.url}`}
-                className={`rounded-lg border p-3 text-xs ${
-                  hop.blockedBySsrf
-                    ? "border-rose-500/50 bg-rose-950/45 text-rose-100"
-                    : "border-slate-800 bg-[#0b1220]/85 text-slate-200"
-                }`}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-mono-data font-bold text-teal-300">
-                    Hop #{hop.hop} {hop.statusCode ? `(HTTP ${hop.statusCode})` : ""}
-                  </span>
-                  <span className="font-mono-data tabular-nums text-[11px] text-slate-400">
-                    {hop.durationMs} ms
-                  </span>
-                </div>
-                <p className="font-mono-data mt-1 break-all text-white">{hop.url}</p>
-                {hop.location ? (
-                  <p className="font-mono-data mt-1 break-all text-[11px] text-amber-300">
-                    Dialihkan ke: {hop.location}
-                  </p>
-                ) : null}
-                {hop.note ? <p className="mt-1 text-[11px] text-slate-400">{hop.note}</p> : null}
-              </li>
-            ))}
-          </ol>
         </div>
-      ) : null}
 
-      {/* Threat Indicators */}
-      <div className="space-y-2">
-        <p className="font-mono-data text-xs font-bold tracking-wider text-slate-300 uppercase">
-          Rincian Indikator Ancaman ({report.indicators.length})
-        </p>
-        <div className="grid gap-2.5 lg:grid-cols-2">
-          {report.indicators.map((ind) => (
-            <div
-              key={ind.id}
-              className="rounded-xl border border-slate-800 bg-[#060b16] p-3.5 text-xs"
+        <ol className="space-y-2">
+          {report.redirectTrace.hops.map((hop) => (
+            <li
+              key={`${hop.hop}-${hop.url}`}
+              className={`rounded-lg border p-3 text-xs ${
+                hop.blockedBySsrf
+                  ? "border-rose-500/50 bg-rose-950/45 text-rose-100"
+                  : "border-slate-800 bg-[#0b1220]/85 text-slate-200"
+              }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="font-bold text-white">{ind.title}</p>
-                <span
-                  className={`font-mono-data rounded border px-2 py-0.5 text-[10px] font-bold uppercase ${RISK_STYLES[ind.severity]}`}
-                >
-                  {ind.severity}
+                <span className="font-mono-data font-bold text-teal-300">
+                  Hop #{hop.hop} {hop.statusCode ? `(HTTP ${hop.statusCode})` : ""}
+                </span>
+                <span className="font-mono-data tabular-nums text-[11px] text-slate-400">
+                  {hop.durationMs} ms
                 </span>
               </div>
-              <p className="mt-1 leading-relaxed text-slate-400">{ind.detail}</p>
-            </div>
+              <p className="font-mono-data mt-1 break-all text-white">{hop.url}</p>
+              {hop.location ? (
+                <p className="font-mono-data mt-1 break-all text-[11px] text-amber-300">
+                  Dialihkan ke: {hop.location}
+                </p>
+              ) : null}
+              {hop.note ? <p className="mt-1 text-[11px] text-slate-400">{hop.note}</p> : null}
+            </li>
           ))}
+        </ol>
+      </div>
+    ) : (
+      <div className="rounded-xl border border-slate-800 bg-[#060b16] p-4 text-xs text-slate-300">
+        Tidak ada pengalihan HTTP (redirect) yang tercatat untuk indikator ini.
+      </div>
+    );
+
+  const indicatorsContent = (
+    <div className="grid gap-2.5 lg:grid-cols-2">
+      {report.indicators.map((ind) => (
+        <div
+          key={ind.id}
+          className="rounded-xl border border-slate-800 bg-[#060b16] p-3.5 text-xs"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="font-bold text-white">{ind.title}</p>
+            <span
+              className={`font-mono-data rounded border px-2 py-0.5 text-[10px] font-bold uppercase ${RISK_STYLES[ind.severity]}`}
+            >
+              {ind.severity}
+            </span>
+          </div>
+          <p className="mt-1 leading-relaxed text-slate-400">{ind.detail}</p>
+        </div>
+      ))}
+    </div>
+  );
+
+  const dnsRdapContent =
+    report.dns || report.whoisRdap ? (
+      <div className="grid gap-3 sm:grid-cols-2">
+        {report.dns ? (
+          <div className="rounded-xl border border-slate-800 bg-[#060b16] p-3.5 text-xs">
+            <p className="font-mono-data font-bold text-teal-300 uppercase">
+              Informasi DNS Dasar
+            </p>
+            <div className="font-mono-data mt-2 space-y-1.5 text-slate-300">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span>A:</span>
+                {report.dns.a.length === 0 ? (
+                  <span>-</span>
+                ) : onPivotIndicator ? (
+                  <>
+                    {report.dns.a.slice(0, 4).map((ip) => (
+                      <button
+                        key={ip}
+                        type="button"
+                        onClick={() => onPivotIndicator(ip)}
+                        title={`Periksa reputasi IP ${ip}`}
+                        className="no-print inline-flex min-h-11 items-center rounded-lg border border-teal-500/40 bg-teal-950/50 px-2.5 text-xs font-semibold text-teal-200 transition hover:border-teal-400 hover:bg-teal-900/60"
+                      >
+                        {ip} &rarr;
+                      </button>
+                    ))}
+                    <span className="hidden break-all print:inline">
+                      {report.dns.a.join(", ")}
+                    </span>
+                  </>
+                ) : (
+                  <span className="break-all">{report.dns.a.join(", ")}</span>
+                )}
+              </div>
+              <p className="break-all">AAAA: {report.dns.aaaa.join(", ") || "-"}</p>
+              <p className="break-all">MX: {report.dns.mx.slice(0, 3).join(", ") || "-"}</p>
+              <p className="break-all">
+                TXT: {report.dns.txt.length > 0 ? `${report.dns.txt.length} catatan` : "-"}
+              </p>
+            </div>
+          </div>
+        ) : null}
+
+        <div className="rounded-xl border border-slate-800 bg-[#060b16] p-3.5 text-xs">
+          <p className="font-mono-data font-bold text-sky-300 uppercase">WHOIS / RDAP Domain</p>
+          {report.whoisRdap ? (
+            <div className="mt-2 space-y-1 text-slate-300">
+              <p>Registrar: {report.whoisRdap.registrar ?? "-"}</p>
+              <p>
+                Terdaftar:{" "}
+                {report.whoisRdap.registrationDate
+                  ? new Date(report.whoisRdap.registrationDate).toLocaleDateString("id-ID")
+                  : "-"}
+                {report.whoisRdap.domainAgeDays !== null
+                  ? ` (umur ${report.whoisRdap.domainAgeDays} hari)`
+                  : ""}
+              </p>
+              <p>
+                Kedaluwarsa:{" "}
+                {report.whoisRdap.expirationDate
+                  ? new Date(report.whoisRdap.expirationDate).toLocaleDateString("id-ID")
+                  : "-"}
+              </p>
+            </div>
+          ) : (
+            <p className="mt-2 text-slate-400">
+              Data RDAP publik tidak tersedia untuk indikator ini.
+            </p>
+          )}
         </div>
       </div>
+    ) : (
+      <div className="rounded-xl border border-slate-800 bg-[#060b16] p-4 text-xs text-slate-300">
+        Data DNS dan WHOIS/RDAP tidak tersedia untuk jenis indikator ini (mis. hash berkas).
+      </div>
+    );
 
-      {/* DNS & WHOIS/RDAP (with 1-Click IP Pivot) */}
-      {report.dns || report.whoisRdap ? (
-        <div className="grid gap-3 sm:grid-cols-2">
-          {report.dns ? (
-            <div className="rounded-xl border border-slate-800 bg-[#060b16] p-3.5 text-xs">
-              <p className="font-mono-data font-bold text-teal-300 uppercase">Informasi DNS Dasar</p>
-              <div className="font-mono-data mt-2 space-y-1.5 text-slate-300">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span>A:</span>
-                  {report.dns.a.length === 0 ? (
-                    <span>-</span>
-                  ) : onPivotIndicator ? (
-                    <>
-                      {report.dns.a.slice(0, 4).map((ip) => (
-                        <button
-                          key={ip}
-                          type="button"
-                          onClick={() => onPivotIndicator(ip)}
-                          title={`Periksa reputasi IP ${ip}`}
-                          className="no-print inline-flex min-h-11 items-center rounded-lg border border-teal-500/40 bg-teal-950/50 px-2.5 text-xs font-semibold text-teal-200 transition hover:border-teal-400 hover:bg-teal-900/60"
-                        >
-                          {ip} &rarr;
-                        </button>
-                      ))}
-                      <span className="hidden break-all print:inline">
-                        {report.dns.a.join(", ")}
-                      </span>
-                    </>
-                  ) : (
-                    <span className="break-all">{report.dns.a.join(", ")}</span>
-                  )}
-                </div>
-                <p className="break-all">AAAA: {report.dns.aaaa.join(", ") || "-"}</p>
-                <p className="break-all">MX: {report.dns.mx.slice(0, 3).join(", ") || "-"}</p>
-                <p className="break-all">
-                  TXT: {report.dns.txt.length > 0 ? `${report.dns.txt.length} catatan` : "-"}
-                </p>
-              </div>
-            </div>
-          ) : null}
+  const headerCard = (
+    <div
+      className={`rounded-2xl border bg-[#0b1220]/95 p-5 shadow-lg ${repStyle.border}`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="font-mono-data text-[11px] font-bold tracking-[0.16em] text-sky-400 uppercase">
+            Threat Intelligence Checker ({report.indicatorKind.toUpperCase()})
+          </p>
+          <h3 className="font-mono-data mt-1 break-all text-base font-bold text-white">
+            {report.normalizedTarget}
+          </h3>
+          <p className="mt-1 text-xs text-slate-400">{repStyle.desc}</p>
+        </div>
 
-          <div className="rounded-xl border border-slate-800 bg-[#060b16] p-3.5 text-xs">
-            <p className="font-mono-data font-bold text-sky-300 uppercase">WHOIS / RDAP Domain</p>
-            {report.whoisRdap ? (
-              <div className="mt-2 space-y-1 text-slate-300">
-                <p>Registrar: {report.whoisRdap.registrar ?? "-"}</p>
-                <p>
-                  Terdaftar:{" "}
-                  {report.whoisRdap.registrationDate
-                    ? new Date(report.whoisRdap.registrationDate).toLocaleDateString("id-ID")
-                    : "-"}
-                  {report.whoisRdap.domainAgeDays !== null
-                    ? ` (umur ${report.whoisRdap.domainAgeDays} hari)`
-                    : ""}
-                </p>
-                <p>
-                  Kedaluwarsa:{" "}
-                  {report.whoisRdap.expirationDate
-                    ? new Date(report.whoisRdap.expirationDate).toLocaleDateString("id-ID")
-                    : "-"}
-                </p>
-              </div>
-            ) : (
-              <p className="mt-2 text-slate-400">
-                Data RDAP publik tidak tersedia untuk indikator ini.
-              </p>
-            )}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => void handleCopyDefanged()}
+            title={`Salin versi aman (defang): ${defangedTarget}`}
+            className="no-print font-mono-data inline-flex min-h-11 items-center rounded-xl border border-slate-700 bg-[#060b16] px-3 text-xs font-semibold text-slate-200 transition hover:border-teal-400 hover:text-white"
+          >
+            {copiedDefang ? "Defang Tersalin!" : "Salin Defang IOC"}
+          </button>
+          <span
+            className={`font-mono-data rounded-xl border px-3.5 py-2 text-sm font-black uppercase ${repStyle.badge}`}
+          >
+            {report.reputationStatus}
+          </span>
+          <div className="rounded-xl border border-slate-700 bg-[#060b16] px-3.5 py-2 text-right">
+            <p className="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
+              Skor Risiko
+            </p>
+            <p className="font-mono-data tabular-nums text-lg font-black text-white">
+              {report.riskScore}/100
+            </p>
           </div>
         </div>
-      ) : null}
+      </div>
+    </div>
+  );
+
+  if (nested) {
+    return (
+      <div className="space-y-4">
+        {headerCard}
+        {feedsContent}
+        {report.redirectTrace && report.redirectTrace.hops.length > 0 ? redirectContent : null}
+        <div className="space-y-2">
+          <p className="font-mono-data text-xs font-bold tracking-wider text-slate-300 uppercase">
+            Rincian Indikator Ancaman ({report.indicators.length})
+          </p>
+          {indicatorsContent}
+        </div>
+        {report.dns || report.whoisRdap ? dnsRdapContent : null}
+      </div>
+    );
+  }
+
+  const threatSections: ScanResultSectionItem[] = [
+    {
+      id: "threat-feeds",
+      tag: "REPUTASI",
+      title: "Threat Feeds Global",
+      subtitle: "Verifikasi reputasi pada basis data ancaman dan status feed aktif",
+      badge:
+        flaggedFeedsCount > 0
+          ? `${flaggedFeedsCount} terdeteksi`
+          : `${report.threatFeeds.length} feed`,
+      tone:
+        flaggedFeedsCount > 0
+          ? "danger"
+          : report.demoFallbackActive
+            ? "warn"
+            : "safe",
+      content: feedsContent,
+    },
+    {
+      id: "jalur-redirect",
+      tag: "REDIRECT",
+      title: "Jalur Redirect Server",
+      subtitle: "Pelacakan hop HTTP, lompatan lintas domain, downgrade & proteksi SSRF",
+      badge: `${redirectHopsCount} hop`,
+      tone:
+        report.redirectTrace?.hasProtocolDowngrade || report.redirectTrace?.blockedBySsrf
+          ? "danger"
+          : report.redirectTrace?.hasCrossDomainJump
+            ? "warn"
+            : redirectHopsCount > 0
+              ? "info"
+              : "neutral",
+      content: redirectContent,
+    },
+    {
+      id: "indikator-ancaman",
+      tag: "SINYAL BAHAYA",
+      title: "Indikator Ancaman",
+      subtitle: "Rincian temuan heuristik dan tingkat keparahan risiko indikator",
+      badge: `${report.indicators.length} sinyal`,
+      tone:
+        report.reputationStatus === "Berbahaya"
+          ? "danger"
+          : report.reputationStatus === "Mencurigakan"
+            ? "warn"
+            : "safe",
+      content: indicatorsContent,
+    },
+    {
+      id: "dns-whois-rdap",
+      tag: "INFRASTRUKTUR",
+      title: "DNS Dasar & WHOIS/RDAP",
+      subtitle: "Record DNS dengan pivot IP 1-klik serta registrar dan umur domain",
+      badge: report.dns || report.whoisRdap ? "Tersedia" : "Tidak Ada",
+      tone: report.dns || report.whoisRdap ? "info" : "neutral",
+      content: dnsRdapContent,
+    },
+  ];
+
+  return (
+    <section className="space-y-4">
+      {headerCard}
+      <ScanResultSectionSwitcher
+        sections={threatSections}
+        ariaLabel="Kategori hasil cek Threat Intelligence"
+        resetKey={`${report.normalizedTarget}-${report.scannedAt}`}
+        printAllSections
+      />
     </section>
   );
 }

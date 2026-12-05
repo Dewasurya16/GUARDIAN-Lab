@@ -9,6 +9,10 @@ import {
   OsintExternalIntelStrip,
 } from "@/app/dashboard/modules/[module]/scan-result-cards";
 import {
+  ScanResultSectionSwitcher,
+  type ScanResultSectionItem,
+} from "@/components/ui/scan-result-sections";
+import {
   ButtonSpinner,
   ErrorStatePanel,
   LoadingSkeletonRows,
@@ -81,6 +85,7 @@ export function PhishingWorkspace({ queueName }: { queueName: string }) {
     if (params.get("from")) setFromAddress(params.get("from")!);
     if (params.get("replyTo")) setReplyToAddress(params.get("replyTo")!);
   });
+  const [scanSeq, setScanSeq] = useState(0);
 
   useEffect(() => {
     return () => {
@@ -151,6 +156,7 @@ export function PhishingWorkspace({ queueName }: { queueName: string }) {
       }
 
       setResult(body.data);
+      setScanSeq((prev) => prev + 1);
     } catch (err) {
       if (err instanceof Error && err.name === "AbortError") return;
       setError(err instanceof Error ? err.message : "Terjadi gangguan jaringan.");
@@ -763,10 +769,9 @@ export function PhishingWorkspace({ queueName }: { queueName: string }) {
             </div>
           </div>
 
-          {result.aiSummary ? <AiSummaryCard aiSummary={result.aiSummary} /> : null}
-
+          {/* Persistent Verdict & Score Header */}
           <div
-            className={`space-y-4 rounded-xl border bg-[#0b1220]/95 p-5 ${verdictStyle.borderClass}`}
+            className={`space-y-3 rounded-xl border bg-[#0b1220]/95 p-5 ${verdictStyle.borderClass}`}
           >
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="space-y-1.5">
@@ -798,150 +803,255 @@ export function PhishingWorkspace({ queueName }: { queueName: string }) {
                 style={{ width: `${Math.max(4, result.analysis.riskScore)}%` }}
               />
             </div>
-
-            {emailInfo ? (
-              <div className="grid gap-3 rounded-lg border border-slate-800 bg-[#060b16] p-4 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="min-w-0">
-                  <p className="font-mono-data text-[10px] font-semibold text-slate-400 uppercase">
-                    Pengirim (From)
-                  </p>
-                  <p className="font-mono-data mt-1 break-words text-xs font-semibold text-white">
-                    {emailInfo.fromAddress ?? "Tidak tersedia"}
-                  </p>
-                  {emailInfo.displayName ? (
-                    <p className="mt-0.5 text-[11px] text-slate-400">
-                      Display: {emailInfo.displayName}
-                    </p>
-                  ) : null}
-                </div>
-
-                <div className="min-w-0">
-                  <p className="font-mono-data text-[10px] font-semibold text-slate-400 uppercase">
-                    Reply-To / Return-Path
-                  </p>
-                  <p className="font-mono-data mt-1 break-words text-xs text-slate-200">
-                    {emailInfo.replyToAddress ?? emailInfo.returnPathAddress ?? "Sama / Tidak diisi"}
-                  </p>
-                  {emailInfo.replyToMismatch || emailInfo.returnPathMismatch ? (
-                    <span className="font-mono-data mt-1 inline-block rounded bg-rose-950 px-1.5 py-0.5 text-[10px] font-bold text-rose-300 uppercase">
-                      Domain Tidak Cocok
-                    </span>
-                  ) : null}
-                </div>
-
-                <div className="min-w-0">
-                  <p className="font-mono-data text-[10px] font-semibold text-slate-400 uppercase">
-                    Sinyal Identitas &amp; Auth
-                  </p>
-                  <div className="mt-1 flex flex-wrap gap-1">
-                    {emailInfo.freemailImpersonation ? (
-                      <span className="font-mono-data rounded border border-rose-500/40 bg-rose-950/70 px-1.5 py-0.5 text-[10px] font-bold text-rose-200 uppercase">
-                        BEC / Freemail
-                      </span>
-                    ) : null}
-                    {emailInfo.displayNameSpoofing ? (
-                      <span className="font-mono-data rounded border border-rose-500/40 bg-rose-950/70 px-1.5 py-0.5 text-[10px] font-bold text-rose-200 uppercase">
-                        Display Spoof
-                      </span>
-                    ) : null}
-                    {emailInfo.disposableEmailDetected ? (
-                      <span className="font-mono-data rounded border border-rose-500/40 bg-rose-950/70 px-1.5 py-0.5 text-[10px] font-bold text-rose-200 uppercase">
-                        Disposable Mail
-                      </span>
-                    ) : null}
-                    {emailInfo.authFailures.map((fail) => (
-                      <span
-                        key={fail}
-                        className="font-mono-data rounded border border-rose-500/40 bg-rose-950/70 px-1.5 py-0.5 text-[10px] font-bold text-rose-200 uppercase"
-                      >
-                        {fail}
-                      </span>
-                    ))}
-                    {!emailInfo.freemailImpersonation &&
-                    !emailInfo.displayNameSpoofing &&
-                    !emailInfo.disposableEmailDetected &&
-                    emailInfo.authFailures.length === 0 ? (
-                      <span className="text-xs text-slate-400">Tidak ada anomali header</span>
-                    ) : null}
-                  </div>
-                </div>
-
-                <div className="min-w-0">
-                  <p className="font-mono-data text-[10px] font-semibold text-slate-400 uppercase">
-                    Status Domain &amp; Tautan
-                  </p>
-                  {emailInfo.isFreeWebmail ? (
-                    <p className="mt-1 text-xs font-semibold text-amber-300">
-                      Webmail Publik ({result.analysis.etldPlusOne ?? "freemail"}), bukan domain
-                      korporat
-                    </p>
-                  ) : (
-                    <p className="font-mono-data mt-1 text-xs text-slate-200">
-                      {emailInfo.domainEmailAuth
-                        ? `SPF: ${emailInfo.domainEmailAuth.hasSpf ? "ADA" : "TIDAK"} | DMARC: ${emailInfo.domainEmailAuth.hasDmarc ? "ADA" : "TIDAK"} | MX: ${emailInfo.domainEmailAuth.hasMx ? "ADA" : "TIDAK"}`
-                        : "DNS tidak merespons / offline"}
-                    </p>
-                  )}
-                  <p className="font-mono-data mt-0.5 text-[11px] text-slate-400">
-                    Tautan terekstrak: {emailInfo.extractedUrlCount}
-                  </p>
-                </div>
-              </div>
-            ) : null}
-
-            {result.analysis.typosquatting.isSuspected ? (
-              <div className="rounded-lg border border-amber-500/45 bg-amber-950/50 p-3.5 text-sm text-amber-100">
-                <strong>Indikasi Typosquatting:</strong> Domain mirip dengan{" "}
-                <code className="font-mono-data">{result.analysis.typosquatting.matchedBrand}</code>{" "}
-                (sinyal: {result.analysis.typosquatting.signals.join(", ")}).
-              </div>
-            ) : null}
-
-            {result.analysis.warnings.length > 0 ? (
-              <div className="rounded-lg border border-rose-500/35 bg-rose-950/40 p-4 text-xs text-rose-100">
-                <p className="font-bold tracking-wider uppercase">
-                  Temuan Indikator Phising ({result.analysis.warnings.length}):
-                </p>
-                <ul className="mt-2 list-disc space-y-1.5 pl-4 leading-relaxed">
-                  {result.analysis.warnings.map((w) => (
-                    <li key={w}>{w}</li>
-                  ))}
-                </ul>
-              </div>
-            ) : (
-              <div className="rounded-lg border border-slate-800 bg-[#060b16] p-3.5 text-xs text-slate-300">
-                Belum ditemukan indikator phising otomatis dari input singkat ini. Untuk hasil
-                paling akurat, tempelkan <strong>Subjek + Isi Email</strong> atau unggah{" "}
-                <strong>berkas .eml / Show Original</strong> di Tab 2.
-              </div>
-            )}
-
-            {(emailInfo?.extractedUrls?.length ?? 0) > 0 ? (
-              <div className="rounded-lg border border-slate-800 bg-[#060b16] p-3.5 text-xs">
-                <p className="font-mono-data font-bold text-slate-300 uppercase">
-                  Tautan yang Ditemukan di Dalam Email ({emailInfo?.extractedUrls?.length})
-                </p>
-                <ul className="mt-1.5 space-y-1">
-                  {emailInfo?.extractedUrls?.map((url) => (
-                    <li key={url} className="font-mono-data break-all text-amber-300">
-                      {url}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-
-            {result.externalIntel ? (
-              <OsintExternalIntelStrip externalIntel={result.externalIntel} />
-            ) : null}
           </div>
 
-          <PhishingForensicsPanel
-            analysis={result.analysis}
-            externalIntel={result.externalIntel}
-            hasSubjectOrBody={hasSubjectOrBody}
-            hasAuthHeaders={hasAuthHeaders}
-          />
+          {(() => {
+            const hasHeaderIssues = Boolean(
+              emailInfo &&
+                (emailInfo.freemailImpersonation ||
+                  emailInfo.displayNameSpoofing ||
+                  emailInfo.disposableEmailDetected ||
+                  emailInfo.replyToMismatch ||
+                  emailInfo.returnPathMismatch ||
+                  emailInfo.authFailures.length > 0),
+            );
+            const intelFlagged = Boolean(
+              result.externalIntel &&
+                (result.externalIntel.urlhaus.found ||
+                  result.externalIntel.virusTotal.malicious > 0),
+            );
+            const intelQueried = Boolean(
+              result.externalIntel &&
+                (result.externalIntel.urlhaus.queried ||
+                  result.externalIntel.virusTotal.queried),
+            );
+            const mitreCount = (result.analysis.mitreTechniques ?? []).length;
+
+            const phishingSections: ScanResultSectionItem[] = [
+              {
+                id: "ringkasan-indikator",
+                tag: "ANALISIS UTAMA",
+                title: "Ringkasan AI & Indikator",
+                subtitle: "Ringkasan AI SOC, deteksi typosquatting, dan daftar temuan phising",
+                badge:
+                  result.analysis.warnings.length > 0
+                    ? `${result.analysis.warnings.length} temuan`
+                    : "Nol temuan",
+                tone:
+                  result.analysis.warnings.length > 0
+                    ? result.analysis.riskScore >= 60
+                      ? "danger"
+                      : "warn"
+                    : "safe",
+                content: (
+                  <div className="space-y-4">
+                    {result.aiSummary ? <AiSummaryCard aiSummary={result.aiSummary} /> : null}
+
+                    {result.analysis.typosquatting.isSuspected ? (
+                      <div className="rounded-lg border border-amber-500/45 bg-amber-950/50 p-3.5 text-sm text-amber-100">
+                        <strong>Indikasi Typosquatting:</strong> Domain mirip dengan{" "}
+                        <code className="font-mono-data">
+                          {result.analysis.typosquatting.matchedBrand}
+                        </code>{" "}
+                        (sinyal: {result.analysis.typosquatting.signals.join(", ")}).
+                      </div>
+                    ) : null}
+
+                    {result.analysis.warnings.length > 0 ? (
+                      <div className="rounded-lg border border-rose-500/35 bg-rose-950/40 p-4 text-xs text-rose-100">
+                        <p className="font-bold tracking-wider uppercase">
+                          Temuan Indikator Phising ({result.analysis.warnings.length}):
+                        </p>
+                        <ul className="mt-2 list-disc space-y-1.5 pl-4 leading-relaxed">
+                          {result.analysis.warnings.map((w) => (
+                            <li key={w}>{w}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : (
+                      <div className="rounded-lg border border-slate-800 bg-[#060b16] p-3.5 text-xs text-slate-300">
+                        Belum ditemukan indikator phising otomatis dari input singkat ini. Untuk
+                        hasil paling akurat, tempelkan <strong>Subjek + Isi Email</strong> atau
+                        unggah <strong>berkas .eml / Show Original</strong> di Tab 2.
+                      </div>
+                    )}
+                  </div>
+                ),
+              },
+              {
+                id: "identitas-auth",
+                tag: "HEADER & TAUTAN",
+                title: "Identitas Pengirim & Auth",
+                subtitle: "From, Reply-To, SPF/DKIM/DMARC, dan tautan terekstrak dari email",
+                badge: emailInfo
+                  ? `${emailInfo.extractedUrlCount} tautan`
+                  : "Input Domain/URL",
+                tone: hasHeaderIssues ? "danger" : emailInfo ? "info" : "neutral",
+                content: (
+                  <div className="space-y-4">
+                    {emailInfo ? (
+                      <div className="grid gap-3 rounded-lg border border-slate-800 bg-[#060b16] p-4 sm:grid-cols-2 lg:grid-cols-4">
+                        <div className="min-w-0">
+                          <p className="font-mono-data text-[10px] font-semibold text-slate-400 uppercase">
+                            Pengirim (From)
+                          </p>
+                          <p className="font-mono-data mt-1 break-words text-xs font-semibold text-white">
+                            {emailInfo.fromAddress ?? "Tidak tersedia"}
+                          </p>
+                          {emailInfo.displayName ? (
+                            <p className="mt-0.5 text-[11px] text-slate-400">
+                              Display: {emailInfo.displayName}
+                            </p>
+                          ) : null}
+                        </div>
+
+                        <div className="min-w-0">
+                          <p className="font-mono-data text-[10px] font-semibold text-slate-400 uppercase">
+                            Reply-To / Return-Path
+                          </p>
+                          <p className="font-mono-data mt-1 break-words text-xs text-slate-200">
+                            {emailInfo.replyToAddress ??
+                              emailInfo.returnPathAddress ??
+                              "Sama / Tidak diisi"}
+                          </p>
+                          {emailInfo.replyToMismatch || emailInfo.returnPathMismatch ? (
+                            <span className="font-mono-data mt-1 inline-block rounded bg-rose-950 px-1.5 py-0.5 text-[10px] font-bold text-rose-300 uppercase">
+                              Domain Tidak Cocok
+                            </span>
+                          ) : null}
+                        </div>
+
+                        <div className="min-w-0">
+                          <p className="font-mono-data text-[10px] font-semibold text-slate-400 uppercase">
+                            Sinyal Identitas &amp; Auth
+                          </p>
+                          <div className="mt-1 flex flex-wrap gap-1">
+                            {emailInfo.freemailImpersonation ? (
+                              <span className="font-mono-data rounded border border-rose-500/40 bg-rose-950/70 px-1.5 py-0.5 text-[10px] font-bold text-rose-200 uppercase">
+                                BEC / Freemail
+                              </span>
+                            ) : null}
+                            {emailInfo.displayNameSpoofing ? (
+                              <span className="font-mono-data rounded border border-rose-500/40 bg-rose-950/70 px-1.5 py-0.5 text-[10px] font-bold text-rose-200 uppercase">
+                                Display Spoof
+                              </span>
+                            ) : null}
+                            {emailInfo.disposableEmailDetected ? (
+                              <span className="font-mono-data rounded border border-rose-500/40 bg-rose-950/70 px-1.5 py-0.5 text-[10px] font-bold text-rose-200 uppercase">
+                                Disposable Mail
+                              </span>
+                            ) : null}
+                            {emailInfo.authFailures.map((fail) => (
+                              <span
+                                key={fail}
+                                className="font-mono-data rounded border border-rose-500/40 bg-rose-950/70 px-1.5 py-0.5 text-[10px] font-bold text-rose-200 uppercase"
+                              >
+                                {fail}
+                              </span>
+                            ))}
+                            {!emailInfo.freemailImpersonation &&
+                            !emailInfo.displayNameSpoofing &&
+                            !emailInfo.disposableEmailDetected &&
+                            emailInfo.authFailures.length === 0 ? (
+                              <span className="text-xs text-slate-400">
+                                Tidak ada anomali header
+                              </span>
+                            ) : null}
+                          </div>
+                        </div>
+
+                        <div className="min-w-0">
+                          <p className="font-mono-data text-[10px] font-semibold text-slate-400 uppercase">
+                            Status Domain &amp; Tautan
+                          </p>
+                          {emailInfo.isFreeWebmail ? (
+                            <p className="mt-1 text-xs font-semibold text-amber-300">
+                              Webmail Publik ({result.analysis.etldPlusOne ?? "freemail"}), bukan
+                              domain korporat
+                            </p>
+                          ) : (
+                            <p className="font-mono-data mt-1 text-xs text-slate-200">
+                              {emailInfo.domainEmailAuth
+                                ? `SPF: ${emailInfo.domainEmailAuth.hasSpf ? "ADA" : "TIDAK"} | DMARC: ${emailInfo.domainEmailAuth.hasDmarc ? "ADA" : "TIDAK"} | MX: ${emailInfo.domainEmailAuth.hasMx ? "ADA" : "TIDAK"}`
+                                : "DNS tidak merespons / offline"}
+                            </p>
+                          )}
+                          <p className="font-mono-data mt-0.5 text-[11px] text-slate-400">
+                            Tautan terekstrak: {emailInfo.extractedUrlCount}
+                          </p>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="rounded-lg border border-slate-800 bg-[#060b16] p-4 text-xs text-slate-300">
+                        Input ini dipindai sebagai domain atau tautan langsung tanpa header email.
+                        Untuk analisis pengirim dan autentikasi SPF/DKIM/DMARC, masukkan alamat
+                        pengirim atau unggah berkas .eml.
+                      </div>
+                    )}
+
+                    {(emailInfo?.extractedUrls?.length ?? 0) > 0 ? (
+                      <div className="rounded-lg border border-slate-800 bg-[#060b16] p-3.5 text-xs">
+                        <p className="font-mono-data font-bold text-slate-300 uppercase">
+                          Tautan yang Ditemukan di Dalam Email ({emailInfo?.extractedUrls?.length})
+                        </p>
+                        <ul className="mt-1.5 space-y-1">
+                          {emailInfo?.extractedUrls?.map((url) => (
+                            <li key={url} className="font-mono-data break-all text-amber-300">
+                              {url}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null}
+                  </div>
+                ),
+              },
+              {
+                id: "reputasi-eksternal",
+                tag: "THREAT INTEL",
+                title: "Reputasi URLhaus & VT",
+                subtitle: "Verifikasi reputasi domain atau URL pada basis data ancaman global",
+                badge: intelFlagged
+                  ? "Terdeteksi"
+                  : intelQueried
+                    ? "Diperiksa"
+                    : "Opsional",
+                tone: intelFlagged ? "danger" : intelQueried ? "safe" : "neutral",
+                content: result.externalIntel ? (
+                  <OsintExternalIntelStrip externalIntel={result.externalIntel} />
+                ) : (
+                  <div className="rounded-lg border border-slate-800 bg-[#060b16] p-4 text-xs text-slate-300">
+                    Intelijen ancaman eksternal tidak dijalankan untuk target ini.
+                  </div>
+                ),
+              },
+              {
+                id: "forensik-mitre",
+                tag: "DFIR & ATURAN",
+                title: "Forensik, MITRE & Blokir",
+                subtitle: "Rincian skor, kelengkapan bukti, MITRE ATT&CK, IOC defang & rule KQL",
+                badge:
+                  mitreCount > 0 ? `${mitreCount} teknik MITRE` : "Aturan Siap Pakai",
+                tone: mitreCount > 0 ? "warn" : "info",
+                content: (
+                  <PhishingForensicsPanel
+                    analysis={result.analysis}
+                    externalIntel={result.externalIntel}
+                    hasSubjectOrBody={hasSubjectOrBody}
+                    hasAuthHeaders={hasAuthHeaders}
+                  />
+                ),
+              },
+            ];
+
+            return (
+              <ScanResultSectionSwitcher
+                sections={phishingSections}
+                ariaLabel="Kategori hasil scan Phishing dan Email"
+                resetKey={scanSeq}
+              />
+            );
+          })()}
         </section>
       ) : null}
     </div>
