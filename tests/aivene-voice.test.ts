@@ -16,7 +16,13 @@ afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 describe("assistant model per role", () => {
   it("defaults to the requested models and the kore voice", () => {
     // Listening moved from nemotron-3.5-transcribe to gemini-3.5-transcribe (5/5 Indonesian commands vs 0/5, 2026-12-05).
-    expect(assistantModels({})).toEqual({ agent: "qwen3.7-flash", stt: "gemini-3.5-transcribe", tts: "gemini-3.8-flash-lite-tts", voice: "kore", decision: "d1.3-ultra" });
+    expect(assistantModels({})).toEqual({
+      agent: "gpt-6-luna",
+      stt: "gemini-3.5-transcribe",
+      tts: "gemini-3.8-flash-tts",
+      voice: "kore",
+      decision: "gemini-decision-1",
+    });
   });
   it("takes overrides from env, trimmed, and only a valid voice name", () => {
     expect(assistantModels({ ASSISTANT_AGENT_MODEL: " m " }).agent).toBe("m");

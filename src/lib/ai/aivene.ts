@@ -50,12 +50,12 @@ export function assistantModels(env: Record<string, string | undefined> = proces
   const pick = (value: string | undefined, fallback: string) => value?.trim() || fallback;
   const voice = pick(env.ASSISTANT_TTS_VOICE, "kore").toLowerCase().replace(/[^a-z]/g, "");
   return {
-    agent: pick(env.ASSISTANT_AGENT_MODEL, "qwen3.7-flash"),
+    agent: pick(env.ASSISTANT_AGENT_MODEL, "gpt-6-luna"),
     // Heard 5 of 5 Indonesian test commands correctly; nemotron-3.5-transcribe heard 0 of 5 (2026-12-05).
     stt: pick(env.ASSISTANT_STT_MODEL, "gemini-3.5-transcribe"),
-    tts: pick(env.ASSISTANT_TTS_MODEL, "gemini-3.8-flash-lite-tts"),
+    tts: pick(env.ASSISTANT_TTS_MODEL, "gemini-3.8-flash-tts"),
     voice: /^[a-z]{2,20}$/.test(voice) ? voice : "kore",
-    decision: pick(env.ASSISTANT_DECISION_MODEL, "d1.3-ultra"),
+    decision: pick(env.ASSISTANT_DECISION_MODEL, "gemini-decision-1"),
   };
 }
 /** Server speech (TTS) and transcription (STT) are on unless no key is set or ASSISTANT_VOICE_ENGINE=browser. */

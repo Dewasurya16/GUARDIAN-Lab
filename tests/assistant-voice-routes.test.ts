@@ -58,7 +58,7 @@ describe("POST /api/assistant/speech", () => {
     expect(response.headers.get("content-type")).toBe("audio/wav");
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect([...new Uint8Array(await response.arrayBuffer())]).toEqual([...wav(4)]);
-    expect(JSON.parse(String(fetchMock.mock.calls[0]![1]!.body))).toMatchObject({ model: "gemini-3.8-flash-lite-tts", voice: "kore", input: "Halo, saya Nara." });
+    expect(JSON.parse(String(fetchMock.mock.calls[0]![1]!.body))).toMatchObject({ model: "gemini-3.8-flash-tts", voice: "kore", input: "Halo, saya Nara." });
   });
   it("says a repeated short sentence from memory, asking the TTS model once", async () => {
     fetchMock.mockImplementation(async () => new Response(wav(2), { headers: { "content-type": "audio/wav" } }));
@@ -159,7 +159,7 @@ describe("POST /api/assistant/decide", () => {
     fetchMock.mockResolvedValueOnce(Response.json({ answers: { intent: { type: "choice", choice: "approve", confidence: 0.9, probabilities: { approve: 0.9, reject: 0.05, other: 0.05 } } } }));
     const response = await decide(json("/api/assistant/decide", { kind: "confirm", utterance: "gas aja", action: "Analisis" }));
     expect(await response.json()).toEqual({ decision: "approve" });
-    expect(JSON.parse(String(fetchMock.mock.calls[0]![1]!.body)).model).toBe("d1.3-ultra");
+    expect(JSON.parse(String(fetchMock.mock.calls[0]![1]!.body)).model).toBe("gemini-decision-1");
   });
   it("returns null without a key, and 422 for a bad body", async () => {
     expect((await decide(json("/api/assistant/decide", { kind: "other" }))).status).toBe(422);
