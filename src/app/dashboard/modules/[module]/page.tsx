@@ -3,6 +3,7 @@ import {
   ModuleWorkspaceClient,
   type ModuleSlug,
 } from "@/app/dashboard/modules/[module]/module-workspace-client";
+import { getCurrentAnalystSession } from "@/lib/auth/session";
 import { QUEUE_NAMES } from "@/workers/queues";
 
 export const dynamic = "force-dynamic";
@@ -33,10 +34,14 @@ export default async function ModuleWorkspacePage({
     notFound();
   }
 
+  const session = await getCurrentAnalystSession();
+  const isAdmin = session.status === "authenticated" && session.session.role === "admin";
+
   return (
     <ModuleWorkspaceClient
       moduleSlug={moduleParam}
       queueName={SLUG_TO_QUEUE[moduleParam]}
+      isAdmin={isAdmin}
     />
   );
 }

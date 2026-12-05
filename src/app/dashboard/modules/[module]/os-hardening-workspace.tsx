@@ -88,7 +88,7 @@ function compute6DomainStatuses(report: OsHardeningReport | null): DomainNodeSta
   });
 }
 
-export function OsHardeningWorkspace() {
+export function OsHardeningWorkspace({ canRunLocalScan }: { canRunLocalScan: boolean }) {
   const [inputMode, setInputMode] = useState<InputMode>("external_agent");
   const [draggingFile, setDraggingFile] = useState(false);
   const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
@@ -729,6 +729,7 @@ export function OsHardeningWorkspace() {
                 </p>
               </div>
 
+              {canRunLocalScan ? (
               <button
                 type="button"
                 disabled={loading}
@@ -740,6 +741,12 @@ export function OsHardeningWorkspace() {
                   {loading ? "Sedang Memeriksa..." : "Periksa Host Ini Sekarang"}
                 </span>
               </button>
+              ) : (
+                <p className="max-w-xs rounded-lg border border-slate-700 bg-[#0b1220] px-4 py-3 text-sm text-slate-300">
+                  Pemeriksaan host ini hanya bisa dijalankan Admin SOC karena membaca konfigurasi server
+                  GUARDIANS. Gunakan tab Scanner Luar Browser (.exe) untuk mengaudit perangkat lain.
+                </p>
+              )}
             </div>
           ) : null}
 

@@ -10,6 +10,9 @@ import {
   OsHardeningAuditInputSchema,
   runOsHardeningAudit,
 } from "@/lib/tools/os-hardening";
+import { internalErrorResponse, rateLimitedResponse } from "@/lib/http/api-responses";
+import { readJsonBody } from "@/lib/http/read-json-body";
+import { osHardeningAuditRateLimiter } from "@/lib/tools/web-rate-limiter";
 
 export const runtime = "nodejs";
 
@@ -36,8 +39,13 @@ export async function POST(request: Request) {
     );
   }
 
+  const rate = osHardeningAuditRateLimiter.check(`os-hardening:${sessionCheck.session.userId}`);
+  if (!rate.allowed) return rateLimitedResponse(requestId, rate);
+
   try {
-    const rawBody: unknown = await request.json();
+    const body = await readJsonBody(request, requestId);
+    if (!body.ok) return body.response;
+    const rawBody: unknown = body.value;
     const parsed = OsHardeningRouteBodySchema.safeParse(rawBody);
     if (!parsed.success) {
       return NextResponse.json(
@@ -152,11 +160,9 @@ export async function POST(request: Request) {
       { status: 200 },
     );
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Gagal menjalankan audit OS Hardening.";
-    return NextResponse.json(
-      { error: { code: "INTERNAL_ERROR", message, requestId } },
-      { status: 500 },
-    );
+    return internalErrorResponse(requestId, error, {
+      route: "/api/modules/os-hardening",
+      publicMessage: "Gagal menjalankan audit OS Hardening. Coba lagi.",
+    });
   }
 }

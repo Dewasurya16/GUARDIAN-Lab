@@ -10,6 +10,7 @@ import {
   ThreatCheckInputSchema,
   runThreatIntelligenceCheck,
 } from "@/lib/tools/web-threat-intel";
+import { scanErrorResponse } from "@/lib/http/api-responses";
 
 export const runtime = "nodejs";
 
@@ -141,18 +142,9 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ requestId, data: bundle }, { status: 200 });
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Gagal memeriksa reputasi ancaman.";
-    const isSsrf = message.startsWith("SSRF Guard:");
-    return NextResponse.json(
-      {
-        error: {
-          code: isSsrf ? "SSRF_BLOCKED" : "INTERNAL_ERROR",
-          message,
-          requestId,
-        },
-      },
-      { status: isSsrf ? 400 : 500 },
-    );
+    return scanErrorResponse(requestId, error, {
+      route: "/api/modules/web-security/threat-check",
+      publicMessage: "Gagal memeriksa reputasi ancaman. Coba lagi.",
+    });
   }
 }

@@ -6,6 +6,7 @@ import {
   AuditActorTypeSchema,
   DataClassificationSchema,
 } from "@/lib/schemas/security";
+import { internalErrorResponse } from "@/lib/http/api-responses";
 
 export const runtime = "nodejs";
 
@@ -51,10 +52,9 @@ export async function GET(request: Request) {
       { status: 200 },
     );
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Gagal memuat log audit.";
-    return NextResponse.json(
-      { error: { code: "INTERNAL_ERROR", message, requestId } },
-      { status: 500 },
-    );
+    return internalErrorResponse(requestId, error, {
+      route: "/api/audit-logs",
+      publicMessage: "Log audit gagal dimuat. Coba lagi.",
+    });
   }
 }

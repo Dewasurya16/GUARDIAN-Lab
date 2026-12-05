@@ -8,6 +8,8 @@ import { getCurrentAnalystSession } from "@/lib/auth/session";
 import { createChildLogger } from "@/lib/logger";
 import { runOsHardeningAudit } from "@/lib/tools/os-hardening";
 import { collectLocalHostOsSnapshot } from "@/lib/tools/os-hardening-local";
+import { rateLimitedResponse } from "@/lib/http/api-responses";
+import { localHostScanRateLimiter } from "@/lib/tools/web-rate-limiter";
 
 export const runtime = "nodejs";
 
@@ -36,6 +38,16 @@ export async function POST(request: Request) {
       { status: 403 },
     );
   }
+
+  if (sessionCheck.session.role !== "admin") {
+    return NextResponse.json(
+      { error: { code: "FORBIDDEN", message: "Scan host lokal hanya bisa dijalankan Admin SOC.", requestId } },
+      { status: 403 },
+    );
+  }
+
+  const rate = localHostScanRateLimiter.check(`local-scan:${sessionCheck.session.userId}`);
+  if (!rate.allowed) return rateLimitedResponse(requestId, rate);
 
   try {
     let rawBody: unknown = {};

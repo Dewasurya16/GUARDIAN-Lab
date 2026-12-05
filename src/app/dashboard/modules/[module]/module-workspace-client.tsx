@@ -40,11 +40,13 @@ interface DispatchApiResponse {
 interface ModuleWorkspaceClientProps {
   moduleSlug: ModuleSlug;
   queueName: string;
+  isAdmin: boolean;
 }
 
 export function ModuleWorkspaceClient({
   moduleSlug,
   queueName,
+  isAdmin,
 }: ModuleWorkspaceClientProps) {
   if (moduleSlug === "osint" || moduleSlug === "osint-phishing") {
     return <IdentityWorkspace />;
@@ -59,7 +61,7 @@ export function ModuleWorkspaceClient({
   }
 
   if (moduleSlug === "os-hardening") {
-    return <OsHardeningWorkspace />;
+    return <OsHardeningWorkspace canRunLocalScan={isAdmin} />;
   }
 
   if (moduleSlug === "web-security") {
@@ -81,7 +83,7 @@ export function ModuleWorkspaceClient({
 function QueueDispatchWorkspace({
   moduleSlug,
   queueName,
-}: ModuleWorkspaceClientProps) {
+}: Omit<ModuleWorkspaceClientProps, "isAdmin">) {
   const [sha256, setSha256] = useState("a".repeat(64));
   const [fileName, setFileName] = useState("lampiran-mencurigakan.pdf");
   const [fileSizeBytes, setFileSizeBytes] = useState(2048);

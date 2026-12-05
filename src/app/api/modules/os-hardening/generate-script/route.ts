@@ -11,6 +11,9 @@ import {
 import { getCurrentAnalystSession } from "@/lib/auth/session";
 import { createChildLogger } from "@/lib/logger";
 import { classifyScriptGenerationRequest } from "@/lib/tools/os-hardening-scripts";
+import { internalErrorResponse, rateLimitedResponse } from "@/lib/http/api-responses";
+import { readJsonBody } from "@/lib/http/read-json-body";
+import { scriptGenerationRateLimiter } from "@/lib/tools/web-rate-limiter";
 
 export const runtime = "nodejs";
 
@@ -168,8 +171,13 @@ export async function POST(request: Request) {
     );
   }
 
+  const rate = scriptGenerationRateLimiter.check(`generate-script:${sessionCheck.session.userId}`);
+  if (!rate.allowed) return rateLimitedResponse(requestId, rate);
+
   try {
-    const rawBody: unknown = await request.json();
+    const body = await readJsonBody(request, requestId);
+    if (!body.ok) return body.response;
+    const rawBody: unknown = body.value;
     const parsed = GenerateScriptRequestSchema.safeParse(rawBody);
     if (!parsed.success) {
       return NextResponse.json(
@@ -301,11 +309,9 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ requestId, data: generated }, { status: 200 });
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Gagal membuat skrip hardening AI.";
-    return NextResponse.json(
-      { error: { code: "INTERNAL_ERROR", message, requestId } },
-      { status: 500 },
-    );
+    return internalErrorResponse(requestId, error, {
+      route: "/api/modules/os-hardening/generate-script",
+      publicMessage: "Gagal membuat skrip hardening AI. Coba lagi.",
+    });
   }
 }

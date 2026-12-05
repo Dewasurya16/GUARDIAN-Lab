@@ -14,6 +14,9 @@ import {
   enqueueSecurityScanJob,
   getQueueNameForModule,
 } from "@/workers/queues";
+import { rateLimitedResponse, scanErrorResponse } from "@/lib/http/api-responses";
+import { readJsonBody } from "@/lib/http/read-json-body";
+import { scanDispatchRateLimiter } from "@/lib/tools/web-rate-limiter";
 
 export const runtime = "nodejs";
 
@@ -34,8 +37,13 @@ export async function POST(request: Request) {
     );
   }
 
+  const rate = scanDispatchRateLimiter.check(`dispatch:${sessionCheck.session.userId}`);
+  if (!rate.allowed) return rateLimitedResponse(requestId, rate);
+
   try {
-    const rawBody: unknown = await request.json();
+    const body = await readJsonBody(request, requestId);
+    if (!body.ok) return body.response;
+    const rawBody: unknown = body.value;
     const parsed = ScanJobPayloadSchema.safeParse(rawBody);
 
     if (!parsed.success) {
@@ -140,10 +148,9 @@ export async function POST(request: Request) {
       { status: 201 },
     );
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Gagal memproses antrean job.";
-    return NextResponse.json(
-      { error: { code: "INTERNAL_ERROR", message, requestId } },
-      { status: 500 },
-    );
+    return scanErrorResponse(requestId, error, {
+      route: "/api/modules/dispatch",
+      publicMessage: "Gagal memproses antrean job. Coba lagi.",
+    });
   }
 }
