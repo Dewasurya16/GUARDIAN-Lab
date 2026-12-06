@@ -150,10 +150,27 @@ function buildMarkdownReport(bundle: UnifiedWebSecurityScanBundle): string {
       `- **Cookie:** ${r.cookieAudit.length} ditemukan (${r.cookieAudit.filter((c) => c.status !== "pass").length} perlu pengerasan)`,
       `- **HTML Pasif:** Mixed Content ${r.htmlAudit.mixedContentUrls.length}, Form HTTP ${r.htmlAudit.insecureFormActions.length}, Skrip Tanpa SRI ${r.htmlAudit.externalScriptsWithoutSri.length}, Tabnabbing ${(r.htmlAudit.unsafeBlankLinks ?? []).length}`,
       `- **DNS Security:** SPF=${r.emailAuthPosture.spf.status} | DMARC=${r.emailAuthPosture.dmarc.policy ?? "belum ada"} | CAA=${r.caaAudit?.present ? r.caaAudit.issuers.join(", ") : "belum ada"}`,
+      ...(r.owaspCompliance
+        ? [
+            `- **Kepatuhan Pasif OWASP:** **${r.owaspCompliance.overallPercent}%** (${r.owaspCompliance.standardsReferenced.join(", ")})`,
+            "",
+            "### Keselarasan Standar OWASP",
+            ...r.owaspCompliance.pillars.map(
+              (p) => `- **${p.code} (${p.title})**: ${p.passed}/${p.total} (${p.percent}%) [${p.standardRef}]`,
+            ),
+            "",
+            `> **Catatan Batas Cakupan Pasif:** ${r.owaspCompliance.scopeDisclaimer}`,
+          ]
+        : []),
       "",
       "### Temuan Risiko Utama",
       ...r.findings.map(
-        (f) => `- **[${f.severity}] ${f.title}**: ${f.summary} *(Perbaikan: ${f.remediation})*`,
+        (f) =>
+          `- **[${f.severity}] ${f.title}**${
+            f.owaspTop10 || f.cweId || f.wstgId
+              ? ` \`${[f.owaspTop10, f.owaspAsvs, f.cweId, f.wstgId].filter(Boolean).join(" | ")}\``
+              : ""
+          }: ${f.summary} *(Perbaikan: ${f.remediation})*`,
       ),
       "",
     );
@@ -528,7 +545,7 @@ export function WebSecurityWorkspace({ queueName }: { queueName: string }) {
       <div className="no-print flex flex-col gap-3 border-b border-hairline pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <p className="font-mono-data text-xs font-semibold tracking-[0.2em] text-terracotta uppercase">
-            Module 03 // Unified Web Security Command
+            Module 04 // Unified Web Security Command
           </p>
           <div className="mt-1 flex flex-wrap items-center gap-2.5">
             <h1 className="text-2xl font-bold tracking-tight text-ink">
@@ -539,9 +556,10 @@ export function WebSecurityWorkspace({ queueName }: { queueName: string }) {
             </span>
           </div>
           <p className="mt-1 max-w-3xl text-sm text-stone">
-            Pemindaian celah pasif website (SSL/TLS, redirect HTTP ke HTTPS, Security Headers, HTML
-            Mixed Content &amp; SRI, Cookie &amp; CORS, SPF/DMARC, eksposur server) serta
-            pengecekan reputasi tunggal maupun massal untuk URL, domain, IP, dan hash berkas.
+            Audit keamanan web pasif mengacu pada OWASP Top 10:2021, OWASP ASVS v4.0.3, OWASP
+            Secure Headers Project, NIST SP 800-52, dan CWE (SSL/TLS &amp; cipher, Headers &amp;
+            CSP, HTML/SRI, Cookie/CORS, SPF/DMARC/CAA) serta cek reputasi ancaman tunggal maupun
+            massal.
           </p>
         </div>
 

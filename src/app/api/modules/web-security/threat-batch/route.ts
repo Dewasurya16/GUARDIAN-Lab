@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getSocWorkspaceRepository } from "@/features/soc-workspace/repository";
 import type { UnifiedWebSecurityScanBundle } from "@/features/web-security/types";
 import { getCurrentAnalystSession } from "@/lib/auth/session";
+import { logger } from "@/lib/logger";
 import { MAX_WEB_SCAN_TIMEOUT_MS } from "@/lib/tools/ssrf-guard";
 import { webSecurityRateLimiter } from "@/lib/tools/web-rate-limiter";
 import {
@@ -145,12 +146,19 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ requestId, data: bundle }, { status: 200 });
   } catch (error) {
-    const message =
-      error instanceof Error
-        ? error.message
-        : "Gagal menjalankan pemeriksaan ancaman massal.";
+    logger.error(
+      { requestId, route: "/api/modules/web-security/threat-batch", err: error },
+      "Unexpected error during bulk threat intelligence check",
+    );
     return NextResponse.json(
-      { error: { code: "INTERNAL_ERROR", message, requestId } },
+      {
+        error: {
+          code: "INTERNAL_ERROR",
+          message:
+            "Terjadi gangguan internal saat menjalankan pemeriksaan ancaman massal. Silakan coba kembali.",
+          requestId,
+        },
+      },
       { status: 500 },
     );
   }

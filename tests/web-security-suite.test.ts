@@ -246,6 +246,7 @@ describe("Enhanced Passive Website Vulnerability Scanner", () => {
           }
           return [["v=spf1 +all"]];
         },
+        dnsCaaLookupImpl: async () => [],
         tlsInspectImpl: async () => ({
           inspected: true,
           protocol: "TLSv1.2",
@@ -371,6 +372,7 @@ describe("Enhanced Passive Website Vulnerability Scanner", () => {
         fetchImpl: fakeFetch,
         dnsLookupImpl: async () => [{ address: "93.184.216.34" }],
         dnsTxtLookupImpl: async () => [],
+        dnsCaaLookupImpl: async () => [],
         tlsInspectImpl: async () => ({
           inspected: true,
           protocol: "TLSv1.3",
