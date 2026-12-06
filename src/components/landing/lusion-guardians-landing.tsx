@@ -20,6 +20,58 @@ export interface LandingQueueNames {
   network_anomaly?: string;
 }
 
+export interface SocRegulationLink {
+  id: string;
+  label: string;
+  summary: string;
+  href: string;
+}
+
+export const SOC_ANALYST_REGULATIONS: readonly SocRegulationLink[] = [
+  {
+    id: "uu-ite",
+    label: "UU ITE (UU No. 1 Tahun 2024)",
+    summary: "Mengatur legalitas akses sistem elektronik dan penanganan bukti digital saat investigasi insiden.",
+    href: "https://peraturan.bpk.go.id/Details/274494/uu-no-1-tahun-2024",
+  },
+  {
+    id: "uu-pdp",
+    label: "UU PDP (UU No. 27 Tahun 2022)",
+    summary: "Mewajibkan pelaporan dan penanganan insiden kebocoran data maksimal 3x24 jam.",
+    href: "https://peraturan.bpk.go.id/Details/229798/uu-no-27-tahun-2022",
+  },
+  {
+    id: "pp-pste",
+    label: "PP No. 71 Tahun 2019 (PP PSTE)",
+    summary: "Mengatur kewajiban tata kelola keamanan informasi dan rekam jejak audit penyelenggara sistem elektronik.",
+    href: "https://peraturan.bpk.go.id/Details/122030/pp-no-71-tahun-2019",
+  },
+  {
+    id: "perban-bssn-csirt",
+    label: "Peraturan BSSN No. 1 Tahun 2024 (CSIRT)",
+    summary: "Mengatur mekanisme koordinasi respons insiden siber dan Tim Tanggap Insiden Siber (CSIRT).",
+    href: "https://peraturan.bpk.go.id/Details/291240/peraturan-bssn-no-1-tahun-2024",
+  },
+  {
+    id: "kepmenaker-skkni-soc",
+    label: "Kepmenaker No. 391 Tahun 2020 (SKKNI SOC)",
+    summary: "Menetapkan SKKNI Bidang Security Operations Center yang memuat 20 unit kompetensi utama.",
+    href: "https://jdih.kemnaker.go.id/peraturan/detail/1991/keputusan-menteri-ketenagakerjaan-nomor-391-tahun-2020",
+  },
+  {
+    id: "perban-bssn-kkni-soc",
+    label: "Peraturan BSSN No. 2 Tahun 2026",
+    summary: "Merinci KKNI dan skema sertifikasi Analis Security Operation Center Tingkat 1 (L1 SOC Analyst).",
+    href: "https://peraturan.bpk.go.id/Details/353767/peraturan-bssn-no-2-tahun-2026",
+  },
+  {
+    id: "sertifikasi-bnsp",
+    label: "Sertifikasi BNSP",
+    summary: "Uji kompetensi resmi melalui Lembaga Sertifikasi Profesi (LSP) berlisensi BNSP untuk SOC Analyst.",
+    href: "https://bnsp.go.id",
+  },
+];
+
 interface FeaturedModuleCard {
   slug: string;
   href: string;
@@ -635,6 +687,31 @@ export function LusionGuardiansLanding({
                     <Link href={item.href} className="transition hover:text-terracotta">
                       {item.label}
                     </Link>
+                  </li>
+                ))}
+              </ul>
+
+              <p className="font-mono-data mt-8 text-xs font-semibold tracking-[0.16em] text-ink uppercase">
+                Dasar Regulasi SOC Analyst
+              </p>
+              <ul className="mt-3 space-y-2 text-sm text-stone">
+                {SOC_ANALYST_REGULATIONS.map((reg) => (
+                  <li key={reg.id}>
+                    <a
+                      href={reg.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={reg.summary}
+                      className="group inline-flex items-baseline gap-1.5 leading-snug transition hover:text-terracotta focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta"
+                    >
+                      <span>{reg.label}</span>
+                      <span
+                        aria-hidden="true"
+                        className="font-mono-data shrink-0 text-[11px] opacity-60 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-terracotta group-hover:opacity-100"
+                      >
+                        &#8599;
+                      </span>
+                    </a>
                   </li>
                 ))}
               </ul>
