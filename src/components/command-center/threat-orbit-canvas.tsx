@@ -79,6 +79,7 @@ interface TowerView {
   group: THREE.Group;
   body: THREE.Mesh;
   bodyMaterial: THREE.ShaderMaterial;
+  capMaterial: THREE.ShaderMaterial;
   beamMaterial: THREE.ShaderMaterial;
   cap: THREE.Mesh;
   edgeMaterial: THREE.LineBasicMaterial;
@@ -160,6 +161,26 @@ function overviewFraming(aspect: number, target: THREE.Vector3): number {
   return Math.max(10.5, halfWidth / (halfFov * Math.max(aspect, 0.4)));
 }
 
+function createSoftParticleTexture(): THREE.CanvasTexture | null {
+  if (typeof document === "undefined") return null;
+  const size = 32;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  const half = size / 2;
+  const gradient = ctx.createRadialGradient(half, half, 0, half, half, half);
+  gradient.addColorStop(0, "rgba(255,255,255,1)");
+  gradient.addColorStop(0.45, "rgba(255,255,255,0.85)");
+  gradient.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, size, size);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.needsUpdate = true;
+  return texture;
+}
+
 const FLAT_VERTEX = /* glsl */ `
   varying vec2 vPos;
   varying vec2 vUv;
@@ -171,11 +192,12 @@ const FLAT_VERTEX = /* glsl */ `
 `;
 
 // Ground: concentric rings and radial spokes drawn in the shader, plus a pulse wave travelling out from the core.
-// Line width comes from fwidth (antialiased at any zoom), and lines fade out once they pack tighter than a few
-// pixels: without that, distant lines average into a haze that the linear-to-sRGB output pass brightens.
+// In Light Mode, uFloorOpacity adds a subtle recessed mineral drafting-stage pedestal beneath the orbit.
 const GROUND_FRAGMENT = /* glsl */ `
   uniform vec3 uColor;
   uniform vec3 uWaveColor;
+  uniform vec3 uFloorColor;
+  uniform float uFloorOpacity;
   uniform float uRadius;
   uniform float uWave;
   uniform float uWaveStrength;
@@ -192,8 +214,24 @@ const GROUND_FRAGMENT = /* glsl */ `
     float spoke = gridLine(atan(vPos.y, vPos.x) / 6.2831853 * 24.0) * smoothstep(1.0, 1.6, r);
     float wave = exp(-pow((r - uWave) * 3.0, 2.0)) * uWaveStrength;
     float fade = smoothstep(uRadius, uRadius * 0.3, r);
-    float alpha = (max(ring * 0.55, spoke * 0.3) + wave * 0.45) * fade * uOpacity;
-    gl_FragColor = vec4(mix(uColor, uWaveColor, clamp(wave * 1.5, 0.0, 1.0)), alpha);
+    float disc = smoothstep(uRadius * 0.92, uRadius * 0.18, r) * uFloorOpacity;
+    float lineAlpha = (max(ring * 0.55, spoke * 0.3) + wave * 0.5) * fade * uOpacity;
+    float alpha = max(disc, lineAlpha);
+    vec3 lineColor = mix(uColor, uWaveColor, clamp(wave * 1.6, 0.0, 1.0));
+    vec3 finalColor = mix(uFloorColor, lineColor, clamp(lineAlpha / max(alpha, 0.001), 0.0, 1.0));
+    gl_FragColor = vec4(finalColor, alpha);
+  }
+`;
+
+// Soft floor contact shadow for Light Mode studio depth (zero opacity in Dark Mode).
+const SHADOW_FRAGMENT = /* glsl */ `
+  uniform vec3 uColor;
+  uniform float uOpacity;
+  varying vec2 vUv;
+  void main() {
+    float d = length(vUv - 0.5) * 2.0;
+    float falloff = exp(-d * d * 4.2) * smoothstep(1.0, 0.2, d);
+    gl_FragColor = vec4(uColor, falloff * uOpacity);
   }
 `;
 
@@ -241,7 +279,7 @@ const TOWER_FRAGMENT = /* glsl */ `
     float fresnel = pow(1.0 - clamp(abs(dot(normalize(vNormal), normalize(vView))), 0.0, 1.0), 1.6);
     float scan = smoothstep(0.85, 1.0, fract(vLocal.y * 7.0 - uTime * 0.9));
     float rim = smoothstep(0.42, 0.5, max(abs(vLocal.x), abs(vLocal.z)));
-    float alpha = (0.22 + fresnel * 0.25 + scan * 0.25 + rim * 0.2) * uOpacity;
+    float alpha = min((0.26 + fresnel * 0.28 + scan * 0.26 + rim * 0.24) * uOpacity, 0.92);
     gl_FragColor = vec4(mix(uColor, uEdge, clamp(fresnel + scan * 0.6, 0.0, 1.0)), alpha);
   }
 `;
@@ -378,11 +416,36 @@ export function ThreatOrbitCanvas({
     };
     const fade = { transparent: true, depthWrite: false } as const;
 
-    const disposables: Array<THREE.BufferGeometry | THREE.Material> = [];
-    const track = <T extends THREE.BufferGeometry | THREE.Material>(item: T): T => {
+    const disposables: Array<THREE.BufferGeometry | THREE.Material | THREE.Texture> = [];
+    const track = <T extends THREE.BufferGeometry | THREE.Material | THREE.Texture>(item: T): T => {
       disposables.push(item);
       return item;
     };
+
+    // Studio 3-point lighting gives Light Mode ceramic/architectural 3D volume; kept dim in Dark Mode so bloom stays identical.
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0xb2c4b9, 0.2);
+    const keyLight = new THREE.DirectionalLight(0xffffff, 0.2);
+    keyLight.position.set(6, 11, 8);
+    const rimLight = new THREE.DirectionalLight(0xd0e8da, 0.15);
+    rimLight.position.set(-7, 5, -6);
+    scene.add(hemiLight, keyLight, rimLight);
+
+    const particleSprite = createSoftParticleTexture();
+    if (particleSprite) track(particleSprite);
+
+    const applyStudioMaterial = (mat: THREE.MeshStandardMaterial, hex: string, next: OrbitPalette, metal = 0.16, rough = 0.26) => {
+      mat.color.set(hex);
+      mat.emissive.set(hex);
+      mat.emissiveIntensity = next.glow ? 1.0 : 0.14;
+      mat.metalness = next.glow ? 0 : metal;
+      mat.roughness = next.glow ? 1 : rough;
+    };
+
+    paint("static", (next) => {
+      hemiLight.intensity = next.glow ? 0.2 : 1.15;
+      keyLight.intensity = next.glow ? 0.2 : 1.45;
+      rimLight.intensity = next.glow ? 0.15 : 0.72;
+    });
 
     const groundRadius = OUTER_RADIUS + 4.5;
     const groundMaterial = track(
@@ -390,6 +453,8 @@ export function ThreatOrbitCanvas({
         uniforms: {
           uColor: { value: new THREE.Color() },
           uWaveColor: { value: new THREE.Color() },
+          uFloorColor: { value: new THREE.Color("#e4ebe6") },
+          uFloorOpacity: { value: 0 },
           uRadius: { value: groundRadius },
           uWave: { value: 0 },
           uWaveStrength: { value: 0 },
@@ -403,6 +468,7 @@ export function ThreatOrbitCanvas({
     paint("static", (next) => {
       (groundMaterial.uniforms.uColor!.value as THREE.Color).set(next.grid);
       (groundMaterial.uniforms.uWaveColor!.value as THREE.Color).set(next.core);
+      groundMaterial.uniforms.uFloorOpacity!.value = next.glow ? 0 : 0.55;
       setGlow(groundMaterial, next);
     });
     const ground = new THREE.Mesh(track(new THREE.CircleGeometry(groundRadius, 96)), groundMaterial);
@@ -410,8 +476,26 @@ export function ThreatOrbitCanvas({
     ground.position.y = -0.01;
     scene.add(ground);
 
+    const shadowGeometry = track(new THREE.PlaneGeometry(1, 1));
+    const shadowMaterial = track(
+      new THREE.ShaderMaterial({
+        uniforms: { uColor: { value: new THREE.Color("#173629") }, uOpacity: { value: 0 } },
+        vertexShader: FLAT_VERTEX,
+        fragmentShader: SHADOW_FRAGMENT,
+        ...fade,
+      }),
+    );
+    paint("static", (next) => {
+      shadowMaterial.uniforms.uOpacity!.value = next.glow ? 0 : 0.24;
+    });
+    const coreShadow = new THREE.Mesh(shadowGeometry, shadowMaterial);
+    coreShadow.rotation.x = -Math.PI / 2;
+    coreShadow.position.y = 0.003;
+    coreShadow.scale.set(2.15, 2.15, 1);
+    scene.add(coreShadow);
+
     // Stage 2, the analysis core: a bright seed inside a fresnel hologram shell, a wire lattice, and gyroscope rings.
-    const coreSeedMaterial = track(new THREE.MeshBasicMaterial());
+    const coreSeedMaterial = track(new THREE.MeshStandardMaterial());
     const coreWireMaterial = track(new THREE.MeshBasicMaterial({ wireframe: true, ...fade, opacity: 0.55 }));
     const coreHoloMaterial = track(
       new THREE.ShaderMaterial({
@@ -422,13 +506,15 @@ export function ThreatOrbitCanvas({
         ...fade,
       }),
     );
-    const gyroMaterial = track(new THREE.MeshBasicMaterial({ ...fade, opacity: 0.45 }));
+    const gyroMaterial = track(new THREE.MeshStandardMaterial({ ...fade, opacity: 0.45 }));
     paint("static", (next) => {
-      coreSeedMaterial.color.set(next.coreInner);
+      applyStudioMaterial(coreSeedMaterial, next.coreInner, next, 0.25, 0.2);
       coreWireMaterial.color.set(next.core);
+      coreWireMaterial.opacity = next.glow ? 0.55 : 0.72;
       (coreHoloMaterial.uniforms.uInner!.value as THREE.Color).set(next.core);
       (coreHoloMaterial.uniforms.uRim!.value as THREE.Color).set(next.coreInner);
-      gyroMaterial.color.set(next.coreInner);
+      applyStudioMaterial(gyroMaterial, next.glow ? next.coreInner : next.core, next, 0.35, 0.25);
+      gyroMaterial.opacity = next.glow ? 0.45 : 0.78;
       setGlow(coreWireMaterial, next);
       setGlow(coreHoloMaterial, next);
       setGlow(gyroMaterial, next);
@@ -507,8 +593,19 @@ export function ThreatOrbitCanvas({
     }
     const dustGeometry = track(new THREE.BufferGeometry());
     dustGeometry.setAttribute("position", new THREE.BufferAttribute(dustPositions, 3));
-    const dustMaterial = track(new THREE.PointsMaterial({ size: 0.03, transparent: true, opacity: 0.5 }));
-    paint("static", (next) => dustMaterial.color.set(next.dust));
+    const dustMaterial = track(
+      new THREE.PointsMaterial({
+        size: 0.045,
+        map: particleSprite,
+        alphaTest: 0.04,
+        transparent: true,
+        opacity: 0.5,
+      }),
+    );
+    paint("static", (next) => {
+      dustMaterial.color.set(next.dust);
+      dustMaterial.size = next.glow ? 0.042 : 0.056;
+    });
     const dust = new THREE.Points(dustGeometry, dustMaterial);
     scene.add(dust);
 
@@ -520,7 +617,15 @@ export function ThreatOrbitCanvas({
     streamGeometry.setAttribute("position", new THREE.BufferAttribute(streamPositions, 3));
     streamGeometry.setAttribute("color", new THREE.BufferAttribute(streamColors, 4));
     streamGeometry.setDrawRange(0, 0);
-    const streamMaterial = track(new THREE.PointsMaterial({ size: 0.085, vertexColors: true, ...fade }));
+    const streamMaterial = track(
+      new THREE.PointsMaterial({
+        size: 0.11,
+        map: particleSprite,
+        alphaTest: 0.04,
+        vertexColors: true,
+        ...fade,
+      }),
+    );
     const streamPoints = new THREE.Points(streamGeometry, streamMaterial);
     streamPoints.frustumCulled = false;
     scene.add(streamPoints);
@@ -533,6 +638,7 @@ export function ThreatOrbitCanvas({
         for (let k = 0; k < TRAIL; k += 1) streamColors.set([color.r, color.g, color.b, 1], (i * TRAIL + k) * 4);
       });
       streamGeometry.attributes.color!.needsUpdate = true;
+      streamMaterial.size = next.glow ? 0.11 : 0.145;
       setGlow(streamMaterial, next);
     };
     paint("static", paintStream);
@@ -544,16 +650,27 @@ export function ThreatOrbitCanvas({
     emissionGeometry.setAttribute("position", new THREE.BufferAttribute(emissionPositions, 3));
     emissionGeometry.setAttribute("color", new THREE.BufferAttribute(emissionColors, 4));
     emissionGeometry.setDrawRange(0, 0);
-    const emissionMaterial = track(new THREE.PointsMaterial({ size: 0.06, vertexColors: true, ...fade }));
+    const emissionMaterial = track(
+      new THREE.PointsMaterial({
+        size: 0.08,
+        map: particleSprite,
+        alphaTest: 0.04,
+        vertexColors: true,
+        ...fade,
+      }),
+    );
     const emissionPoints = new THREE.Points(emissionGeometry, emissionMaterial);
     emissionPoints.frustumCulled = false;
     scene.add(emissionPoints);
 
     const severityMaterials = Object.fromEntries(
-      SEVERITY_ORDER.map((severity) => [severity, track(new THREE.MeshBasicMaterial())]),
-    ) as Record<ScanSeverity, THREE.MeshBasicMaterial>;
+      SEVERITY_ORDER.map((severity) => [severity, track(new THREE.MeshStandardMaterial())]),
+    ) as Record<ScanSeverity, THREE.MeshStandardMaterial>;
     paint("static", (next) => {
-      for (const severity of SEVERITY_ORDER) severityMaterials[severity].color.set(next.severity[severity]);
+      for (const severity of SEVERITY_ORDER) {
+        applyStudioMaterial(severityMaterials[severity], next.severity[severity], next, 0.22, 0.24);
+      }
+      emissionMaterial.size = next.glow ? 0.08 : 0.115;
     });
     const nodeGeometry = track(new THREE.IcosahedronGeometry(1, 2));
     // Invisible but raycastable: small nodes get a larger hover target than their drawn size.
@@ -562,22 +679,16 @@ export function ThreatOrbitCanvas({
     const haloGeometry = track(new THREE.RingGeometry(0.86, 1, 40));
     const stemMaterial = track(new THREE.LineBasicMaterial({ transparent: true, opacity: 0 }));
     const pulseGeometry = track(new THREE.SphereGeometry(0.045, 10, 8));
-    const pulseMaterial = track(new THREE.MeshBasicMaterial());
+    const pulseMaterial = track(new THREE.MeshStandardMaterial());
     paint("static", (next) => {
       stemMaterial.color.set(next.ring);
-      pulseMaterial.color.set(next.link);
+      applyStudioMaterial(pulseMaterial, next.link, next, 0.3, 0.2);
     });
 
     const towerGeometry = track(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0));
     const beamGeometry = track(new THREE.CylinderGeometry(0.03, 0.16, 1.8, 16, 1, true).translate(0, 0.9, 0));
     const towerEdges = track(new THREE.EdgesGeometry(towerGeometry));
     const towerBaseGeometry = track(new THREE.RingGeometry(0.42, 0.47, 48));
-    const capMaterial = track(new THREE.MeshBasicMaterial());
-    const baseMaterial = track(new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, ...fade, opacity: 0.7 }));
-    paint("static", (next) => {
-      capMaterial.color.set(next.flowDanger);
-      baseMaterial.color.set(next.core);
-    });
 
     // Focus reticle: two camera-facing arcs that spin around the focused case.
     const reticle = new THREE.Group();
@@ -661,6 +772,12 @@ export function ThreatOrbitCanvas({
           fragmentShader: TOWER_FRAGMENT,
           ...fade,
         });
+        const capMaterial = new THREE.ShaderMaterial({
+          uniforms: { uColor: { value: new THREE.Color() }, uEdge: { value: new THREE.Color() }, uTime: { value: 0 }, uOpacity: { value: 1 } },
+          vertexShader: FRESNEL_VERTEX,
+          fragmentShader: TOWER_FRAGMENT,
+          ...fade,
+        });
         const beamMaterial = new THREE.ShaderMaterial({
           uniforms: { uColor: { value: new THREE.Color() }, uOpacity: { value: 0 } },
           vertexShader: FLAT_VERTEX,
@@ -669,34 +786,45 @@ export function ThreatOrbitCanvas({
           ...fade,
         });
         const edgeMaterial = new THREE.LineBasicMaterial({ transparent: true, opacity: 0.9 });
-        towerDisposables.push(bodyMaterial, beamMaterial, edgeMaterial);
+        const towerBaseMaterial = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, ...fade, opacity: 0.7 });
+        towerDisposables.push(bodyMaterial, capMaterial, beamMaterial, edgeMaterial, towerBaseMaterial);
+        const allDangerous = entry.count > 0 && entry.dangerous >= entry.count;
         paint("towers", (next) => {
           (bodyMaterial.uniforms.uColor!.value as THREE.Color).set(next.tower);
           (bodyMaterial.uniforms.uEdge!.value as THREE.Color).set(next.core);
+          (capMaterial.uniforms.uColor!.value as THREE.Color).set(next.flowDanger).multiplyScalar(0.48);
+          (capMaterial.uniforms.uEdge!.value as THREE.Color).set(next.flowDanger);
           (beamMaterial.uniforms.uColor!.value as THREE.Color).set(entry.dangerous > 0 ? next.flowDanger : next.core);
-          edgeMaterial.color.set(next.core);
+          edgeMaterial.color.set(allDangerous ? next.flowDanger : next.core);
+          towerBaseMaterial.color.set(allDangerous ? next.flowDanger : next.core);
           setGlow(beamMaterial, next);
         });
+        const safeHeight = Math.max(height - capHeight, 0);
         const body = new THREE.Mesh(towerGeometry, bodyMaterial);
-        body.scale.set(TOWER_WIDTH, height - capHeight, TOWER_WIDTH);
+        body.scale.set(TOWER_WIDTH, Math.max(safeHeight, 0.0001), TOWER_WIDTH);
+        body.visible = safeHeight > 0.001;
         body.userData.module = entry.module;
         const cap = new THREE.Mesh(towerGeometry, capMaterial);
-        cap.scale.set(TOWER_WIDTH + 0.02, Math.max(capHeight, 0.0001), TOWER_WIDTH + 0.02);
-        cap.position.y = height - capHeight;
+        cap.scale.set(TOWER_WIDTH, Math.max(capHeight, 0.0001), TOWER_WIDTH);
+        cap.position.y = safeHeight;
         cap.visible = capHeight > 0;
         cap.userData.module = entry.module;
         const edges = new THREE.LineSegments(towerEdges, edgeMaterial);
-        edges.scale.set(TOWER_WIDTH + 0.03, height, TOWER_WIDTH + 0.03);
-        const base = new THREE.Mesh(towerBaseGeometry, baseMaterial);
+        edges.scale.set(TOWER_WIDTH + 0.025, height, TOWER_WIDTH + 0.025);
+        const base = new THREE.Mesh(towerBaseGeometry, towerBaseMaterial);
         base.rotation.x = -Math.PI / 2;
         base.position.y = 0.01;
+        const towerShadow = new THREE.Mesh(shadowGeometry, shadowMaterial);
+        towerShadow.rotation.x = -Math.PI / 2;
+        towerShadow.position.y = 0.004;
+        towerShadow.scale.set(1.2, 1.2, 1);
         const beam = new THREE.Mesh(beamGeometry, beamMaterial);
         beam.position.y = height;
         beam.visible = entry.count > 0;
-        group.add(body, cap, edges, base, beam);
+        group.add(body, cap, edges, base, towerShadow, beam);
         group.scale.y = reducedMotion ? 1 : 0.0001;
         scene.add(group);
-        return { module: entry.module, group, body, bodyMaterial, beamMaterial, cap, edgeMaterial, height, top: new THREE.Vector3() };
+        return { module: entry.module, group, body, bodyMaterial, capMaterial, beamMaterial, cap, edgeMaterial, height, top: new THREE.Vector3() };
       });
       placeTowers();
 
@@ -753,6 +881,12 @@ export function ThreatOrbitCanvas({
         const stemGeometry = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x, 0, z), new THREE.Vector3(x, layout.elevation, z)]);
         nodeDisposables.push(stemGeometry);
         const stem = new THREE.Line(stemGeometry, stemMaterial);
+        const nodeShadow = new THREE.Mesh(shadowGeometry, shadowMaterial);
+        nodeShadow.rotation.x = -Math.PI / 2;
+        nodeShadow.position.set(x, 0.005, z);
+        const shadowSize = layout.size * 3.8 / (1 + layout.elevation * 0.22);
+        nodeShadow.scale.set(shadowSize, shadowSize, 1);
+        stem.add(nodeShadow);
         ringGroups[layout.ring]!.add(group, stem);
 
         const landed = previousIds.has(layout.id) || reducedMotion;
@@ -957,7 +1091,7 @@ export function ThreatOrbitCanvas({
       const intro = reducedMotion ? 1 : clamp01(elapsed / INTRO_SECONDS);
       const introEase = easeInOutCubic(intro);
       const ease = (rate: number) => 1 - Math.exp(-dt * rate);
-      const glowScale = palette.glow ? 1 : 0.6;
+      const glowScale = palette.glow ? 1 : 0.95;
 
       // Rings slow to a stop while a case is focused, so the focused node holds still under the reticle.
       spin += ((focusNode || isPaused ? 0 : 1) - spin) * ease(2.5);
@@ -970,24 +1104,25 @@ export function ThreatOrbitCanvas({
 
       const sceneFade = reducedMotion ? 1 : clamp01((elapsed - 0.4) / 1);
       const wavePhase = positiveMod(clock, 4) / 4;
-      groundMaterial.uniforms.uOpacity!.value = (palette.glow ? 0.3 : 0.85) * sceneFade;
+      groundMaterial.uniforms.uOpacity!.value = (palette.glow ? 0.3 : 0.92) * sceneFade;
       groundMaterial.uniforms.uWave!.value = 0.6 + wavePhase * (OUTER_RADIUS + 2.5);
       groundMaterial.uniforms.uWaveStrength!.value = isPaused ? 0 : (1 - wavePhase) ** 1.5 * glowScale;
       sweepAngle += motion * 0.6;
       sweepGroup.rotation.y = sweepAngle;
       // A frozen sweep reads as a stray wedge, so it fades back while the orbit is paused.
-      sweepMaterial.uniforms.uOpacity!.value = (palette.glow ? 0.3 : 0.12) * sceneFade * (1 - (1 - spin) * 0.7);
-      sweepEdgeMaterial.opacity = (palette.glow ? 0.65 : 0.4) * sceneFade;
+      sweepMaterial.uniforms.uOpacity!.value = (palette.glow ? 0.3 : 0.28) * sceneFade * (1 - (1 - spin) * 0.7);
+      sweepEdgeMaterial.opacity = (palette.glow ? 0.65 : 0.84) * sceneFade;
       dust.rotation.y = clock * 0.01;
-      dustMaterial.opacity = (palette.glow ? 0.5 : 0.6) * sceneFade;
+      dustMaterial.opacity = (palette.glow ? 0.5 : 0.68) * sceneFade;
 
       coreWire.rotation.y = clock * 0.3;
       coreWire.rotation.x = clock * 0.1;
       const coreIn = reducedMotion ? 1 : easeOutCubic(clamp01((elapsed - 0.2) / 0.8));
       coreInner.scale.setScalar((1 + Math.sin(clock * 2.4) * 0.08) * coreIn);
       coreHolo.scale.setScalar((1 + Math.sin(clock * 1.2) * 0.025) * coreIn);
+      coreShadow.scale.setScalar(Math.max((2.15 + Math.sin(clock * 1.2) * 0.06) * coreIn, 0.0001));
       coreHoloMaterial.uniforms.uTime!.value = clock;
-      coreHoloMaterial.uniforms.uOpacity!.value = (palette.glow ? 0.6 : 0.75) * coreIn;
+      coreHoloMaterial.uniforms.uOpacity!.value = (palette.glow ? 0.6 : 0.88) * coreIn;
       gyroRings.forEach((ring, index) => {
         ring.rotation.x = Math.PI / 2 + Math.sin(clock * 0.4 + index * 2.1) * (0.5 + index * 0.25);
         ring.rotation.y = clock * (0.5 - index * 0.18);
@@ -1001,9 +1136,12 @@ export function ThreatOrbitCanvas({
         tower.group.scale.y = Math.max(grow, 0.0001);
         const dim = emphasisModule !== null && emphasisModule !== tower.module;
         const bodyOpacity = tower.bodyMaterial.uniforms.uOpacity!;
-        bodyOpacity.value = (bodyOpacity.value as number) + ((dim ? 0.25 : 1) - (bodyOpacity.value as number)) * ease(8);
+        const targetBody = dim ? 0.25 : palette.glow ? 1 : 1.15;
+        bodyOpacity.value = (bodyOpacity.value as number) + (targetBody - (bodyOpacity.value as number)) * ease(8);
         tower.bodyMaterial.uniforms.uTime!.value = clock;
-        tower.beamMaterial.uniforms.uOpacity!.value = (dim ? 0.04 : (palette.glow ? 0.3 : 0.3) * (0.85 + Math.sin(clock * 3 + index) * 0.15)) * grow;
+        tower.capMaterial.uniforms.uOpacity!.value = bodyOpacity.value;
+        tower.capMaterial.uniforms.uTime!.value = clock;
+        tower.beamMaterial.uniforms.uOpacity!.value = (dim ? 0.04 : (palette.glow ? 0.3 : 0.48) * (0.85 + Math.sin(clock * 3 + index) * 0.15)) * grow;
         tower.edgeMaterial.opacity += ((dim ? 0.2 : 0.9) - tower.edgeMaterial.opacity) * ease(8);
       });
 

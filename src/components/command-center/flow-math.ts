@@ -14,13 +14,14 @@ export interface OrbitPalette {
   flowSafe: string;
   flowDanger: string;
   severity: Record<ScanSeverity, string>;
-  /** Dark mode glows (additive blending + bloom); on a light surface glow washes out, so light mode draws flat. */
+  /** Enables luminous tactical hologram rendering (additive blending + UnrealBloomPass). */
   glow: boolean;
 }
 
 /**
- * Viewport palettes per theme. Severity follows the chart tokens' direction in each theme:
- * on dark, brighter means more severe (so bloom lands on critical cases); on light, darker means more severe.
+ * Viewport palettes per theme. Both themes render as live luminous tactical consoles
+ * (terracotta ember in Dark Mode, deep pine-emerald in Light Mode) so bloom lands on
+ * critical cases and active flows stay vivid in either mode.
  */
 export const ORBIT_THEMES: Record<GuardiansTheme, OrbitPalette> = {
   dark: {
@@ -39,19 +40,19 @@ export const ORBIT_THEMES: Record<GuardiansTheme, OrbitPalette> = {
     glow: true,
   },
   light: {
-    background: "#f5f6f4",
-    grid: "#d3d9d4",
-    ring: "#b8c2bb",
-    core: "#1e4635",
-    coreInner: "#2f6b52",
-    sweep: "#1e4635",
-    link: "#b7791f",
-    dust: "#c3cbc5",
-    tower: "#a9bab0",
-    flowSafe: "#6f7c75",
-    flowDanger: "#aa4331",
-    severity: { low: "#e49c8d", medium: "#cf6b58", high: "#aa4331", critical: "#7b2719" },
-    glow: false,
+    background: "#07140f",
+    grid: "#1c4334",
+    ring: "#285d48",
+    core: "#2ec987",
+    coreInner: "#96fad0",
+    sweep: "#2ec987",
+    link: "#a6f7ce",
+    dust: "#558c75",
+    tower: "#245240",
+    flowSafe: "#52a884",
+    flowDanger: "#7ef7bf",
+    severity: { low: "#2e7356", medium: "#3db382", high: "#7ef7bf", critical: "#c4ffe4" },
+    glow: true,
   },
 };
 
