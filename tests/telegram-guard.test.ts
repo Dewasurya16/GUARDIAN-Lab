@@ -145,6 +145,6 @@ describe("bot-issued login code", () => {
     expect(await d.store.get("42")).toBeNull();
     await d.store.claimPairing(code, "user-1");
     await handleTelegramUpdate(update("/menu", 2), d);
-    expect(d.send.mock.calls.at(-1)?.[1].text).toContain("Pilih fitur di bawah");
+    expect(d.send.mock.calls.at(-1)?.[1].text).toContain("Pilih modul di bawah");
   });
 });

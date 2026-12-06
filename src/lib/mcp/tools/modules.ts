@@ -8,6 +8,7 @@ import { runOsHardeningAudit } from "@/lib/tools/os-hardening";
 import { analyzeOsintPhishing } from "@/lib/tools/osint-phishing";
 import { runWebSecurityScan } from "@/lib/tools/web-security";
 import { defineTool, type ToolRunResult } from "../registry";
+import { hardeningChatText, malwareChatText, phishingChatText, webChatText } from "./chat-text";
 
 /** Security-module tools. Shared by the voice assistant, external MCP clients and the Telegram bot. */
 
@@ -29,24 +30,33 @@ export const osintDomainLookup = defineTool({
     const r = await analyzeOsintPhishing({ target, protectedBrands: [], includeRdap: true });
     return {
       spoken: `${speakHost(r.normalizedDomain ?? r.target)}: risiko ${r.riskScore} dari 100, status ${VERDICT[r.verdict] ?? r.verdict}${r.typosquatting.isSuspected ? ", dan terindikasi typosquatting" : ""}.`,
-      text: `Hasil OSINT Domain, IP, URL\nTarget: ${r.target}\nDomain: ${r.normalizedDomain ?? "-"}\nRisiko: ${r.riskScore}/100\nVerdict: ${r.verdict}`,
+      text: phishingChatText(r),
       data: { target: r.target, domain: r.normalizedDomain, riskScore: r.riskScore, verdict: r.verdict, typosquatting: r.typosquatting.isSuspected },
     };
   },
 });
 
 export const phishingAnalyze = defineTool({
-  name: "phishing_analyze", title: "Analisis Phishing",
-  description: "Analisis URL atau domain mencurigakan untuk indikasi phishing dan typosquatting.",
-  input: { url: z.string().min(1).max(2048).describe("URL atau domain mencurigakan") },
-  grounded: { url: "domain_ip_url" }, risk: 1, auditArgs: a => ({ urlHash: hash(a.url) }),
-  async run({ url }) {
-    const r = await analyzeOsintPhishing({ target: url, protectedBrands: [], includeRdap: true });
+  name: "phishing_analyze", title: "Analisis Phishing & Email",
+  description: "Analisis URL, domain, IP, atau alamat email mencurigakan (typosquatting, umur domain), atau email mentah/.eml (SPF/DKIM/DMARC, Reply-To, Return-Path, pola isi seperti permintaan OTP).",
+  input: {
+    url: z.string().min(1).max(2048).nullable().default(null).describe("URL, domain, IP, atau alamat email mencurigakan"),
+    raw_email: z.string().min(1).max(100_000).nullable().default(null).describe("Email mentah (header + isi) atau isi file .eml"),
+  },
+  grounded: { url: "domain_ip_url" }, risk: 1,
+  auditArgs: a => ({ ...(a.url ? { urlHash: hash(a.url) } : {}), ...(a.raw_email ? { rawEmailChars: a.raw_email.length } : {}) }),
+  async run({ url, raw_email }, ctx) {
+    // Voice turns only carry what the user said; an email body there would be the model's own text.
+    const rawEmail = ctx.entry === "voice" ? null : raw_email;
+    if (!url && !rawEmail) throw new Error("no target");
+    const r = await analyzeOsintPhishing({ target: url ?? "", ...(rawEmail ? { rawEmail } : {}), protectedBrands: [], includeRdap: true });
+    const subject = r.normalizedDomain ?? (r.target || r.emailAssessment?.fromAddress || "email itu");
     return {
-      spoken: `Analisis phishing ${speakHost(r.normalizedDomain ?? r.target)}: risiko ${r.riskScore} dari 100, ${VERDICT[r.verdict] ?? r.verdict}. Typosquatting ${r.typosquatting.isSuspected ? "terdeteksi" : "tidak terdeteksi"}.`,
-      text: `Hasil analisis phishing\nTarget: ${r.target}\nRisiko: ${r.riskScore}/100\nVerdict: ${r.verdict}\nTyposquatting: ${r.typosquatting.isSuspected ? "terdeteksi" : "tidak terdeteksi"}`,
-      data: { target: r.target, riskScore: r.riskScore, verdict: r.verdict, typosquatting: r.typosquatting.isSuspected },
-      href: moduleHref("phishing", { url }),
+      spoken: `Analisis phishing ${speakHost(subject)}: risiko ${r.riskScore} dari 100, ${VERDICT[r.verdict] ?? r.verdict}. Typosquatting ${r.typosquatting.isSuspected ? "terdeteksi" : "tidak terdeteksi"}.`,
+      text: phishingChatText(r),
+      data: { target: r.target, domain: r.normalizedDomain, riskScore: r.riskScore, verdict: r.verdict, typosquatting: r.typosquatting.isSuspected,
+        ...(r.emailAssessment ? { email: { replyToMismatch: r.emailAssessment.replyToMismatch, authFailures: r.emailAssessment.authFailures, contentSignals: r.emailAssessment.contentSignals ?? [] } } : {}) },
+      ...(url ? { href: moduleHref("phishing", { url }) } : {}),
     };
   },
 });
@@ -60,8 +70,9 @@ export const malwareHashLookup = defineTool({
     const r = await runMalwareHashScan({ sha256, fileName: "assistant-hash.bin", allowExternalHashLookup: true });
     return {
       spoken: `Hash itu: VirusTotal ${r.virusTotal.malicious} mesin menandai berbahaya dan ${r.virusTotal.suspicious} mencurigakan. MalwareBazaar ${r.malwareBazaar.found ? "menemukan sampelnya" : "tidak menemukannya"}.`,
-      text: `Hasil hash malware\nSHA-256: ${r.sha256}\nVirusTotal: ${r.virusTotal.malicious} malicious, ${r.virusTotal.suspicious} suspicious\nMalwareBazaar: ${r.malwareBazaar.found ? "ditemukan" : "tidak ditemukan"}`,
-      data: { sha256: r.sha256, malicious: r.virusTotal.malicious, suspicious: r.virusTotal.suspicious, malwareBazaar: r.malwareBazaar.found },
+      text: malwareChatText(r),
+      data: { sha256: r.sha256, verdict: r.verdict, riskScore: r.riskScore, malicious: r.virusTotal.malicious, suspicious: r.virusTotal.suspicious,
+        malwareBazaar: r.malwareBazaar.found, threatFox: r.threatFox?.found ?? false },
       href: moduleHref("malware-scan", { sha256 }),
     };
   },
@@ -77,8 +88,9 @@ export const webSecurityScan = defineTool({
     const r = await runWebSecurityScan({ targetUrl, mode: "passive_headers_tls" });
     return {
       spoken: `${speakHost(r.targetUrl)} mendapat skor keamanan ${r.securityScore} dari 100, grade ${r.grade}.`,
-      text: `Hasil Web Security\nTarget: ${r.targetUrl}\nStatus HTTP: ${r.httpStatus ?? "-"}\nSkor: ${r.securityScore}/100\nGrade: ${r.grade}`,
-      data: { targetUrl: r.targetUrl, httpStatus: r.httpStatus, securityScore: r.securityScore, grade: r.grade },
+      text: webChatText(r),
+      data: { targetUrl: r.targetUrl, httpStatus: r.httpStatus, securityScore: r.securityScore, grade: r.grade,
+        failedHeaders: r.headers.filter(h => h.status === "fail").map(h => h.header), tlsDaysRemaining: r.tls?.daysRemaining ?? null, findingCounts: r.findingCounts },
       href: moduleHref("web-security", { url: targetUrl }),
     };
   },
@@ -95,13 +107,16 @@ export const webSecurityActiveScan = defineTool({
 export const osHardeningAudit = defineTool({
   name: "os_hardening_audit", title: "OS Hardening Audit",
   description: "Audit snapshot konfigurasi server (mis. isi sshd_config) terhadap benchmark CIS. Untuk suara, buka halaman modul dan tempelkan konfigurasinya.",
-  input: { config_snapshot: z.string().min(10).max(50_000), os_family: z.enum(["linux", "windows"]).default("linux"), hostname: z.string().min(1).max(255).default("server-instansi") },
+  input: {
+    config_snapshot: z.string().min(10).max(100_000), os_family: z.enum(["linux", "windows"]).default("linux"),
+    hostname: z.string().min(1).max(255).default("server-instansi"), os_version: z.string().min(1).max(128).default("Unknown"),
+  },
   risk: 1, auditArgs: a => ({ osFamily: a.os_family, chars: a.config_snapshot.length }),
-  async run({ config_snapshot, os_family, hostname }) {
-    const r = await runOsHardeningAudit({ osFamily: os_family, hostname, osVersion: "Unknown", configSnapshot: config_snapshot, packages: [] });
+  async run({ config_snapshot, os_family, hostname, os_version }) {
+    const r = await runOsHardeningAudit({ osFamily: os_family, hostname, osVersion: os_version, configSnapshot: config_snapshot, packages: [] });
     return {
       spoken: `Skor kepatuhan ${r.complianceScore} dari 100, risiko ${r.riskLevel}, ${r.failedCount} pemeriksaan gagal, ${r.cveFindings.length} CVE.`,
-      text: `Hasil OS Hardening\nHost: ${r.hostname}\nSkor kepatuhan: ${r.complianceScore}/100\nRisiko: ${r.riskLevel}\nTemuan gagal: ${r.failedCount}\nCVE: ${r.cveFindings.length}`,
+      text: hardeningChatText(r),
       data: { hostname: r.hostname, complianceScore: r.complianceScore, riskLevel: r.riskLevel, failedCount: r.failedCount, cves: r.cveFindings.length },
     };
   },

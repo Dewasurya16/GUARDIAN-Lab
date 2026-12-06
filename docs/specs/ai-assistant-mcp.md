@@ -39,11 +39,11 @@ Risiko: **0** baca · **1** jalankan pasif · **2** berbayar · **3** berdampak 
 |---|---|---|---|
 | `osint_domain_lookup` | 1 | ✓ | DNS, RDAP, typosquatting; tautan ke modul untuk APT hunt lengkap |
 | `osint_identity_lookup` | 1, atau **2** bila `paid_providers` | ✓ | Proses latar (job); hasil graph dibuka di modul OSINT lewat `?assistantJob=` |
-| `phishing_analyze` | 1 | ✓ | |
+| `phishing_analyze` | 1 | ✓ | `url` (target) atau `raw_email` (email mentah/.eml; diabaikan dari suara). Teks chat: SPF/DKIM/DMARC, Reply-To, pola isi, faktor skor |
 | `malware_hash_lookup` | 1 | ✓ | Unggah file tetap lewat halaman |
 | `web_security_scan` | 1 | ✓ | Pasif saja |
 | `web_security_active_scan` | **3** | ✓ | Tidak dijalankan; dijawab dengan arahan ke Persetujuan HITL |
-| `os_hardening_audit` | 1 | — | Butuh tempelan konfigurasi; untuk MCP eksternal dan Telegram |
+| `os_hardening_audit` | 1 | — | Butuh tempelan konfigurasi (≤ 100.000 karakter, opsional `os_version`); untuk MCP eksternal dan Telegram |
 | `incidents_list`, `incidents_get` | 0 | ✓ | |
 | `approvals_list` | 0 | ✓ | Hanya membaca; tidak ada tool keputusan |
 | `audit_logs_search` | 0 | ✓ (admin) | Hanya untuk peran admin |

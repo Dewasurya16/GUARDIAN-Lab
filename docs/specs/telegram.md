@@ -1,55 +1,72 @@
 # GuardianLabBot
 
-Bot Telegram menyediakan fitur GUARDIAN Lab sebagai balasan teks di chat: Pusat Komando SOC
-(ringkasan SOC, insiden, persetujuan HITL, log audit), OSINT/graph, phishing/email,
-malware (hash SHA-256), web security, dan OS hardening. Network anomaly tidak tersedia karena
-backend menandainya usang (`deprecated_use_os_hardening`). Upload file malware belum didukung dari chat.
-Fitur berjalan sebagai akun aplikasi yang tertaut dengan peran aplikasinya (`user_profiles.role`),
-melalui alat MCP GUARDIAN yang sama dengan asisten suara: satu kebijakan, batas laju, dan audit.
+Menu bot mengikuti landing page: **Ruang Komando SOC** (ringkasan SOC, ringkasan keamanan AI 7 hari,
+log audit) lalu delapan modul dengan urutan yang sama dengan landing page. Keluaran tiap modul berupa
+teks di chat (paling banyak satu pesan Telegram), diringkas dari hasil yang sama dengan aplikasi web.
+Fitur berjalan sebagai akun aplikasi yang tertaut dengan peran aplikasinya (`user_profiles.role`).
+Modul yang memiliki alat MCP berjalan lewat alat MCP GUARDIAN yang sama dengan asisten suara (satu
+kebijakan, batas laju, dan audit); QR dan Data Breach memakai fungsi yang sama dengan route web-nya,
+sehingga batas laju, riwayat scan, dan audit dihitung bersama aplikasi web.
 Fitur yang masih simulasi di aplikasi tetap simulasi; bot tidak membuatnya menjadi layanan live.
 
 Pesan bebas dijawab AI Aivene menggunakan model `hosted/deepseek-v4.1-flash-1017`.
 Sapaan dan pertanyaan umum mendapat balasan percakapan; permintaan pemeriksaan diarahkan
-ke fitur yang sesuai. AI tidak menjalankan tindakan otomatis,
-menyetujui HITL, mengunggah file dari chat, atau mengklaim hasil scan. Menu tetap berfungsi
-dengan pencocokan kata bila Aivene tidak tersedia. Teks percakapan dikirim ke API Aivene
-tanpa perlu login bot; kode login, kata sandi, token dan ID akun tidak disertakan oleh aplikasi
-ke dalam permintaan AI. Kunci hanya dibaca di server. Router AI modul aplikasi lain tetap terpisah.
+ke modul yang sesuai. AI tidak menjalankan tindakan otomatis, menyetujui HITL, atau mengklaim
+hasil scan. Menu tetap berfungsi dengan pencocokan kata bila Aivene tidak tersedia. Teks percakapan
+dikirim ke API Aivene tanpa perlu login bot; kode login, kata sandi, token dan ID akun tidak
+disertakan oleh aplikasi ke dalam permintaan AI. Foto dan file tidak pernah dikirim ke AI.
+Kunci hanya dibaca di server. Router AI modul aplikasi lain tetap terpisah.
 
-## Pusat Komando SOC
+## Ruang Komando SOC
 
-Tombol **Pusat Komando SOC** pada menu utama membuka submenu (`menu:soc`). Semua menu hanya
+Tombol **Ruang Komando SOC** pada menu utama membuka submenu (`menu:soc`). Semua menu hanya
 membaca dan langsung dijalankan saat tombol ditekan (tanpa input):
 
-1. **Ringkasan SOC** (`feature:overview`, alat `soc_overview`): insiden terbuka, insiden kritis,
-   dan persetujuan yang menunggu.
-2. **Insiden Keamanan** (`feature:incidents`): 5 insiden terbaru (`incidents_list`). Pesan berikutnya
-   boleh berisi kode, mis. `INC-2026-001`, untuk detail (`incidents_get`), atau kata kunci untuk mencari.
-3. **Persetujuan HITL** (`feature:approvals`, `approvals_list`): permintaan yang menunggu. Setuju/tolak
-   tetap hanya dengan klik manusia di halaman Persetujuan aplikasi; bot tidak memutuskan.
-4. **Log Audit** (`feature:audit`, `audit_logs_search`): 5 catatan terbaru, khusus Admin SOC.
+1. **Ringkasan SOC** (`feature:overview`, alat `soc_overview`).
+2. **Ringkasan Keamanan AI (7 hari)** (`feature:briefing`, alat `soc_ai_briefing`).
+3. **Log Audit** (`feature:audit`, `audit_logs_search`): 5 catatan terbaru, khusus Admin SOC.
    Analis mendapat balasan "Fitur ini hanya untuk Admin SOC."
 
-AI juga dapat mengarahkan pesan seperti "ada insiden apa saja?" ke menu ini; kode insiden di pesan
-langsung membuka detailnya. Bila peran akun tidak dapat dibaca, bot memakai peran analis.
+Bila peran akun tidak dapat dibaca, bot memakai peran analis.
 
-## Menu OSINT
+## Modul (urutan landing page)
 
-Tombol **Threat OSINT & Graph** pada menu utama membuka submenu (`menu:osint`) berisi dua fitur:
+| Tombol | Input di chat | Keluaran | Jalur |
+|---|---|---|---|
+| OSINT Identitas (`osint_identity`) | username, opsional email dan nomor (maks. satu per jenis), dipisah koma/baris | ringkasan, skor verifikasi, estimasi lokasi, file graph HTML | `runIdentityAnalysis`, di latar belakang |
+| Phising & Email Detector (`phishing`) | URL, domain, IP, alamat email; email mentah ditempel; file `.eml`/`.txt` ≤ 100 KB | risiko + verdict, typosquatting, umur domain, Reply-To/Return-Path, SPF/DKIM/DMARC, pola isi (OTP, mendesak), faktor skor | alat `phishing_analyze` (`url` atau `raw_email`) |
+| QR Phising & QRIS (`qr`) | foto QR, gambar QR sebagai file ≤ 5 MB, atau isi QR (tautan, payload QRIS) | tautan: tujuan akhir, redirect, umur domain, sumber reputasi, temuan; QRIS: merchant, kota, NMID, jenis, nominal, checksum; Wi-Fi/SMS/kontak/skema aplikasi dijelaskan tanpa dibuka | `checkQrLink` (sama dengan `/api/modules/qr-phising`) |
+| Malware & File Scan (`malware`) | SHA-256 | verdict, VirusTotal, MalwareBazaar, ThreatFox | alat `malware_hash_lookup` |
+| Web Security Scan (`web`) | URL | grade, skor, HTTP→HTTPS, TLS dan masa berlaku, CAA, header gagal, 5 temuan teratas | alat `web_security_scan` (pasif) |
+| OS Hardening Audit (`hardening`) | konfigurasi ditempel atau file teks ≤ 100 KB (UTF-8/UTF-16, mis. ekspor `secedit`) | skor CIS, risiko, kontrol gagal + perbaikan, CVE | alat `os_hardening_audit`; Linux/Windows, host, dan versi OS dibaca otomatis |
+| Data Breach (`breach`) | domain instansi; `demo` untuk contoh | jumlah akun per tingkat, akun **disamarkan** (`ad•••@instansi.go.id`), sumber, tindakan, kesimpulan | `searchDataBreach` (sama dengan `/api/modules/data-breach`), OsintCat bila kuncinya ada, selain itu Lunar |
+| SS7 Security Scan (`ss7`) | — | "masih dalam pengembangan" | — |
 
-1. **OSINT Domain, IP, URL** (`feature:osint`): kirim domain, IP, atau URL.
-2. **OSINT Akun Media Sosial, Email, Nomor Telepon** (`feature:osint_identity`): kirim username
-   saja, atau gabungkan dengan email dan/atau nomor (maks. satu per jenis), dipisah koma atau
-   baris baru, mis. `johndoe, john@mail.com, +6281234567890`. Input tidak valid ditolak tanpa
-   menjalankan pencarian dan fitur tetap terpilih.
-   Analisis memakai pipeline yang sama dengan aplikasi web (`runIdentityAnalysis`) dan berjalan
-   **di latar belakang** (batas 3 menit; maks. 1 per akun Telegram dan 2 serentak per proses), karena
-   Maigret/Sherlock dapat melebihi batas waktu webhook. Bot langsung membalas "Analisis dimulai",
-   lalu mengirim ringkasan (skor verifikasi, jumlah node, keterkaitan input gabungan, alasan,
-   laporan abuse, maks. 10 akun) dan file `graph-osint-YYYY-MM-DD.html` (SVG statis tanpa script, CSP
-   `default-src 'none'`). Penyedia berbayar Instagram/X dan narasi AI tidak dipakai dari chat.
-   Job latar belakang hidup di proses server: bila server restart, job hilang dan pengguna perlu
-   mengirim ulang. Audit mencatat aktivitas tanpa menyimpan nilai input.
+Catatan modul:
+
+- **OSINT Identitas**: input tidak valid ditolak tanpa menjalankan pencarian dan modul tetap terpilih.
+  Analisis berjalan **di latar belakang** (batas 3 menit; maks. 1 per akun Telegram dan 2 serentak per
+  proses) karena Maigret/Sherlock dapat melebihi batas waktu webhook. Bot langsung membalas "Analisis
+  dimulai", lalu mengirim ringkasan dan file `graph-osint-YYYY-MM-DD.html` (SVG statis tanpa script, CSP
+  `default-src 'none'`). Penyedia berbayar Instagram/X dan narasi AI tidak dipakai dari chat. Job hidup
+  di proses server: bila server restart, job hilang dan pengguna perlu mengirim ulang.
+- **Phising**: satu token (tanpa spasi) diperiksa sebagai target; teks lain dibaca sebagai email.
+  Telegram memotong pesan di atas 4.096 karakter, jadi email panjang sebaiknya dikirim sebagai `.eml`.
+  `raw_email` tidak dipakai dari asisten suara (isinya bukan ucapan pengguna). "OSINT Domain, IP, URL"
+  tidak ada di landing page dan kini tercakup di modul ini.
+- **QR**: foto didekode di server dengan `sharp` + `jsqr` (ukuran dan wilayah yang sama dengan
+  dekoder browser), maks. 3 kode per gambar. Daftar domain resmi QR dibaca untuk pemeriksaan tiruan.
+  Tiap tautan memakai batas 10 per menit milik pengguna yang sama dengan web.
+- **Malware**: bot tidak menerima file sampel. Aplikasi web meng-hash file di browser agar sampel tidak
+  sampai ke server; bot mengikuti janji itu dan menjelaskan cara menghitung SHA-256.
+- **Data Breach**: maks. tiga pencarian per 10 menit per akun, dihitung bersama aplikasi web. Chat
+  tersimpan di server Telegram, jadi alamat akun disamarkan dan kata sandi tersamar tidak ditampilkan;
+  daftar lengkap ada di aplikasi web. Audit mencatat jumlah dan kanal `telegram`, tidak mencatat akun.
+- Foto tanpa modul terpilih dibaca sebagai QR; file `.eml` tanpa modul terpilih dibaca sebagai email.
+  File lain meminta pengguna memilih modul. Tombol dari menu lama (mis. `menu:osint`) dijawab dengan
+  menu terbaru; teks pesan bot di bawah tombol tidak pernah dipakai sebagai input.
+- Tautan dan domain yang diperiksa ditulis tersamar (`hxxps://contoh[.]com`) dan pratinjau tautan
+  dimatikan, sehingga Telegram tidak mengambil tautan berbahaya.
 
 ## Setup
 
@@ -169,7 +186,9 @@ injeksi yang lolos tidak dapat memberi hak akses atau menjalankan fitur.
 ## Operasional dan batas
 
 - Pesan grup/channel, forwarded bot identity, callback pengguna lain, input terlalu besar,
-  secret salah, duplicate update dan lebih dari 10 update/menit/pengguna ditolak.
+  secret salah, duplicate update dan lebih dari 10 update/menit/pengguna ditolak. Webhook menerima
+  update sampai 64 KB. Teks maks. 1.500 karakter untuk AI dan 4.096 karakter untuk input Phising,
+  OS Hardening, dan QR. File diunduh lewat `getFile` dengan batas ukuran sebelum dan saat unduhan.
 - Bot melindungi konten balasan dan tidak menyimpan teks percakapan. Telegram sendiri menerima
   isi pesan yang dikirim pengguna; pilih data sesuai kebijakan organisasi.
 - Penyimpanan `.data/telegram/state.json` berisi hash kode, ID tautan, expiry, limiter dan

@@ -1,5 +1,6 @@
 import { MAX_OFFICIAL_DOMAINS } from "@/features/qr-phishing/lookalike";
 import { isSupabaseConfigured } from "@/lib/db/connection-mode";
+import { createSupabaseAdminClient } from "@/lib/db/supabase-admin";
 import { createSupabaseServerClient } from "@/lib/db/supabase-server";
 
 export interface StoredDomain {
@@ -33,6 +34,21 @@ export async function listOfficialDomains(): Promise<StoredDomain[]> {
   if (inSimulation()) return Array.from(simulated, ([domain, addedBy]) => ({ domain, addedBy }));
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
+    .from("qr_official_domains")
+    .select("domain, added_by")
+    .order("domain")
+    .limit(MAX_OFFICIAL_DOMAINS);
+  if (error) fail(error);
+  return (data ?? []).map((row) => ({ domain: row.domain, addedBy: row.added_by }));
+}
+
+/**
+ * Same list for server callers without a browser session (the Telegram bot). The caller must already
+ * have checked that the person is an active analyst, which is what the table's select policy requires.
+ */
+export async function listOfficialDomainsForService(): Promise<StoredDomain[]> {
+  if (inSimulation()) return Array.from(simulated, ([domain, addedBy]) => ({ domain, addedBy }));
+  const { data, error } = await createSupabaseAdminClient()
     .from("qr_official_domains")
     .select("domain, added_by")
     .order("domain")

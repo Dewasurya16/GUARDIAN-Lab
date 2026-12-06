@@ -1,7 +1,7 @@
 import jsQR from "jsqr";
 
 // Large phone photos often decode only after downscaling, so more than one size is tried.
-const DECODE_EDGES = [1600, 1000, 600];
+export const DECODE_EDGES = [1600, 1000, 600];
 
 const MAX_CODES_PER_IMAGE = 5;
 

@@ -1,4 +1,4 @@
-import { afterEach,describe,expect,it,vi } from "vitest";
+import { afterEach,beforeEach,describe,expect,it,vi } from "vitest";
 import { mkdtemp,rm,readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -6,12 +6,15 @@ import { createTelegramStore } from "@/lib/telegram/store";
 import { handleTelegramUpdate } from "@/lib/telegram/bot";
 import { featureKeyboard,telegramFeatures,appOrigin } from "@/lib/telegram/catalog";
 const featureExecution=vi.hoisted(()=>vi.fn().mockResolvedValue("Feature result"));
-vi.mock("@/lib/telegram/executor",()=>({executeTelegramFeature:featureExecution}));
+const qrExecution=vi.hoisted(()=>vi.fn().mockResolvedValue("QR result"));
+vi.mock("@/lib/telegram/executor",()=>({executeTelegramFeature:featureExecution,executeTelegramQr:qrExecution}));
 const directories:string[]=[];
 async function store(now?:()=>number){const dir=await mkdtemp(path.join(os.tmpdir(),"guardian-telegram-"));directories.push(dir);return {dir,store:createTelegramStore(dir,now)};}
 afterEach(async()=>{vi.unstubAllEnvs();await Promise.all(directories.splice(0).map(dir=>rm(dir,{recursive:true,force:true})));});
+// restoreMocks resets the executor mocks after each test; every test starts from these results.
+beforeEach(()=>{featureExecution.mockResolvedValue("Feature result");qrExecution.mockResolvedValue("QR result");});
 const update=(text:string,id=1,user=42)=>({update_id:id,message:{message_id:id,from:{id:user},chat:{id:user,type:"private"},text}});
-async function dependencies(){const {store:s}=await store();return {store:s,send:vi.fn().mockResolvedValue(undefined),active:vi.fn().mockResolvedValue(true),route:vi.fn().mockResolvedValue({feature:"osint",ai:true}),role:vi.fn().mockResolvedValue("soc_analyst")};}
+async function dependencies(){const {store:s}=await store();return {store:s,send:vi.fn().mockResolvedValue(undefined),active:vi.fn().mockResolvedValue(true),route:vi.fn().mockResolvedValue({feature:"phishing",ai:true}),role:vi.fn().mockResolvedValue("soc_analyst")};}
 describe("Telegram account linking",()=>{
   it("persists only a hash, consumes once, and locks concurrent redemptions across store instances",async()=>{
     const {dir,store:s}=await store();const code=await s.issue("user-a");
@@ -81,12 +84,12 @@ describe("GuardianLabBot access and menus",()=>{
   it("shows the menu for an already verified user sending /login",async()=>{
     const deps=await dependencies();await deps.store.redeem(await deps.store.issue("user"),"42");
     await handleTelegramUpdate(update("/login"),deps);
-    expect(deps.send.mock.calls[0]?.[1].reply_markup.inline_keyboard).toHaveLength(7);
+    expect(deps.send.mock.calls[0]?.[1].reply_markup.inline_keyboard).toHaveLength(10);
     expect(deps.route).not.toHaveBeenCalled();
   });
   it("answers through AI but does not run security features before login",async()=>{
     vi.stubEnv("TELEGRAM_APP_URL","https://guardian.example");const deps=await dependencies();
-    deps.route.mockResolvedValue({feature:"osint",reply:"Saya dapat membantu menjelaskan OSINT.",ai:true});
+    deps.route.mockResolvedValue({feature:"osint_identity",reply:"Saya dapat membantu menjelaskan OSINT.",ai:true});
     await handleTelegramUpdate(update("scan username example"),deps);
     expect(deps.route).toHaveBeenCalledWith("scan username example");
     expect(deps.send.mock.calls[0]?.[1].text).toBe("Saya dapat membantu menjelaskan OSINT.");
@@ -125,15 +128,17 @@ describe("GuardianLabBot access and menus",()=>{
     await handleTelegramUpdate({update_id:5,message:{...update("/menu").message,from:{id:42,is_bot:true}}},deps);
     expect(deps.send).not.toHaveBeenCalled();expect(deps.route).not.toHaveBeenCalled();
   });
-  it("groups the SOC menus and the two OSINT features under main-menu buttons after account verification",async()=>{
+  it("shows the landing-page modules in landing order after account verification",async()=>{
     vi.stubEnv("TELEGRAM_APP_URL","https://guardian.example");const deps=await dependencies();const code=await deps.store.issue("user");
     await handleTelegramUpdate(update('/login '+code),deps);
     expect(deps.active).toHaveBeenCalledWith("user");
-    expect(deps.send.mock.calls[0]?.[1].reply_markup.inline_keyboard).toHaveLength(7);
-    expect(telegramFeatures.map(f=>f.id)).toEqual(["overview","briefing","audit","osint","osint_identity","phishing","malware","web","hardening"]);
-    const labels=JSON.stringify(deps.send.mock.calls[0]?.[1].reply_markup);
+    const rows=deps.send.mock.calls[0]?.[1].reply_markup.inline_keyboard as {text:string;callback_data:string}[][];
+    expect(rows.map(r=>r[0]!.text)).toEqual(["AI Assistant","Ruang Komando SOC","OSINT Identitas","Phising & Email Detector","QR Phising & QRIS",
+      "Malware & File Scan","Web Security Scan","OS Hardening Audit","Data Breach","SS7 Security Scan (segera hadir)"]);
+    expect(telegramFeatures.map(f=>f.id)).toEqual(["overview","briefing","audit","osint_identity","phishing","qr","malware","web","hardening","breach","ss7"]);
+    const labels=JSON.stringify(rows);
     expect(labels).toContain("menu:soc");expect(labels).not.toContain("feature:overview");
-    expect(labels).toContain("menu:osint");expect(labels).not.toContain("feature:osint");
+    expect(labels).not.toContain("menu:osint");expect(labels).not.toContain("feature:osint\"");
   });
   it("deactivation revokes the link and never calls AI",async()=>{
     vi.stubEnv("TELEGRAM_APP_URL","https://guardian.example");const deps=await dependencies();await deps.store.redeem(await deps.store.issue("user"),"42");deps.active.mockResolvedValue(false);
@@ -141,9 +146,10 @@ describe("GuardianLabBot access and menus",()=>{
   });
   it("routes messages through AI after authentication and asks for feature input without a Web App URL",async()=>{
     vi.stubEnv("TELEGRAM_APP_URL","https://guardian.example");const deps=await dependencies();await deps.store.redeem(await deps.store.issue("user"),"42");
-    await handleTelegramUpdate(update("telusuri username"),deps);
-    expect(deps.route).toHaveBeenCalledWith("telusuri username");
-    expect(deps.send.mock.calls[0]?.[1].text).toContain("OSINT Domain, IP, URL");
+    await handleTelegramUpdate(update("cek tautan ini"),deps);
+    expect(deps.route).toHaveBeenCalledWith("cek tautan ini");
+    expect(deps.send.mock.calls[0]?.[1].text).toContain("AI menyarankan: Phising & Email Detector");
+    expect(await deps.store.getPending("42")).toBe("phishing");
     expect(JSON.stringify(deps.send.mock.calls)).not.toContain("web_app");
   });
   it("sends conversational AI replies without starting a feature input flow",async()=>{
@@ -162,8 +168,8 @@ describe("GuardianLabBot access and menus",()=>{
   });
   it("uses callback buttons and keeps text input in the selected feature",async()=>{
     const deps=await dependencies();await deps.store.redeem(await deps.store.issue("user"),"42");
-    await handleTelegramUpdate({update_id:20,callback_query:{id:"c20",from:{id:42},message:update("/menu").message,data:"feature:osint"}},deps);
-    expect(await deps.store.getPending("42")).toBe("osint");
+    await handleTelegramUpdate({update_id:20,callback_query:{id:"c20",from:{id:42},message:update("/menu").message,data:"feature:phishing"}},deps);
+    expect(await deps.store.getPending("42")).toBe("phishing");
     const messageCall=deps.send.mock.calls.find(call=>call[0]==="sendMessage");
     expect(messageCall?.[1].text).toContain("domain");
     expect(JSON.stringify(deps.send.mock.calls)).not.toContain("web_app");
@@ -201,7 +207,7 @@ describe("GuardianLabBot access and menus",()=>{
   });
   it("checks concurrent revocation after the AI returns",async()=>{
     const deps=await dependencies();await deps.store.redeem(await deps.store.issue("user"),"42");
-    deps.route.mockImplementation(async()=>{await deps.store.revoke("42");return {feature:"osint",ai:true};});
+    deps.route.mockImplementation(async()=>{await deps.store.revoke("42");return {feature:"phishing",ai:true};});
     await handleTelegramUpdate(update("scan"),deps);expect(deps.send).not.toHaveBeenCalled();
   });
   it("supports logout and does not repeat a duplicate update",async()=>{
@@ -213,7 +219,7 @@ describe("GuardianLabBot access and menus",()=>{
     vi.stubEnv("TELEGRAM_APP_URL",url);expect(()=>appOrigin()).toThrow();
   });
   it("generates AI chat and feature callback buttons without Web App URLs",()=>{
-    vi.stubEnv("TELEGRAM_APP_URL","https://guardian.example");expect(featureKeyboard(["phishing"]).inline_keyboard).toEqual([[{text:"AI Assistant",callback_data:"chat:ai"}],[{text:"Phishing & Email",callback_data:"feature:phishing"}]]);
+    vi.stubEnv("TELEGRAM_APP_URL","https://guardian.example");expect(featureKeyboard(["phishing"]).inline_keyboard).toEqual([[{text:"AI Assistant",callback_data:"chat:ai"}],[{text:"Phising & Email Detector",callback_data:"feature:phishing"}]]);
     expect(JSON.stringify(featureKeyboard())).not.toContain("web_app");
   });
 });
@@ -261,7 +267,7 @@ describe("Telegram SOC command center",()=>{
   });
 });
 
-describe("Telegram OSINT submenu and identity analysis",()=>{
+describe("Telegram OSINT Identitas",()=>{
   const report=()=>({kind:"username",target:"johndoe",checkedAt:"2026-12-04T00:00:00.000Z",
     nodes:[{id:"target",label:"johndoe",kind:"target",evidence:"input",source:"Input",detail:""},
       {id:"p1",label:"GitHub",kind:"profile",evidence:"candidate",source:"Maigret",detail:"",url:"https://github.com/johndoe"},
@@ -269,13 +275,13 @@ describe("Telegram OSINT submenu and identity analysis",()=>{
     edges:[{from:"target",to:"p1",label:"kandidat",evidence:"candidate"},{from:"target",to:"email-1",label:"dicari bersama",evidence:"input"},{from:"p1",to:"email-1",label:"email dipublikasikan",evidence:"published"}],
     sources:[],notices:[],searches:[],combined:{inputs:[{kind:"email",value:"john@mail.com",nodeId:"email-1"}],corroborated:["email-1"]},
     trust:{score:70,verdict:"valid",label:"Indikasi akun valid",reasons:["1 akun valid"],factors:[],coverage:1,counts:{},version:"trust-v1"}}) as never;
-  it("opens the OSINT submenu with both analyses, and asks unlinked users to log in",async()=>{
+  it("opens OSINT Identitas straight from the main menu, and asks unlinked users to log in",async()=>{
     const deps=await dependencies();await deps.store.redeem(await deps.store.issue("user"),"42");
-    await handleTelegramUpdate({update_id:30,callback_query:{id:"c30",from:{id:42},message:update("/menu").message,data:"menu:osint"}},deps);
-    const call=deps.send.mock.calls.find(c=>c[0]==="sendMessage")![1];
-    expect(call.reply_markup.inline_keyboard.map((r:{callback_data:string}[])=>r[0]!.callback_data)).toEqual(["feature:osint","feature:osint_identity","menu"]);
+    await handleTelegramUpdate({update_id:30,callback_query:{id:"c30",from:{id:42},message:update("/menu").message,data:"feature:osint_identity"}},deps);
+    expect(await deps.store.getPending("42")).toBe("osint_identity");
+    expect(deps.send.mock.calls.find(c=>c[0]==="sendMessage")![1].text).toContain("username");
     const guest=await dependencies();
-    await handleTelegramUpdate({update_id:31,callback_query:{id:"c31",from:{id:43},message:update("/menu",31,43).message,data:"menu:osint"}},guest);
+    await handleTelegramUpdate({update_id:31,callback_query:{id:"c31",from:{id:43},message:update("/menu",31,43).message,data:"feature:osint_identity"}},guest);
     expect(guest.send.mock.calls.find(c=>c[0]==="sendMessage")![1].text).toContain("Kode login");
   });
   it("runs a combined username + email + phone analysis in the background and sends summary and graph",async()=>{
@@ -301,5 +307,115 @@ describe("Telegram OSINT submenu and identity analysis",()=>{
     await handleTelegramUpdate(update("john@a.com, jane@b.com",50),{...deps,identity});
     expect(identity).not.toHaveBeenCalled();expect(await deps.store.getPending("42")).toBe("osint_identity");
     expect(deps.send.mock.calls[0]![1].text).toContain("Hanya satu email");
+  });
+});
+
+describe("Telegram landing-page modules: buttons, files and photos",()=>{
+  const press=(data:string,id=70)=>({update_id:id,callback_query:{id:`c${id}`,from:{id:42},message:update("/menu").message,data}});
+  const photo=(id=80)=>({update_id:id,message:{message_id:id,from:{id:42},chat:{id:42,type:"private"},photo:[{file_id:"small",file_size:900,width:90,height:90},{file_id:"large",file_size:90000,width:1280,height:1280}]}});
+  const documentMessage=(file_name:string,file_size=2000,mime_type?:string,id=90)=>({update_id:id,message:{message_id:id,from:{id:42},chat:{id:42,type:"private"},document:{file_id:"doc-1",file_name,file_size,...(mime_type?{mime_type}:{})}}});
+  const linkedDeps=async()=>{
+    const deps=await dependencies();await deps.store.redeem(await deps.store.issue("user"),"42");
+    return {...deps,download:vi.fn().mockResolvedValue(new Uint8Array([1,2,3])),decodeQr:vi.fn().mockResolvedValue(["https://s.id/promo"])};
+  };
+  const sent=(deps:{send:ReturnType<typeof vi.fn>})=>deps.send.mock.calls.filter(c=>c[0]==="sendMessage").map(c=>c[1]);
+
+  it("answers the SS7 button with an in-development notice and does not wait for input",async()=>{
+    const deps=await linkedDeps();
+    await handleTelegramUpdate(press("feature:ss7"),deps);
+    expect(sent(deps)[0].text).toContain("dalam pengembangan");
+    expect(await deps.store.getPending("42")).toBeNull();
+    expect(featureExecution).not.toHaveBeenCalled();
+  });
+  it("answers an AI request for SS7 the same way",async()=>{
+    const deps=await linkedDeps();deps.route.mockResolvedValue({feature:"ss7",reply:"SS7 belum tersedia.",ai:true});
+    await handleTelegramUpdate(update("scan ss7 nomor saya"),deps);
+    expect(sent(deps)[0].text).toContain("dalam pengembangan");
+    expect(await deps.store.getPending("42")).toBeNull();
+  });
+  it.each(["feature:osint","menu:osint","feature:unknown"])("treats the old button %s as stale instead of reading the bot's message",async data=>{
+    const deps=await linkedDeps();
+    await handleTelegramUpdate(press(data),deps);
+    expect(sent(deps)[0].text).toContain("menu lama");
+    expect(sent(deps)[0].reply_markup.inline_keyboard).toHaveLength(10);
+    expect(deps.route).not.toHaveBeenCalled();expect(featureExecution).not.toHaveBeenCalled();
+  });
+  it.each(["phishing","qr","breach","hardening","malware","web"])("asks for the %s input with the module's own prompt",async feature=>{
+    const deps=await linkedDeps();
+    await handleTelegramUpdate(press(`feature:${feature}`),deps);
+    expect(await deps.store.getPending("42")).toBe(feature);
+    expect(sent(deps)[0].text.length).toBeGreaterThan(40);
+  });
+  it("decodes a QR photo for the QR module as the linked user and disables link previews",async()=>{
+    const deps=await linkedDeps();await deps.store.setPending("42","qr");
+    await handleTelegramUpdate(photo(),deps);
+    expect(deps.download).toHaveBeenCalledWith("large",expect.any(Number));
+    expect(qrExecution).toHaveBeenCalledWith(["https://s.id/promo"],{userId:"user",role:"soc_analyst"});
+    expect(sent(deps)[0]).toMatchObject({text:"QR result",link_preview_options:{is_disabled:true}});
+    expect(await deps.store.getPending("42")).toBeNull();
+  });
+  it("reads a photo sent without choosing a module as a QR code",async()=>{
+    const deps=await linkedDeps();
+    await handleTelegramUpdate(photo(81),deps);
+    expect(qrExecution).toHaveBeenCalledOnce();
+  });
+  it("says so when no QR code is found in the picture",async()=>{
+    const deps=await linkedDeps();deps.decodeQr.mockResolvedValue([]);
+    await handleTelegramUpdate(photo(82),deps);
+    expect(sent(deps)[0].text).toContain("Tidak ada kode QR");
+    expect(qrExecution).not.toHaveBeenCalled();
+  });
+  it("analyses an .eml file as a phishing email, even without choosing the module",async()=>{
+    const deps=await linkedDeps();deps.download.mockResolvedValue(new TextEncoder().encode("From: a@b.com\nSubject: OTP\n\nKirim kode OTP Anda"));
+    await handleTelegramUpdate(documentMessage("tagihan.eml"),deps);
+    expect(featureExecution).toHaveBeenCalledWith("phishing","From: a@b.com\nSubject: OTP\n\nKirim kode OTP Anda",{userId:"user",role:"soc_analyst"});
+  });
+  it("reads a UTF-16 Windows policy export for OS Hardening",async()=>{
+    const deps=await linkedDeps();await deps.store.setPending("42","hardening");
+    const body="[System Access]\r\nMinimumPasswordLength = 0\r\n";
+    const bytes=new Uint8Array([0xff,0xfe,...Array.from(body).flatMap(c=>[c.charCodeAt(0),0])]);
+    deps.download.mockResolvedValue(bytes);
+    await handleTelegramUpdate(documentMessage("secpol.inf"),deps);
+    expect(featureExecution).toHaveBeenCalledWith("hardening",body,{userId:"user",role:"soc_analyst"});
+  });
+  it("refuses binary content in a text module",async()=>{
+    const deps=await linkedDeps();await deps.store.setPending("42","hardening");deps.download.mockResolvedValue(new Uint8Array([0x4d,0x5a,0,0,0x90]));
+    await handleTelegramUpdate(documentMessage("config.txt"),deps);
+    expect(sent(deps)[0].text).toContain("belum dapat dibaca");
+    expect(featureExecution).not.toHaveBeenCalled();
+  });
+  it("never downloads files for Malware & File Scan and keeps waiting for a hash",async()=>{
+    const deps=await linkedDeps();await deps.store.setPending("42","malware");
+    await handleTelegramUpdate(documentMessage("invoice.exe",50000,"application/x-msdownload"),deps);
+    expect(deps.download).not.toHaveBeenCalled();
+    expect(sent(deps)[0].text).toContain("SHA-256");
+    expect(await deps.store.getPending("42")).toBe("malware");
+  });
+  it("rejects an oversized file before downloading it",async()=>{
+    const deps=await linkedDeps();await deps.store.setPending("42","phishing");
+    await handleTelegramUpdate(documentMessage("besar.eml",500_000),deps);
+    expect(deps.download).not.toHaveBeenCalled();
+    expect(sent(deps)[0].text).toContain("terlalu besar");
+  });
+  it("asks which module a file is for when it cannot tell",async()=>{
+    const deps=await linkedDeps();
+    await handleTelegramUpdate(documentMessage("catatan.txt"),deps);
+    expect(deps.download).not.toHaveBeenCalled();
+    expect(sent(deps)[0].reply_markup.inline_keyboard.map((r:{callback_data:string}[])=>r[0]!.callback_data)).toEqual(["chat:ai","feature:phishing","feature:qr","feature:hardening"]);
+  });
+  it("asks unlinked users to log in before reading a photo",async()=>{
+    const guest={...await dependencies(),download:vi.fn(),decodeQr:vi.fn()};
+    await handleTelegramUpdate(photo(83),guest);
+    expect(sent(guest)[0].text).toContain("Kode login");
+    expect(guest.download).not.toHaveBeenCalled();expect(guest.route).not.toHaveBeenCalled();
+  });
+  it("accepts a long pasted email for Phising but keeps the AI limit elsewhere",async()=>{
+    const deps=await linkedDeps();const email="From: a@b.com\n"+"isi ".repeat(800);
+    await deps.store.setPending("42","phishing");
+    await handleTelegramUpdate(update(email,95),deps);
+    expect(featureExecution).toHaveBeenCalledWith("phishing",email.trim(),{userId:"user",role:"soc_analyst"});
+    await handleTelegramUpdate(update(email,96),deps);
+    expect(deps.route).not.toHaveBeenCalled();
+    expect(sent(deps).at(-1).text).toContain("maksimal 1500");
   });
 });
