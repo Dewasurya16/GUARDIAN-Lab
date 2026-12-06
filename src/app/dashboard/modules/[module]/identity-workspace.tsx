@@ -216,15 +216,6 @@ export function IdentityWorkspace() {
       {expandError ? <ErrorStatePanel title="Perluasan gagal" message={expandError} /> : null}
       <IdentityGraph key={result.checkedAt} report={result} onExpand={expand} expandingId={expandingId} expandedIds={new Set(result.expansions?.map(x => x.nodeId))} />
 
-      {result.combined?.inputs.length ? <ResultDetails title={`Input gabungan · ${result.combined.corroborated.length}/${result.combined.inputs.length} didukung sumber`}>
-        <p className="text-xs text-slate-400">Username, domain, atau platform yang sama tidak membuktikan pemilik yang sama.</p>
-        <ul className="space-y-2 text-sm text-slate-200">{result.combined.inputs.map(input => <li key={input.nodeId} className="break-words">
-          {input.value} · {result.combined?.corroborated.includes(input.nodeId)
-            ? <span className="text-teal-300">terhubung melalui bukti publik</span>
-            : <span className="text-amber-200">belum terhubung melalui bukti publik</span>}
-        </li>)}</ul>
-      </ResultDetails> : null}
-
       {result.maps || result.nodes.some(node => node.kind === "place") ? <ResultDetails title={`Lokasi bisnis · Google Maps (${result.nodes.filter(node => node.kind === "place").length})`}>
         <MapsPanel report={result} />
       </ResultDetails> : null}
