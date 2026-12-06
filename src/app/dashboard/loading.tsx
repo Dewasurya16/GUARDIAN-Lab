@@ -7,11 +7,15 @@ export default function DashboardLoading() {
       <div className="flex items-center justify-center rounded-lg border border-hairline bg-surface px-6 py-10">
         <Holo3DCubeLoader
           size="lg"
-          label="Menyiapkan Ruang Komando SOC"
-          sublabel="Menyelaraskan sesi analis, metrik insiden, dan modul sensor..."
+          label="Menyiapkan Panel Keamanan GUARDIANS"
+          sublabel="Menyelaraskan sesi analis, ringkasan scan, kasus, dan 8 modul keamanan..."
         />
       </div>
-      <LoadingSkeletonRows rows={3} label="Memuat panel operasional..." />
+      <LoadingSkeletonRows
+        rows={3}
+        label="Memuat Ringkasan & Modul Keamanan..."
+        sublabel="Memverifikasi sesi dan mengambil data terbaru..."
+      />
     </div>
   );
 }

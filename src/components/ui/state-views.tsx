@@ -9,10 +9,12 @@ export function ButtonSpinner({ className = "h-4 w-4" }: { className?: string })
 
 export function LoadingSkeletonRows({
   rows = 4,
-  label = "Memuat data operasional...",
+  label = "Memuat data keamanan...",
+  sublabel = "Memverifikasi sesi dan memuat data keamanan...",
 }: {
   rows?: number;
   label?: string;
+  sublabel?: string;
 }) {
   return (
     <div
@@ -23,7 +25,7 @@ export function LoadingSkeletonRows({
       <Holo3DCubeLoader
         size="sm"
         label={label}
-        sublabel="Memproses telemetri & verifikasi keamanan..."
+        sublabel={sublabel}
       />
       <div className="space-y-2.5">
         {Array.from({ length: rows }).map((_, index) => (

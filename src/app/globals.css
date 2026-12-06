@@ -965,11 +965,11 @@ html[data-contrast="high"] :is(a, button, input, select, textarea, [tabindex]):f
  * Editorial Tables & Code Block Framing (Both Light & Dark Modes)
  * ========================================================================== */
 
-table tbody tr {
+table:not(.pr-table) tbody tr {
   transition: background-color 140ms ease;
 }
 
-table tbody tr:hover {
+table:not(.pr-table) tbody tr:hover {
   background-color: var(--table-row-hover);
 }
 

@@ -101,6 +101,18 @@ function buildSafeRouterConfig(): HybridRouterConfig {
   };
 }
 
+const DIRECT_EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+const MAILBOX_EMAIL_REGEX = /<\s*[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}\s*>/;
+
+function isDirectEmailTarget(rawValue: string): boolean {
+  const cleaned = refang(rawValue).trim();
+  if (!cleaned || /^[a-z][a-z0-9+.-]*:\/\//i.test(cleaned)) {
+    return false;
+  }
+  const withoutMailto = cleaned.replace(/^mailto:/i, "").trim();
+  return DIRECT_EMAIL_REGEX.test(withoutMailto) || MAILBOX_EMAIL_REGEX.test(withoutMailto);
+}
+
 function redactPrivateIps(text: string, privateIps: string[]): string {
   let sanitized = text;
   for (const ip of privateIps) {
@@ -149,22 +161,25 @@ export async function POST(request: Request) {
       );
     }
 
+    const isDirectEmail = isDirectEmailTarget(parsed.data.target);
     const isPhishingEmailMode = Boolean(
-      parsed.data.rawEmail?.trim() ||
+      isDirectEmail ||
+        parsed.data.rawEmail?.trim() ||
         parsed.data.subject?.trim() ||
         parsed.data.bodyText?.trim() ||
         parsed.data.emailHeaders?.fromAddress,
     );
-    const indicator = parsed.data.target.trim()
-      ? normalizeIndicator(parsed.data.target)
-      : null;
+    const indicator =
+      !isDirectEmail && parsed.data.target.trim()
+        ? normalizeIndicator(parsed.data.target)
+        : null;
     if (!isPhishingEmailMode && (!indicator || indicator.kind === "hash")) {
       return NextResponse.json(
         {
           error: {
             code: "VALIDATION_ERROR",
             message:
-              "Masukkan domain, IP, atau URL HTTP/HTTPS yang valid tanpa kredensial.",
+              "Masukkan alamat email pengirim, domain, IP, atau URL HTTP/HTTPS yang valid tanpa kredensial.",
             requestId,
           },
         },
