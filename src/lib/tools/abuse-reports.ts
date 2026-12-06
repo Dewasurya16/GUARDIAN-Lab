@@ -4,6 +4,7 @@ import type { AbuseHit, IdentityReport, IdentitySource } from "@/features/identi
 import { queryHuntSource, type HuntSourceDeps } from "./hunt-sources";
 import { normalizeIndicator } from "./apt-indicator";
 import { isInternalEmailDomain } from "./contact-osint";
+import { fetchWithRetry } from "@/lib/http/network-retry";
 
 export interface AbuseCheckOptions {
   signal?: AbortSignal;
@@ -56,7 +57,8 @@ async function stopForumSpam(username: Subject | undefined, emails: Subject[], o
   if (username) params.append("username[]", username.value);
   for (const hash of hashes.keys()) params.append("emailhash[]", hash);
   try {
-    const response = await (options.fetchImpl ?? fetch)(`https://api.stopforumspam.org/api?json&${params}`, { headers: { Accept: "application/json", "User-Agent": "GUARDIAN-Lab abuse-review" }, redirect: "error", cache: "no-store", signal: AbortSignal.any([AbortSignal.timeout(8000), ...(options.signal ? [options.signal] : [])]) });
+    // A reset connection is tried again (GET, idempotent); an HTTP answer never is.
+    const response = await fetchWithRetry(options.fetchImpl ?? fetch, `https://api.stopforumspam.org/api?json&${params}`, { headers: { Accept: "application/json", "User-Agent": "GUARDIAN-Lab abuse-review" }, redirect: "error", cache: "no-store", signal: AbortSignal.any([AbortSignal.timeout(8000), ...(options.signal ? [options.signal] : [])]) }, { attempts: 3, baseDelayMs: 200 });
     if (!response.ok) { await response.body?.cancel(); return { source: { name, status: response.status === 429 ? "limited" : "unavailable", message: `StopForumSpam mengembalikan HTTP ${response.status}; ini bukan hasil bersih.` }, hits: [], checked: 0 }; }
     const body = sfsSchema.parse(JSON.parse((await response.text()).slice(0, 200_000)));
     if (body.success !== 1) throw new Error("SFS error");

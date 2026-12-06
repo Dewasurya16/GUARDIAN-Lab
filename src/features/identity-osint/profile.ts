@@ -130,7 +130,8 @@ export function buildIdentityProfile(report: IdentityReport, { includeRiskIndice
   else if (names.length === 1 && names[0]!.count > 1) findings.push({ tone: "good", text: `Nama "${names[0]!.value}" konsisten pada ${names[0]!.count} profil.` });
   if (registeredPlatforms.length) findings.push({ tone: "neutral", text: `Email/nomor terdaftar di ${registeredPlatforms.length} platform (${registeredPlatforms.slice(0, 6).join(", ")}${registeredPlatforms.length > 6 ? ", …" : ""}).` });
   if (places.length) findings.push({ tone: "neutral", text: `${places.length} listing bisnis Google Maps mencantumkan nomor/domain yang sama; ini alamat yang diiklankan bisnis, bukan posisi seseorang.` });
-  if (trust && !hits.length && report.abuse?.checked) findings.push({ tone: "good", text: `Tidak ada laporan penyalahgunaan pada ${report.abuse.checked} pemeriksaan (bukan pemeriksaan catatan kriminal).` });
+  // A failed username/email lookup (StopForumSpam) never reads as a clean record.
+  if (trust && !hits.length && report.abuse?.checked && !report.abuse.incomplete) findings.push({ tone: "good", text: `Tidak ada laporan penyalahgunaan pada ${report.abuse.checked} pemeriksaan (bukan pemeriksaan catatan kriminal).` });
 
   const recommendations: string[] = [];
   const verdict = trust?.verdict;

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { IdentitySource } from "@/features/identity-osint/types";
+import { isNetworkError, pause } from "@/lib/http/network-retry";
 
 /**
  * Apify Actor Runs API, shared by the Instagram bot detector, the Google Maps lookup and location profiling:
@@ -16,14 +17,6 @@ const API = "https://api.apify.com/v2";
 const TERMINAL = new Set(["SUCCEEDED", "FAILED", "ABORTED", "TIMED-OUT"]);
 /** Seconds the API may hold one poll open; short enough to survive networks that drop silent connections. */
 const POLL_WAIT_SECS = 10;
-/** Connection failures worth another attempt (undici reports them as TypeError("fetch failed") with a cause code). */
-const RETRYABLE = new Set(["ECONNRESET", "ECONNREFUSED", "ETIMEDOUT", "EPIPE", "EAI_AGAIN", "UND_ERR_SOCKET", "UND_ERR_CONNECT_TIMEOUT"]);
-export const isNetworkError = (error: unknown) => error instanceof TypeError && RETRYABLE.has(String((error as { cause?: { code?: unknown } }).cause?.code));
-export const pause = (ms: number, signal: AbortSignal) => new Promise<void>((resolve, reject) => {
-  if (signal.aborted) return reject(signal.reason);
-  const timer = setTimeout(resolve, ms);
-  signal.addEventListener("abort", () => { clearTimeout(timer); reject(signal.reason); }, { once: true });
-});
 const ApifyId = z.string().regex(/^[A-Za-z0-9]{8,32}$/);
 const RunEnvelope = z.object({ data: z.object({ id: ApifyId, status: z.string().max(20), defaultDatasetId: ApifyId }) }).transform(e => e.data);
 

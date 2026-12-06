@@ -6,9 +6,9 @@ import React, { useEffect, useState } from "react";
 import { REASON_LABELS } from "@/features/identity-osint/instagram-bot-labels";
 import { KIND_LABEL, PROFILE_REPORT_STORAGE_KEY, STRENGTH_LABEL, buildIdentityProfile, type AccountStrength, type ProfileTally } from "@/features/identity-osint/profile";
 import { hasBotRiskEvidence } from "@/features/identity-osint/trust-score";
-import { assessIdentityTrust, isCorroborated, isValidAccount, type TrustAssessment, type TrustVerdict } from "@/features/identity-osint/trust-score";
+import { isCorroborated, isValidAccount, type TrustAssessment, type TrustVerdict } from "@/features/identity-osint/trust-score";
 import type { IdentityAiReport, IdentityNode, IdentityReport, InstagramBotDetection } from "@/features/identity-osint/types";
-import { prepareIdentityReportForPrint, publicProfileRegions } from "./report-data";
+import { prepareIdentityReportForPrint, publicProfileRegions, trustForPrint } from "./report-data";
 
 type Tone = "good" | "warning" | "serious" | "critical" | "neutral";
 /** Status colours never stand alone: every tone ships with a glyph and a text label. */
@@ -425,8 +425,8 @@ export function IdentityReportClient({ analyst }: { analyst: string }) {
   </div></div>;
 
   const { report } = state;
-  // Reports produced before trust-v5 have no risk indices: score them again with the current rules.
-  const trust = report.trust?.risks ? report.trust : report.abuse || report.trust ? assessIdentityTrust(report) : null;
+  // Reports assessed under older rules are scored again, so removed factors never reappear in print.
+  const trust = trustForPrint(report);
   return <div className="pr-screen">
     <div className="pr-toolbar no-print">
       <p>Pratinjau laporan A4. Pilih <b>Simpan sebagai PDF</b>, lalu pada dialog cetak pilih tujuan &quot;Save as PDF / Simpan sebagai PDF&quot; dan aktifkan &quot;Grafik latar belakang&quot;.</p>

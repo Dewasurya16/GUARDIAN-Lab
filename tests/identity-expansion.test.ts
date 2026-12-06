@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { IdentityReport } from "@/features/identity-osint/types";
 import { extractContactsFromHtml, handleFromProfileUrl, shortHash } from "@/lib/tools/contact-osint";
-import { pivotPublishedContacts } from "@/lib/tools/identity-pivot";
+import { EXPANSION_LIMITS, pivotPublishedContacts } from "@/lib/tools/identity-pivot";
 import { enrichAccountActivity } from "@/lib/tools/account-activity";
 import { mergeExpansion } from "@/features/identity-osint/graph-merge";
 import type { AccountRequest } from "@/lib/tools/public-account-request";
@@ -102,6 +102,20 @@ describe("multi-hop expansion", () => {
     const found = report.nodes.find(n => n.url === "https://github.com/janedev")!;
     expect(found.locationSignals).toEqual([{ kind: "profile_location", value: "Makassar", source: "GitHub (lokasi profil)" }]);
   });
+  it("does not call the expansion cut short when only the background email footprint outlived its budget", async () => {
+    // The 40 s pivot budget runs out while the user-scanner email scan (its own budget) is still going.
+    const realTimeout = AbortSignal.timeout.bind(AbortSignal);
+    const budget = new AbortController();
+    vi.spyOn(AbortSignal, "timeout").mockImplementation(ms => (ms === EXPANSION_LIMITS.timeoutMs ? budget.signal : realTimeout(ms)));
+    const fetchImpl = vi.fn(async (input: string | URL | Request) => new URL(String(input)).hostname === "api.gravatar.com" ? new Response(null, { status: 404 }) : json({ total_count: 0, items: [] }));
+    const run = vi.fn(async () => { await new Promise(resolve => setTimeout(resolve, 30)); budget.abort(); return { error: "late" }; });
+    const report = usernameReport([{ id: "gh", url: "https://github.com/person", emails: ["jane@example.org"] }]);
+    await pivotPublishedContacts(report, { fetchImpl, request: async () => html("<p>x</p>"), resolveMx: async () => [], now, userScanner: { enabled: true, run } });
+    expect(run).toHaveBeenCalled();
+    const pivot = report.sources.find(s => s.name === "Pivot kontak profil")!;
+    expect(pivot.status).toBe("ok");
+    expect(pivot.message).not.toMatch(/batas waktu/);
+  });
   it("does not call paid providers or inspect beyond the depth limit", async () => {
     const fetchImpl = vi.fn(async (input: string | URL | Request) => new URL(String(input)).hostname === "api.gravatar.com"
       ? json({ profile_url: "https://gravatar.com/jane", verified_accounts: [{ service_label: "X", url: "https://x.com/jane" }] })
@@ -135,7 +149,7 @@ describe("manual expansion merge", () => {
     expect(merged.edges).toContainEqual(expect.objectContaining({ from: "x1-maigret-1", to: emailId }));
     expect(merged.abuse).toEqual({ checked: 2, hits: [expect.objectContaining({ subjectNodeId: usernameId })] });
     expect(merged.expansions).toEqual([expect.objectContaining({ nodeId: usernameId, target: "jane", addedNodes: 1 })]);
-    expect(merged.trust?.version).toBe("trust-v5");
+    expect(merged.trust?.version).toBe("trust-v6");
     expect(base.expansions).toBeUndefined();
   });
 });

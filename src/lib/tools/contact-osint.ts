@@ -7,6 +7,33 @@ import { addObservation } from "@/features/identity-osint/graph-evidence";
 import { getDomain } from "tldts";
 import { canonicalAccountUrl } from "./identity-merge";
 import { publicLink } from "./username-engine";
+import { fetchWithRetry } from "@/lib/http/network-retry";
+
+type MxRecord = { exchange: string; priority: number };
+/** DNS failures that mean the resolver could not be asked, not that the domain has no MX record. */
+const DNS_UNREACHABLE = new Set(["ECONNREFUSED", "ECONNRESET", "ETIMEOUT", "ETIMEDOUT", "ESERVFAIL", "EREFUSED", "EAI_AGAIN"]);
+
+/** Public resolvers (`DNS_FALLBACK_SERVERS`, default Cloudflare and Google) for when the system resolver is unreachable. */
+async function publicResolveMx(domain: string): Promise<MxRecord[]> {
+  const resolver = new dns.Resolver({ timeout: 2000, tries: 2 });
+  resolver.setServers((process.env.DNS_FALLBACK_SERVERS ?? "1.1.1.1,8.8.8.8").split(",").map(s => s.trim()).filter(Boolean));
+  return resolver.resolveMx(domain);
+}
+
+/**
+ * MX lookup through the system resolver, then public resolvers when the system resolver cannot be reached.
+ * Measured on a Windows development machine (2026-12-06): Node's resolver used 127.0.0.1, where nothing listened,
+ * so every MX check failed with ECONNREFUSED although the OS resolver worked. Only the email domain is sent.
+ */
+export async function resolveMxWithFallback(domain: string, resolvers: { system?: (domain: string) => Promise<MxRecord[]>; fallback?: (domain: string) => Promise<MxRecord[]> } = {}): Promise<MxRecord[]> {
+  try {
+    return await (resolvers.system ?? dns.resolveMx)(domain);
+  } catch (error) {
+    const code = error && typeof error === "object" && "code" in error ? String(error.code) : "";
+    if (!DNS_UNREACHABLE.has(code)) throw error;
+    return (resolvers.fallback ?? publicResolveMx)(domain);
+  }
+}
 
 export interface ContactLookupOptions {
   signal?: AbortSignal;
@@ -135,7 +162,8 @@ export function profileNode(report: IdentityReport, url: string, node: Omit<Iden
 }
 
 async function getJson(fetchImpl: typeof fetch, url: string, signal: AbortSignal, headers: Record<string, string> = {}): Promise<{ status: number; json?: unknown }> {
-  const response = await fetchImpl(url, { headers: { Accept: "application/json", "User-Agent": "GUARDIAN-Lab contact-review", ...headers }, redirect: "error", cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]) });
+  // A reset connection is tried again within the same 8 s budget; an HTTP answer never is.
+  const response = await fetchWithRetry(fetchImpl, url, { headers: { Accept: "application/json", "User-Agent": "GUARDIAN-Lab contact-review", ...headers }, redirect: "error", cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]) }, { attempts: 3, baseDelayMs: 200 });
   if (!response.ok) { await response.body?.cancel(); return { status: response.status }; }
   const text = await response.text();
   if (text.length > 500_000) throw new Error("Response too large");
@@ -161,7 +189,7 @@ export async function expandEmail(report: IdentityReport, emailNodeId: string, e
     addEdge(report, emailNodeId, domainId, "domain email", "metadata");
     try {
       let timer: ReturnType<typeof setTimeout> | undefined;
-      const records = await Promise.race([(options.resolveMx ?? dns.resolveMx)(domain), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("timeout")), 5000); })]).finally(() => clearTimeout(timer));
+      const records = await Promise.race([(options.resolveMx ?? resolveMxWithFallback)(domain), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("timeout")), 5000); })]).finally(() => clearTimeout(timer));
       const node = report.nodes.find(n => n.id === domainId)!;
       // RFC 7505 Null MX: a single record with an empty/"." exchange says the domain accepts no email at all.
       const nullMx = records.length === 1 && ["", "."].includes(records[0]!.exchange.trim());

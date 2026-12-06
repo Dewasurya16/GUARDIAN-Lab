@@ -69,6 +69,17 @@ describe("identity endpoint access and audit", () => {
     expect((await POST(request({ target: "a" }))).status).toBe(422);
     expect(mocks.lookup).not.toHaveBeenCalled();
   });
+  it("answers 503 (try again), not 'log in again', when the login service could not be reached", async () => {
+    mocks.auth.mockResolvedValueOnce({ status: "unauthenticated", reason: "unavailable" });
+    const response = await POST(request());
+    expect(response.status).toBe(503);
+    const body = await response.json();
+    expect(body.error.code).toBe("SESSION_CHECK_UNAVAILABLE");
+    expect(body.error.message).not.toMatch(/login kembali/i);
+    expect(mocks.lookup).not.toHaveBeenCalled();
+    mocks.auth.mockResolvedValueOnce({ status: "unauthenticated" });
+    expect((await POST(request())).status).toBe(401);
+  });
   it("returns results without caching and audits without target/contact details", async () => {
     const response = await POST(request());
     expect(response.status).toBe(200);
@@ -81,7 +92,7 @@ describe("identity endpoint access and audit", () => {
   it("adds a trust assessment after the abuse check", async () => {
     const body = await (await POST(request())).json();
     expect(mocks.abuse).toHaveBeenCalledOnce();
-    expect(body.data.trust).toMatchObject({ version: "trust-v5", verdict: "insufficient_data" });
+    expect(body.data.trust).toMatchObject({ version: "trust-v6", verdict: "insufficient_data" });
   });
   it("limits a user to five lookups per minute", async () => {
     for (let i = 0; i < 5; i++) expect((await POST(request())).status).toBe(200);

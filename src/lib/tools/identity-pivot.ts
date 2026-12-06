@@ -124,6 +124,9 @@ export async function pivotPublishedContacts(report: IdentityReport, options: Pi
       }
     }));
   }
+  // Cut short only if the budget ran out while expanding; the email footprints run on their own budget,
+  // so waiting for them past 40 s does not mean any lookup was skipped.
+  const cutShort = signal.aborted;
   // Accounts and contacts from the background user-scanner runs join the graph before the final linking.
   await Promise.all(footprints);
   // Contacts on the deepest accounts still join the graph; they are not looked up automatically.
@@ -132,10 +135,10 @@ export async function pivotPublishedContacts(report: IdentityReport, options: Pi
   report.pivot = { emails: used.emails, phones: used.phones, skipped, depth: used.depth, inspected: used.inspected, usernames };
 
   if (!used.emails && !used.phones) {
-    report.sources.push({ name: "Pivot kontak profil", status: skipped || signal.aborted ? "limited" : "empty", message: `Tidak ada kontak baru yang ditelusuri. Temuan publik yang tersedia tetap ditautkan ke graph.${skipped ? ` ${skipped} kontak belum ditelusuri.` : ""}` });
+    report.sources.push({ name: "Pivot kontak profil", status: skipped || cutShort ? "limited" : "empty", message: `Tidak ada kontak baru yang ditelusuri. Temuan publik yang tersedia tetap ditautkan ke graph.${skipped ? ` ${skipped} kontak belum ditelusuri.` : ""}` });
     return report;
   }
-  report.sources.push({ name: "Pivot kontak profil", status: signal.aborted ? "limited" : "ok", message: `${used.emails} email dan ${used.phones} nomor ditelusuri hingga ${used.depth} tingkat; ${used.inspected} akun tambahan diperiksa; ${usernames} username lain ditemukan${skipped ? `; ${skipped} kontak belum ditelusuri karena batas` : ""}${signal.aborted ? "; batas waktu perluasan tercapai" : ""}.` });
+  report.sources.push({ name: "Pivot kontak profil", status: cutShort ? "limited" : "ok", message: `${used.emails} email dan ${used.phones} nomor ditelusuri hingga ${used.depth} tingkat; ${used.inspected} akun tambahan diperiksa; ${usernames} username lain ditemukan${skipped ? `; ${skipped} kontak belum ditelusuri karena batas` : ""}${cutShort ? "; batas waktu perluasan tercapai" : ""}.` });
   report.sources.push(...mergeSources(expansions.flatMap(e => e.sources)));
   for (const search of expansions.flatMap(e => e.searches)) if (!report.searches.some(s => s.url === search.url)) report.searches.push(search);
   report.notices.push(`Email dan nomor pada graph berasal dari teks yang dipublikasikan pemilik akun (field email, bio, kolom profil, atau tautan di halaman profil), lalu ditelusuri hingga ${EXPANSION_LIMITS.depth} tingkat. Akun yang terhubung melalui kontak yang sama adalah petunjuk kuat, tetapi tetap perlu verifikasi analis.`);

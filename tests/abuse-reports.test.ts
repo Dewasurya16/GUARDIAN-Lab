@@ -37,6 +37,20 @@ describe("abuse report check", () => {
     expect(result.sources.find(s => s.name === "StopForumSpam")?.status).toBe("unavailable");
     expect(result.nodes.some(n => n.kind === "report")).toBe(false);
   });
+  it("retries StopForumSpam and the domain lookups when the first connection to each host is reset", async () => {
+    const reset = () => Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNRESET" } });
+    const seen = new Set<string>();
+    const fetchImpl = vi.fn(async (url: string | URL | Request) => {
+      const host = new URL(String(url)).hostname;
+      if (!seen.has(host)) { seen.add(host); throw reset(); }
+      return host.includes("urlhaus") ? json({ query_status: "no_results" }) : host.includes("threatfox") ? json({ query_status: "no_result", data: "none" })
+        : json({ success: 1, username: [{ value: "person", appears: 0 }], emailhash: [{ value: md5("cs@company.example"), appears: 0 }] });
+    });
+    const result = await checkAbuseReports(report("username", "person", ["cs@company.example"]), { fetchImpl, env: { ABUSECH_AUTH_KEY: "k" } });
+    expect(result.sources.find(s => s.name === "StopForumSpam")?.status).not.toBe("unavailable");
+    expect(result.abuse?.incomplete).toBeFalsy();
+    expect(result.sources.filter(s => /URLhaus/.test(s.name)).map(s => s.status)).not.toContain("unavailable");
+  });
   it("flags disposable domains without querying threat intel for them or for webmail", async () => {
     const fetchImpl = vi.fn(async () => json({ success: 1, emailhash: [{ value: md5("x@mailinator.com"), appears: 0 }, { value: md5("y@gmail.com"), appears: 0 }] }));
     const result = await checkAbuseReports(report("email", "x@mailinator.com", ["y@gmail.com"]), { fetchImpl, env: { ABUSECH_AUTH_KEY: "k" } });

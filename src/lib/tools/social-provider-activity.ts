@@ -3,7 +3,7 @@ import type { AccountActivity, IdentityNode } from "@/features/identity-osint/ty
 import { summarizeAccountActivity } from "./account-metrics";
 import { canonicalAccountUrl } from "./identity-merge";
 import { extractPublishedContacts } from "./contact-osint";
-import { isNetworkError, pause } from "./apify-runs";
+import { isNetworkError, pause } from "@/lib/http/network-retry";
 import type { NodeLocationSignal, PublishedContact } from "@/features/identity-osint/types";
 
 export interface SocialProviderConfig { apifyToken?: string; twitterApiKey?: string; apifyMaxChargeUsd?: number }

@@ -4,7 +4,7 @@ Blueprint arsitektur fitur **OSINT Identitas** GUARDIAN Lab — profiling seseor
 **username**, **email**, dan/atau **nomor telepon**, mengkorelasikan jejak sosial media,
 dan menyimpulkan **estimasi lokasi** dengan skor kepercayaan.
 
-> Spesifikasi teknis terperinci (trust-v5, holehe/ignorant, user-scanner, Google Maps)
+> Spesifikasi teknis terperinci (trust-v6, holehe/ignorant, user-scanner, Google Maps)
 > ada di [`identity-osint.md`](./identity-osint.md). Dokumen ini adalah rancangan
 > tingkat arsitektur + alur data, termasuk fitur **inferensi lokasi** yang baru.
 
@@ -196,7 +196,7 @@ Diturunkan **hanya dari graph**; tidak ada nilai yang ditebak di luar sumber:
 
 ---
 
-## 8. Penilaian Verifikasi (trust-v5)
+## 8. Penilaian Verifikasi (trust-v6)
 
 Dua keluaran terpisah: **skor** 0–100 (kekuatan bukti identitas valid) dan dua
 **indeks risiko** (`scam`, `bot`). Vonis ditentukan indeks risiko, bukan skor.
@@ -206,6 +206,10 @@ Dua keluaran terpisah: **skor** 0–100 (kekuatan bukti identitas valid) dan dua
 - `valid` bila skor ≥ 70 & kedua indeks < 30 & akun conflicting ≤ confirmed
 - `insufficient_data` bila skor tak tersedia
 - selainnya `needs_review`
+
+Faktor skor sejak trust-v6: jumlah akun valid, konfirmasi lintas platform, jejak registrasi, deteksi bot
+Instagram. Keterkaitan email/nomor, laporan penyalahgunaan dan pola aktivitas manusia tidak lagi dinilai; laporan
+dan pola aktivitas tetap menjadi sinyal indeks risiko.
 
 (Rincian bobot faktor & sinyal — lihat [`identity-osint.md`](./identity-osint.md) §
 "Verifikasi akun: valid, scam, atau bot".)
@@ -263,7 +267,7 @@ Skema input (`IdentityRequestSchema`): `target` + `kind: auto|username|email|pho
 |---|---|
 | `tests/location.test.ts` | inferensi lokasi: sinyal, sintesis, skor kepercayaan |
 | `tests/identity-profile.test.ts` | `buildIdentityProfile` (headline, temuan, dll.) |
-| `tests/trust-score.test.ts` (via identity-profiler) | trust-v5 faktor, indeks risiko, vonis |
+| `tests/trust-score.test.ts` | trust-v6 faktor, indeks risiko, vonis |
 | `tests/contact-osint.test.ts` | Gravatar/GitHub/MX, `phoneMetadata`, kontak publik |
 | `tests/registration-check.test.ts` | holehe/ignorant (runner tiruan) |
 | `tests/user-scanner.test.ts` | user-scanner (runner tiruan) |

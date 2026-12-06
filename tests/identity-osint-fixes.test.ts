@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { IdentityNode, IdentityReport } from "@/features/identity-osint/types";
 import { assessIdentityTrust } from "@/features/identity-osint/trust-score";
+import { buildIdentityProfile } from "@/features/identity-osint/profile";
 import { checkAbuseReports } from "@/lib/tools/abuse-reports";
 import { expandEmail, extractContactsFromHtml } from "@/lib/tools/contact-osint";
 import { clearHuntSourceCache } from "@/lib/tools/hunt-sources";
@@ -78,7 +79,7 @@ describe("bug 3: DNS MX outcomes are reflected on the domain node", () => {
 });
 
 describe("bug 4: a failed StopForumSpam lookup never reads as a clean abuse record", () => {
-  it("leaves the abuse factor unscored when StopForumSpam failed but a domain source answered", async () => {
+  it("never states 'no abuse reports' when StopForumSpam failed but a domain source answered", async () => {
     const fetchImpl = vi.fn(async (url: string | URL | Request) => String(url).includes("stopforumspam") ? new Response("", { status: 503 })
       : String(url).includes("urlhaus") ? json({ query_status: "no_results" }) : json({ query_status: "no_result", data: "none" }));
     const result = await checkAbuseReports(report("email", "cs@company.example"), { fetchImpl, env: { ABUSECH_AUTH_KEY: "k" } });
@@ -86,12 +87,15 @@ describe("bug 4: a failed StopForumSpam lookup never reads as a clean abuse reco
     const profile: IdentityNode = { id: "p", label: "p", kind: "profile", evidence: "published", source: "Gravatar", detail: "", url: "https://gravatar.com/p",
       availability: { status: "available", reason: "", checkedAt: "" } };
     result.nodes.push(profile);
-    const factor = assessIdentityTrust(result).factors.find(f => f.key === "abuse_reports")!;
-    expect(factor.score).toBeNull();
+    result.trust = assessIdentityTrust(result);
+    expect(buildIdentityProfile(result).findings.map(f => f.text).join(" ")).not.toMatch(/Tidak ada laporan penyalahgunaan/);
+    // The same graph with a complete check does state it.
+    const complete = { ...result, abuse: { ...result.abuse!, incomplete: false } };
+    expect(buildIdentityProfile(complete).findings.map(f => f.text).join(" ")).toMatch(/Tidak ada laporan penyalahgunaan/);
   });
-  it("still scores 0 when a strong report exists even if another source failed", async () => {
+  it("still flags a strong report as a scam indication even if another source failed", async () => {
     const r = report("email", "cs@company.example");
     r.abuse = { checked: 1, incomplete: true, hits: [{ subjectNodeId: "target", subject: "domain", source: "ThreatFox", strength: "strong", detail: "" }] };
-    expect(assessIdentityTrust(r).factors.find(f => f.key === "abuse_reports")!.score).toBe(0);
+    expect(assessIdentityTrust(r)).toMatchObject({ verdict: "scam_indication", risks: { scam: { score: 70, level: "tinggi" } } });
   });
 });

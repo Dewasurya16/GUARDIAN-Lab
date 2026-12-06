@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import type { Database } from "@/lib/db/database.types";
 import { getPublicEnv } from "@/lib/env";
 import { createChildLogger } from "@/lib/logger";
+import { fetchWithRetry } from "@/lib/http/network-retry";
 
 interface CookieToSet {
   name: string;
@@ -26,8 +27,13 @@ export async function createSupabaseServerClient(): Promise<SupabaseServerClient
     {
       global: {
         async fetch(input, init) {
+          // Reads (session check, profile and table selects) are retried when the connection is reset; some
+          // networks reset about half of new TLS connections. Writes such as sign-in or token refresh never are:
+          // the server may already have acted (a rotated refresh token cannot be used twice).
+          const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
+          const idempotent = (method === "GET" || method === "HEAD") && init?.body == null;
           try {
-            return await fetch(input, init);
+            return await fetchWithRetry(fetch, input, init, { attempts: idempotent ? 4 : 1, baseDelayMs: 150 });
           } catch (error) {
             const cause = error instanceof Error ? error.cause as { code?: unknown; errors?: { code?: unknown }[] } | undefined : undefined;
             const code = (value: unknown) => typeof value === "string" && /^[A-Z_0-9]{1,60}$/.test(value) ? value : undefined;

@@ -4,6 +4,7 @@ import type { HuntEvidence, HuntSourceConfig, HuntSourceId, HuntSourceStatus } f
 import type { OsintExternalIntel } from "./threat-intel-enrichment";
 import { isReservedHost, normalizeIndicator, type NormalizedIndicator } from "./apt-indicator";
 import { detectSensitiveIndicators } from "@/lib/ai/hybrid-router";
+import { fetchWithRetry } from "@/lib/http/network-retry";
 
 export interface HuntSourceDeps {
   fetchImpl?: typeof fetch; env?: Record<string, string | undefined>;
@@ -112,7 +113,8 @@ export async function queryHuntSource(id: HuntSourceId, target: NormalizedIndica
         endpoint = `https://www.virustotal.com/api/v3/${path}`;
         init = { ...common, headers: { "x-apikey": key, Accept: "application/json" } };
       }
-      const response = await (deps.fetchImpl ?? fetch)(endpoint, init);
+      // Lookups only read: a reset connection is tried again; an HTTP answer (quota, error) never is.
+      const response = await fetchWithRetry(deps.fetchImpl ?? fetch, endpoint, init, { attempts: 3, baseDelayMs: 200 });
       if (!response.ok) {
         if (id === "virustotal" && response.status === 404) return result("empty", "Tidak ditemukan dalam cakupan sumber.");
         return result(response.status === 429 ? "limited" : "error", `Sumber mengembalikan HTTP ${response.status}; bukan hasil bersih.`);

@@ -1,6 +1,15 @@
 import { mergeSources, preferInstagramDetection } from "@/features/identity-osint/graph-merge";
-import { isCorroborated, isValidAccount } from "@/features/identity-osint/trust-score";
+import { TRUST_VERSION, assessIdentityTrust, isCorroborated, isValidAccount, type TrustAssessment } from "@/features/identity-osint/trust-score";
 import type { IdentityNode, IdentityReport } from "@/features/identity-osint/types";
+
+/**
+ * The assessment to print. One stored under the current rules is used as is; an older one (which may list
+ * factors that were since removed) is scored again. A report that was never assessed prints none.
+ */
+export function trustForPrint(report: IdentityReport): TrustAssessment | null {
+  if (report.trust?.version === TRUST_VERSION) return report.trust;
+  return report.abuse || report.trust ? assessIdentityTrust(report) : null;
+}
 import { canonicalAccountUrl } from "@/lib/tools/identity-merge";
 
 const labelKey = (value: string) => value.trim().replace(/\s+/g, " ").toLowerCase();

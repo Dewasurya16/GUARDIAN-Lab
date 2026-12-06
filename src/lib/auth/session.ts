@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import type { VerifiedActor } from "@/features/soc-workspace/types";
 import {
   AnalystRoleSchema,
@@ -41,7 +42,11 @@ export interface AnalystSession {
 export type AnalystSessionCheck =
   | { status: "authenticated"; session: AnalystSession }
   | { status: "inactive"; message: string }
-  | { status: "unauthenticated" };
+  /**
+   * `reason: "unavailable"`: Supabase could not be reached (network), so the session was not checked at all.
+   * Callers that only test the status keep treating it as logged out; API routes can answer "try again".
+   */
+  | { status: "unauthenticated"; reason?: "unavailable" };
 
 export const INACTIVE_ACCOUNT_MESSAGE =
   "Akun Anda berstatus nonaktif atau belum terdaftar sebagai analis SOC. Silakan hubungi Admin SOC instansi untuk aktivasi.";
@@ -59,16 +64,24 @@ export async function getCurrentAnalystSession(): Promise<AnalystSessionCheck> {
       error: authError,
     } = await supabase.auth.getUser();
 
+    // A network failure (after the transport's retries) says nothing about the session itself.
+    if (authError && isAuthRetryableFetchError(authError)) {
+      return { status: "unauthenticated", reason: "unavailable" };
+    }
     if (authError || !user) {
       return { status: "unauthenticated" };
     }
 
-    const { data: profile, error: profileError } = await supabase
+    const { data: profile, error: profileError, status: profileStatus } = await supabase
       .from("user_profiles")
       .select("email, full_name, role, is_active")
       .eq("id", user.id)
       .maybeSingle();
 
+    // PostgREST reports a request that never got a response as status 0: not an inactive account.
+    if (profileError && profileStatus === 0) {
+      return { status: "unauthenticated", reason: "unavailable" };
+    }
     if (profileError || !profile || !profile.is_active) {
       return {
         status: "inactive",
