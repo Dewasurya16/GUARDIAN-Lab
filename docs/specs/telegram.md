@@ -62,6 +62,7 @@ Tombol **Threat OSINT & Graph** pada menu utama membuka submenu (`menu:osint`) b
    TELEGRAM_BOT_TOKEN=
    TELEGRAM_WEBHOOK_SECRET=
    TELEGRAM_APP_URL=https://domain-aplikasi-anda
+   TELEGRAM_LOGIN_URL=
    TELEGRAM_LOCAL_URL=http://127.0.0.1:3001
    AI_AIVENE=
    BASE_URL_AIVENE=https://api.aivene.com/v1
@@ -70,6 +71,8 @@ Tombol **Threat OSINT & Graph** pada menu utama membuka submenu (`menu:osint`) b
    Secret webhook minimal 32 karakter acak URL-safe. Setup pengembangan telah menambahkan
    secret acak ke konfigurasi lokal jika belum tersedia. `TELEGRAM_APP_URL` harus origin HTTPS
    publik yang menuju aplikasi ini, bukan localhost. Domain/tunnel harus dikelola pengguna.
+   Isi `TELEGRAM_LOGIN_URL` jika tautan login publik harus membuka URL HTTPS tertentu,
+   misalnya `https://guardians.my.id/`. URL ini tidak mengubah tujuan webhook.
    Token tidak menggunakan prefix `NEXT_PUBLIC_`. Username bot tidak dapat dibuat melalui API.
 3. Jalankan aplikasi dan konfigurasi profil bot:
 
@@ -82,13 +85,33 @@ Tombol **Threat OSINT & Graph** pada menu utama membuka submenu (`menu:osint`) b
    Polling mengambil pesan dan meneruskannya hanya ke server localhost dengan secret webhook.
    Jalankan tepat satu poller, terpisah dari Next.js. Offset disimpan setelah respons berhasil.
    Bila webhook aktif, poller menolak mulai tanpa mengubahnya diam-diam.
-4. Alternatif produksi, tanpa poller:
+4. Untuk simulasi di server, isi `TELEGRAM_APP_URL` dengan origin publik
+   (misalnya `https://guardians.my.id`) dan jalankan setelah aplikasi aktif:
 
-   ```powershell
-   npm.cmd run telegram:setup -- webhook
+   ```sh
+   node scripts/telegram-bot.mjs simulate
    ```
 
-   Registrasi URL `/api/telegram/webhook`, secret header dan `max_connections=1`.
+   Simulasi memeriksa `/api/telegram/webhook` dengan JSON yang sengaja tidak valid.
+   Hasil yang benar adalah `401` tanpa secret lalu `400 Invalid JSON` dengan secret;
+   tidak ada pesan yang diproses dan webhook Telegram tidak berubah. Jika tes dengan
+   secret tetap `401`, periksa bahwa proses aplikasi membaca `TELEGRAM_WEBHOOK_SECRET`
+   yang sama dengan skrip dan reverse proxy meneruskan header secret.
+   Gunakan `node scripts/telegram-bot.mjs simulate --local` untuk menguji server
+   loopback dari `TELEGRAM_LOCAL_URL` tanpa menghubungi domain publik. Origin
+   publik dan tautan login tidak berubah.
+
+5. Produksi, tanpa poller. Jalankan dari proses/container dengan environment produksi
+   yang sama dengan aplikasi yang menerima webhook:
+
+   ```sh
+   node scripts/telegram-bot.mjs webhook
+   ```
+
+   Skrip memeriksa endpoint terlebih dahulu, mendaftarkan URL `/api/telegram/webhook`
+   tanpa membuang antrean update, lalu memverifikasi URL yang tercatat di Telegram.
+   Profil dan perintah bot tidak diubah. Untuk bot baru, `npm run telegram:setup`
+   tetap tersedia untuk mengatur profil dan perintah.
    Jangan menjalankan webhook dan polling sekaligus. Tidak ada registrasi otomatis saat build.
 
 ## Login
@@ -96,10 +119,11 @@ Tombol **Threat OSINT & Graph** pada menu utama membuka submenu (`menu:osint`) b
 - Chat AI Aivene terbuka tanpa login: kirim pesan biasa, `/ai pertanyaan`, atau pilih
   **AI Assistant**. `/start` membuka petunjuk chat. Login hanya diperlukan untuk
   pemeriksaan keamanan, input fitur dan akses akun; AI tidak dapat memberikan hak akses.
-- **Login lokal (utama, tanpa domain publik):** kirim `/login` di chat pribadi bot. Bot
+- **Login dari bot (utama):** kirim `/login` di chat pribadi bot. Bot
   membalas kode 8 karakter (`XXXX-XXXX`, 31 simbol tanpa huruf/angka ambigu, ±39,6 bit),
-  berlaku 5 menit, beserta alamat halaman lokal (`TELEGRAM_LOGIN_URL`, lalu
-  `TELEGRAM_LOCAL_URL`, default `http://localhost:3001` + `/dashboard/telegram`).
+  berlaku 5 menit, beserta URL login. Bot memakai `TELEGRAM_LOGIN_URL` publik bila diisi,
+  atau `TELEGRAM_APP_URL` + `/dashboard/telegram`. Tanpa origin publik, bot menampilkan
+  alamat lokal dari `TELEGRAM_LOGIN_URL` atau `TELEGRAM_LOCAL_URL` (default `http://localhost:3001`).
   Tombol URL hanya muncul bila alamatnya HTTPS publik; Telegram menolak tombol localhost.
 - Di aplikasi lokal: login akun Supabase aktif, buka **Telegram Bot**, isi **Masukkan kode
   dari bot**. Halaman menampilkan nama akun Telegram peminta (`preview`) dan peringatan;

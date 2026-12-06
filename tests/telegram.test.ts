@@ -49,6 +49,18 @@ describe("GuardianLabBot access and menus",()=>{
     expect(deps.route).not.toHaveBeenCalled();expect(deps.active).not.toHaveBeenCalled();
     expect(await deps.store.get("42")).toBeNull();
   });
+  it("uses the exact public login URL in the message and button", async () => {
+    vi.stubEnv("TELEGRAM_APP_URL", "https://guardian.example");
+    vi.stubEnv("TELEGRAM_LOGIN_URL", "https://guardians.my.id/");
+    const deps = await dependencies();
+
+    await handleTelegramUpdate(update("/login"), deps);
+
+    const reply = deps.send.mock.calls[0]?.[1];
+    expect(reply.text).toContain("https://guardians.my.id/, login");
+    expect(reply.reply_markup.inline_keyboard[0][0].url).toBe("https://guardians.my.id/");
+    expect(reply.text).not.toContain("guardian.example");
+  });
   it("offers a new code through the HTTPS app when redemption fails",async()=>{
     vi.stubEnv("TELEGRAM_APP_URL","https://guardian.example");const deps=await dependencies();
     await handleTelegramUpdate(update("/login "+"a".repeat(32)),deps);

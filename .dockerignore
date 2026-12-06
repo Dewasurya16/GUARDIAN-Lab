@@ -5,6 +5,7 @@
 !.env.example
 node_modules
 .next
+.next-dev
 .data
 .agents
 _skill-library

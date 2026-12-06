@@ -17,6 +17,25 @@ export function localLoginUrl():string|null {
   return null;
 }
 
+function publicLoginUrl(): string | undefined {
+  const configured = process.env.TELEGRAM_LOGIN_URL?.trim();
+  if (configured) {
+    try {
+      const url = new URL(configured);
+      if (url.protocol === "https:" && !url.username && !url.password &&
+          !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) {
+        return url.href;
+      }
+    } catch { /* fall back to the application's Telegram page */ }
+  }
+
+  try {
+    return new URL("/dashboard/telegram", appOrigin()).href;
+  } catch {
+    return undefined;
+  }
+}
+
 const person=z.object({id:z.number().int().positive().safe(),is_bot:z.boolean().optional(),username:z.string().max(64).optional(),first_name:z.string().max(128).optional()});
 const message=z.object({message_id:z.number().int(),from:person.optional(),chat:z.object({id:z.number().int().safe(),type:z.string()}),text:z.string().max(4096).optional()});
 export const Update=z.object({update_id:z.number().int().nonnegative(),message:message.optional(),callback_query:z.object({id:z.string().max(200),from:person,message:message.optional(),data:z.string().max(64).optional()}).optional()});
@@ -73,15 +92,14 @@ export async function handleTelegramUpdate(raw:unknown,deps:Dependencies={store:
   const telegramName=(from.username?`@${from.username}`:from.first_name?.trim()||"Pengguna Telegram")+` (ID …${id.slice(-4)})`;
   /** Bot-issued code: confirmed on the (local) website by a signed-in user, who sees which Telegram account asked. */
   const sendLogin=async(notice="GuardianLabBot")=>{
-    let publicUrl:string|undefined;
-    try{publicUrl=new URL("/dashboard/telegram",appOrigin()).href;}catch{/* local-only deployment */}
+    const publicUrl = publicLoginUrl();
     const pageUrl=publicUrl??localLoginUrl();
     let code:string;
     try{code=await deps.store.issuePairing(id,telegramName);}
     catch{await send(`${notice}\nKode login belum dapat dibuat. Coba lagi sebentar atau hubungi administrator.`);return;}
     await send([notice,"AI Assistant dapat digunakan tanpa login; langsung kirim pertanyaan atau /ai.","",
       `Kode login fitur keamanan: ${code.slice(0,4)}-${code.slice(4)}`,"Berlaku 5 menit, sekali pakai.","",
-      `1. Buka halaman Telegram Bot di aplikasi GUARDIAN Lab${pageUrl?`: ${pageUrl}`:""} dan login.`,
+      `1. Buka GUARDIAN Lab${pageUrl?`: ${pageUrl}`:""}, login, lalu pilih Telegram Bot.`,
       "2. Masukkan kode di atas, periksa nama Telegram yang tampil, lalu klik Hubungkan.","",
       "Jangan bagikan kode ini dan jangan kirim kata sandi. Abaikan jika Anda tidak memintanya.",
       ...(publicUrl?["Alternatif: buat kode di aplikasi lalu kirim /login KODE di chat ini."]:[])].join("\n"),

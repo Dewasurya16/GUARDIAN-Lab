@@ -15,9 +15,9 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
-# Placeholder public env values only for static build step; real secrets are injected at runtime.
-ENV NEXT_PUBLIC_SUPABASE_URL="https://build-placeholder.supabase.co"
-ENV NEXT_PUBLIC_SUPABASE_ANON_KEY="build-placeholder-anon-key"
+# Next.js inlines these public values into the browser build; server secrets stay runtime-only.
+ARG NEXT_PUBLIC_SUPABASE_URL="https://build-placeholder.supabase.co"
+ARG NEXT_PUBLIC_SUPABASE_ANON_KEY="build-placeholder-anon-key"
 RUN pnpm run build
 
 FROM node:22.14.0-bookworm-slim AS runner
@@ -35,7 +35,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3 python3
     rm -rf /var/lib/apt/lists/* /tmp/requirements-maigret.txt
 
 RUN addgroup --system --gid 1001 nodejs && \
-    adduser --system --uid 1001 nextjs
+    adduser --system --uid 1001 nextjs && \
+    install -d -m 0700 -o nextjs -g nodejs /app/.data/telegram
 
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static

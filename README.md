@@ -186,8 +186,37 @@ pnpm run build
 ## Docker Deployment (Hardened Multi-Stage)
 
 ```bash
-docker compose up --build -d
+docker compose --env-file .env.local up --build -d
 ```
 
 - Runs as non-root user (`nextjs`), exposes port `3000`, and defines `/api/health` healthcheck.
+- Supply `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` before building. Server credentials are injected at runtime, not included in the image.
 - Never commit `.env.local` or real API keys. Rotate development credentials before production go-live.
+
+### Telegram di `guardians.my.id`
+
+Siapkan `.env.local` **di server** atau atur environment runtime di panel hosting:
+
+```dotenv
+TELEGRAM_APP_URL=https://guardians.my.id
+TELEGRAM_LOGIN_URL=https://guardians.my.id/
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_WEBHOOK_SECRET=
+AI_AIVENE=
+```
+
+Isi token dan secret dari bot produksi; `AI_AIVENE` diperlukan jika ingin balasan AI.
+Untuk login dan penautan akun, gunakan konfigurasi Supabase produksi, termasuk
+`SUPABASE_SERVICE_ROLE_KEY`, dan akun GUARDIAN yang aktif.
+
+Setelah HTTPS mengarah ke aplikasi, daftarkan webhook dari container yang menjalankan app:
+
+```bash
+docker compose --env-file .env.local exec -T web node scripts/telegram-bot.mjs webhook
+```
+
+Perintah memeriksa secret di endpoint publik sebelum memindahkan webhook, lalu
+mengonfirmasi URL ke Telegram tanpa menghapus antrean. Jangan jalankan poller bersamaan.
+Tanpa Docker, jalankan `node scripts/telegram-bot.mjs webhook` dengan environment server yang sama
+dan simpan `.data/telegram` di disk persisten. Hosting statis saja tidak bisa menerima webhook.
+Lihat [panduan Telegram](docs/specs/telegram.md) untuk simulasi dan pemeriksaan `401`.
