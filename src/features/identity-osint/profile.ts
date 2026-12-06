@@ -1,5 +1,6 @@
 import { hasBotRiskEvidence, isCorroborated, isValidAccount, type RiskIndex, type TrustAssessment } from "./trust-score";
 import type { AbuseHit, IdentityKind, IdentityNode, IdentityReport, InstagramBotDetection, MapsPlace } from "./types";
+import { inferLocation, type LocationEstimate } from "./location";
 
 /**
  * Profile of the searched username/email/phone, built only from data already in the graph.
@@ -18,6 +19,8 @@ export interface IdentityProfile {
   kind: IdentityKind; target: string; checkedAt: string;
   headline: string;
   names: ProfileTally[]; usernames: ProfileTally[]; locations: ProfileTally[]; organizations: ProfileTally[];
+  /** Estimasi lokasi gabungan (kota/negara + kepercayaan) yang dihasilkan dari sinyal graph. */
+  location: LocationEstimate | null;
   emails: ProfileEmail[]; phones: ProfilePhone[];
   bios: { text: string; account: string }[];
   accounts: ProfileAccount[];
@@ -140,12 +143,14 @@ export function buildIdentityProfile(report: IdentityReport, { includeRiskIndice
   const subject = `${KIND_LABEL[report.kind]} ${report.target}`;
   const parts = [`${subject} terhubung ke ${accountStats.total} akun (${accountStats.corroborated} dikuatkan sumber), ${emails.length} email, dan ${phones.length} nomor telepon`];
   if (names.length) parts.push(`nama yang paling sering muncul adalah ${names[0]!.value}`);
+  const location = inferLocation(report);
+  if (location?.candidate) parts.push(`lokasi estimasi ${location.candidate} (${location.confidence})`);
   if (trust) parts.push(trust.score === null ? `penilaian: ${trust.label.toLowerCase()}` : `skor verifikasi ${trust.score}/100 dengan klasifikasi "${trust.label}"`);
   if (risks) parts.push(`risiko scam ${risks.scam.level} (${risks.scam.score}/100) dan risiko bot ${hasBotRiskEvidence(trust) ? `${risks.bot.level} (${risks.bot.score}/100)` : "belum dapat dinilai"}`);
 
   return { kind: report.kind, target: report.target, checkedAt: report.checkedAt, headline: `${parts.join("; ")}.`,
     names, usernames, locations, organizations, emails, phones, bios, accounts, accountStats, categories, registeredPlatforms, places, reports: hits,
-    trust, risks, findings, recommendations, sources: { ok: report.sources.filter(s => s.status === "ok").length, total: report.sources.length } };
+    location, trust, risks, findings, recommendations, sources: { ok: report.sources.filter(s => s.status === "ok").length, total: report.sources.length } };
 }
 
 /** sessionStorage key that hands the current report to the printable profile page (/report/identity). */

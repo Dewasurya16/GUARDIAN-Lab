@@ -237,6 +237,7 @@ export function IdentityReportDocument({ report: original, trust, analyst }: { r
         <div className="pr-attr"><dt>Email</dt><dd>{profile.emails.length ? profile.emails.slice(0, 4).map(e => e.value).join(", ") : <span>Tidak ada</span>}{profile.emails.length > 4 ? <span> +{profile.emails.length - 4} lainnya</span> : null}</dd></div>
         <div className="pr-attr"><dt>Nomor telepon</dt><dd>{profile.phones.length ? profile.phones.slice(0, 4).map(p => p.value).join(", ") : <span>Tidak ada</span>}</dd></div>
         <div className="pr-attr"><dt>Lokasi umum pada profil</dt><dd>{regions.length ? regions.slice(0, 3).map(region => region.value).join(", ") : "Tidak ada"}</dd></div>
+        <div className="pr-attr"><dt>Lokasi estimasi</dt><dd>{profile.location?.candidate ? <b>{profile.location.candidate}</b> : "Tidak dapat disimpulkan"}{profile.location?.candidate ? <span className="pr-note"> · kepercayaan {profile.location.confidence} (inferensi, bukan fakta)</span> : null}</dd></div>
         <div className="pr-attr"><dt>Organisasi / bisnis</dt><TallyLine items={profile.organizations} empty="Tidak ada" max={3} /></div>
       </dl>
       {profile.bios.length ? <p className="pr-note">Bio: {profile.bios.slice(0, 2).map(b => `"${cut(b.text, 140)}" (${b.account})`).join(" · ")}</p> : null}

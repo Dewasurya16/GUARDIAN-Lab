@@ -417,7 +417,7 @@ describe("buildIdentityProfile — headline", () => {
   it("counts the email target and the emails and phones in the graph", () => {
     const input = report([node("email-1", "email", "other@example.org", { evidence: "published" }), node("phone-1", "phone_info", "+6289876543210", { evidence: "published" }),
       node("phoneinfo-1", "phone_info", "Indonesia · Seluler", { evidence: "metadata" })], { kind: "email", target: "jane@example.org" });
-    expect(headline(input)).toBe("Email jane@example.org terhubung ke 0 akun (0 dikuatkan sumber), 2 email, dan 1 nomor telepon.");
+    expect(headline(input)).toBe("Email jane@example.org terhubung ke 0 akun (0 dikuatkan sumber), 2 email, dan 1 nomor telepon; lokasi estimasi Indonesia (rendah).");
   });
   it("uses the phone label for a phone target", () => {
     expect(headline(report([], { kind: "phone", target: "+6281234567890" }))).toBe("Nomor telepon +6281234567890 terhubung ke 0 akun (0 dikuatkan sumber), 0 email, dan 1 nomor telepon.");

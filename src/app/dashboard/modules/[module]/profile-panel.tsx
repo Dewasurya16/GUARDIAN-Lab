@@ -10,6 +10,10 @@ const TONE: Record<"good" | "warning" | "critical" | "neutral", { glyph: string;
   critical: { glyph: "✕", className: "text-red-300" }, neutral: { glyph: "•", className: "text-slate-400" },
 };
 
+const CONFIDENCE_CLASS: Record<"tinggi" | "sedang" | "rendah", string> = {
+  tinggi: "bg-emerald-400/20 text-emerald-200", sedang: "bg-amber-400/20 text-amber-200", rendah: "bg-slate-500/30 text-slate-300",
+};
+
 function Tally({ label, items, empty }: { label: string; items: ProfileTally[]; empty: string }) {
   return <div className="rounded-lg border border-slate-800 bg-[#060b16] p-3"><dt className="text-xs text-slate-400">{label}</dt>
     <dd className="mt-1 break-words text-sm text-white">{items.length ? <>{items.slice(0, 3).map(i => `${i.value}${i.count > 1 ? ` (${i.count}×)` : ""}`).join(", ")}{items.length > 3 ? <span className="text-slate-400"> +{items.length - 3} lainnya</span> : null}</> : <span className="text-slate-500">{empty}</span>}</dd></div>;
@@ -35,6 +39,10 @@ export function ProfilePanel({ report }: { report: IdentityReport }) {
           {profile.accountStats.total} akun ditemukan ({profile.accountStats.corroborated} dikuatkan sumber) · {profile.emails.length} email · {profile.phones.length} nomor
           {profile.places.length ? ` · ${profile.places.length} listing bisnis Google Maps` : null}
         </p>
+        {profile.location?.candidate ? <p className="mt-1 text-sm text-slate-300">
+          <span aria-hidden="true">📍</span>{" "}<span className="font-semibold text-white">{profile.location.candidate}</span>{" "}
+          <span className="text-xs text-slate-400">(lokasi estimasi · kepercayaan {profile.location.confidence})</span>
+        </p> : null}
         {profile.trust ? <p className="mt-1 text-xs text-slate-300">
           {profile.trust.verdict === "valid" ? "Indikasi akun valid" : profile.trust.label}
           {profile.trust.score != null ? ` · Skor verifikasi ${profile.trust.score}/100` : null}
@@ -46,6 +54,16 @@ export function ProfilePanel({ report }: { report: IdentityReport }) {
     {error ? <p role="alert" className="mt-3 text-sm text-red-300">{error}</p> : null}
     <details className="mt-4 border-t border-sky-400/20 pt-3">
       <summary className="cursor-pointer text-sm font-semibold text-sky-200">Rincian profil dan rekomendasi</summary>
+      {profile.location ? (
+        <div className="mt-4 rounded-lg border border-emerald-400/30 bg-emerald-400/5 p-3">
+          <div className="flex items-center justify-between gap-2">
+            <dt className="text-xs font-semibold text-emerald-200">Lokasi estimasi (inferensi dari sinyal, bukan fakta)</dt>
+            <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${CONFIDENCE_CLASS[profile.location.confidence]}`}>{profile.location.confidence}</span>
+          </div>
+          <dd className="mt-1 text-sm font-semibold text-white">{profile.location.candidate ?? "Belum dapat disimpulkan"}</dd>
+          {profile.location.evidence.length ? <ul className="mt-2 space-y-0.5 text-[11px] leading-relaxed text-slate-300">{profile.location.evidence.map((e, i) => <li key={i}>• {e}</li>)}</ul> : null}
+        </div>
+      ) : null}
       <dl className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         <Tally label="Nama pada profil" items={profile.names} empty="Tidak ada nama yang dipublikasikan" />
         <Tally label="Username" items={profile.usernames} empty="Tidak ada" />
