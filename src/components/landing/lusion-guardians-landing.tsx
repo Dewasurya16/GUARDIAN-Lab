@@ -1,8 +1,13 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { GuardiansLogo } from "@/components/brand/guardians-logo";
+import {
+  FloatingMenuPopover,
+  type FloatingMenuLinkItem,
+} from "@/components/landing/floating-menu-popover";
 import { ScrollReveal3D } from "@/components/landing/scroll-reveal";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { LusionStageCanvas } from "@/components/three/lusion-stage-canvas";
@@ -129,44 +134,23 @@ const FEATURED_MODULES: FeaturedModuleCard[] = [
   },
 ];
 
-const FLOATING_MENU_LINKS = [
-  { href: "/", label: "Beranda" },
-  { href: "/dashboard", label: "Ruang Komando SOC" },
+const FLOATING_MENU_LINKS: ReadonlyArray<FloatingMenuLinkItem> = [
+  { href: "/", label: "Beranda", icon: "home" },
+  { href: "/dashboard", label: "Ruang Komando SOC", icon: "shield" },
+  { href: "/dashboard/kasus", label: "Manajemen Kasus", icon: "alert" },
+  { href: "/dashboard/riwayat", label: "Riwayat Pindai", icon: "check" },
+  { href: "/dashboard/audit-logs", label: "Log Audit", icon: "file" },
+  { href: "/login", label: "Portal Autentikasi", icon: "key" },
+  { href: "/login?mode=register", label: "Daftar Akun", icon: "key" },
+];
+
+const FOOTER_WORKSPACE_LINKS = [
+  { href: "/dashboard", label: "Ringkasan SOC" },
+  { href: "/dashboard/riwayat", label: "Riwayat Scan" },
+  { href: "/dashboard/kasus", label: "Manajemen Kasus" },
   { href: "/dashboard/audit-logs", label: "Log Audit" },
-  { href: "/login", label: "Portal Autentikasi" },
-  { href: "/login?mode=register", label: "Daftar Akun" },
+  { href: "/login", label: "Portal Masuk" },
 ] as const;
-
-const SCROLL_CHAPTERS = [
-  { id: "act-hero", label: "01 PERIMETER" },
-  { id: "act-manifesto", label: "02 KEDAULATAN" },
-  { id: "act-modules", label: "03 8 MODUL" },
-  { id: "act-command", label: "04 SOC OPS" },
-] as const;
-
-const TICKER_ITEMS = [
-  "OLLAMA LOCAL FAIL-CLOSED",
-  "RFC1918 SOVEREIGN GUARD",
-  "ZERO ACTIVE SCAN FROM AI",
-  "BULLMQ ISOLATED SANDBOX",
-  "SUPABASE ROW-LEVEL SECURITY",
-  "ZERO SHELL EXEC FROM LLM",
-] as const;
-
-function RegistrationCrosses({ count = 4 }: { count?: number }) {
-  return (
-    <div
-      aria-hidden="true"
-      className="flex w-full items-center justify-between text-stone opacity-70 select-none"
-    >
-      {Array.from({ length: count }).map((_, index) => (
-        <span key={index} className="font-mono-data text-xs leading-none">
-          +
-        </span>
-      ))}
-    </div>
-  );
-}
 
 function ArchitecturalModuleCard({
   href,
@@ -200,15 +184,20 @@ function ArchitecturalModuleCard({
 
 export function LusionGuardiansLanding({
   queueNames,
+  initialMenuOpen = false,
 }: {
   queueNames: LandingQueueNames;
+  initialMenuOpen?: boolean;
 }) {
-  const [menuOpen, setMenuOpen] = useState(false);
+  const pathname = usePathname() ?? "/";
+  const [menuOpen, setMenuOpen] = useState(initialMenuOpen);
   const [paused3D, setPaused3D] = useState(false);
   const [activeAccent, setActiveAccent] = useState("#9e3d2f");
   const [pulseSignal, setPulseSignal] = useState(0);
   const [scrollProgress, setScrollProgress] = useState(0);
   const [scrollY, setScrollY] = useState(0);
+  const menuWrapperRef = useRef<HTMLDivElement | null>(null);
+  const menuButtonRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -234,15 +223,27 @@ export function LusionGuardiansLanding({
 
   useEffect(() => {
     if (!menuOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+    const onPointerDown = (event: MouseEvent) => {
+      if (
+        menuWrapperRef.current &&
+        !menuWrapperRef.current.contains(event.target as Node)
+      ) {
         setMenuOpen(false);
       }
     };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+        menuButtonRef.current?.focus();
+      }
+    };
+    document.addEventListener("mousedown", onPointerDown);
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
   }, [menuOpen]);
-
   function triggerPulse(accent?: string) {
     if (accent) setActiveAccent(accent);
     setPulseSignal((prev) => prev + 1);
@@ -262,7 +263,6 @@ export function LusionGuardiansLanding({
     window.scrollTo({ top: 0, behavior: prefersReduced ? "auto" : "smooth" });
   }
 
-  const showBackToTop = scrollY > 360 && !menuOpen && scrollProgress < 0.96;
   const scrollPercent = Math.round(scrollProgress * 100);
 
   const heroExitProgress = Math.min(1, scrollY / 560);
@@ -272,16 +272,17 @@ export function LusionGuardiansLanding({
     willChange: "transform, opacity" as const,
   };
 
-  const activeChapterIndex =
-    scrollProgress < 0.22 ? 0 : scrollProgress < 0.52 ? 1 : scrollProgress < 0.8 ? 2 : 3;
-
   return (
     <div className="relative isolate min-h-screen bg-canvas text-ink">
-      {/* Architectural 3D Wireframe Stage */}
+      {/* Architectural 3D Wireframe Stage (click the 3D orb directly to fire sonar) */}
       <LusionStageCanvas
         paused={paused3D}
         accentHex={activeAccent}
         pulseSignal={pulseSignal}
+        onReactorClick={() => {
+          setActiveAccent("#9e3d2f");
+          setPaused3D(false);
+        }}
       />
 
       {/* Matte directional readability scrim */}
@@ -290,50 +291,9 @@ export function LusionGuardiansLanding({
         className="pointer-events-none fixed inset-0 z-[1] bg-gradient-to-r from-[#040710]/92 via-[#040710]/52 to-transparent"
       />
 
-      {/* Right-Edge Editorial Chapter Index */}
-      <aside
-        aria-label="Indikator progres scroll"
-        className="fixed top-1/2 right-4 z-30 hidden -translate-y-1/2 flex-col items-end gap-3 xl:flex"
-      >
-        <span className="tabular-nums font-mono-data text-[10px] font-semibold tracking-[0.18em] text-terracotta">
-          {String(Math.round(scrollProgress * 100)).padStart(2, "0")}%
-        </span>
-
-        <div className="h-28 w-[3px] overflow-hidden rounded-full bg-hairline">
-          <div
-            className="w-full rounded-full bg-terracotta transition-transform duration-100"
-            style={{
-              height: "100%",
-              transform: `scaleY(${Math.max(0.06, scrollProgress)})`,
-              transformOrigin: "top",
-            }}
-          />
-        </div>
-
-        <nav className="flex flex-col items-end gap-1.5">
-          {SCROLL_CHAPTERS.map((chap, idx) => {
-            const active = idx === activeChapterIndex;
-            return (
-              <button
-                key={chap.id}
-                type="button"
-                onClick={() => scrollToSection(chap.id)}
-                className={`font-mono-data rounded px-2 py-0.5 text-[10px] font-semibold tracking-[0.14em] transition ${
-                  active
-                    ? "border border-[var(--accent-tint-border)] bg-[var(--accent-tint-bg)] text-[var(--accent-tint-text)]"
-                    : "text-stone hover:text-ink"
-                }`}
-              >
-                {chap.label}
-              </button>
-            );
-          })}
-        </nav>
-      </aside>
-
       {/* Architectural Hairline Header */}
       <header className="fixed inset-x-0 top-0 z-40 border-b border-hairline bg-surface">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-8">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-3 py-3 sm:px-8">
           <Link
             href="/"
             aria-label="Beranda GUARDIANS"
@@ -342,120 +302,79 @@ export function LusionGuardiansLanding({
             <GuardiansLogo size="md" />
           </Link>
 
-          <div className="flex items-center gap-2">
-            <ThemeToggle compact />
-            <button
-              type="button"
-              onClick={() => triggerPulse("#9e3d2f")}
-              className="hidden min-h-11 items-center gap-1.5 rounded-full border border-hairline bg-canvas px-3.5 text-xs font-semibold tracking-[0.14em] text-ink uppercase transition hover:border-terracotta hover:bg-tag md:inline-flex"
-            >
-              <span>Picu Sonar</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setPaused3D((prev) => !prev)}
-              aria-pressed={paused3D}
-              aria-label={paused3D ? "Aktifkan animasi 3D" : "Jeda animasi 3D"}
-              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-hairline bg-surface px-3.5 text-xs font-semibold tracking-[0.14em] text-ink uppercase transition hover:border-terracotta hover:bg-tag"
-            >
-              <span
-                aria-hidden="true"
-                className={`h-2 w-2 rounded-full ${
-                  paused3D ? "bg-stone" : "bg-terracotta"
-                }`}
-              />
-              <span className="hidden sm:inline">{paused3D ? "3D Jeda" : "3D Aktif"}</span>
-            </button>
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <ThemeToggle
+              compact
+              scene3D={{
+                paused: paused3D,
+                onToggle: () => setPaused3D((prev) => !prev),
+              }}
+            />
 
             <Link
               href="/dashboard"
-              className="btn-editorial-primary group hidden min-h-11 items-center gap-2 rounded-full px-4 text-xs font-bold tracking-[0.14em] uppercase transition sm:inline-flex"
+              className="group inline-flex min-h-11 items-center gap-1.5 rounded-full border border-hairline bg-surface px-3 text-xs font-bold tracking-[0.12em] text-ink uppercase transition hover:border-terracotta hover:bg-tag sm:gap-2 sm:px-3.5 md:px-4"
             >
-              <span>Buka SOC</span>
-              <span aria-hidden="true" className="transition-transform group-hover:translate-x-0.5">
+              <span className="sm:hidden">Panel</span>
+              <span className="hidden sm:inline md:hidden">Panel Keamanan</span>
+              <span className="hidden md:inline">Buka Panel Keamanan</span>
+              <span
+                aria-hidden="true"
+                className="text-terracotta transition-transform duration-150 group-hover:translate-x-0.5"
+              >
                 &rarr;
               </span>
             </Link>
 
-            <button
-              type="button"
-              onClick={() => setMenuOpen((prev) => !prev)}
-              aria-expanded={menuOpen}
-              aria-controls="guardians-floating-menu"
-              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-hairline bg-surface px-4 text-xs font-bold tracking-[0.14em] text-ink uppercase transition hover:border-terracotta hover:bg-tag"
+            <Link
+              href="/login"
+              className="btn-editorial-primary inline-flex min-h-11 items-center rounded-full px-3.5 text-xs font-bold tracking-[0.14em] uppercase transition sm:px-4"
             >
-              <span>{menuOpen ? "Tutup" : "Menu"}</span>
-              <span aria-hidden="true" className="flex items-center gap-1">
-                <span className="h-1.5 w-1.5 rounded-full bg-stone" />
-                <span className="h-1.5 w-1.5 rounded-full bg-terracotta" />
-              </span>
-            </button>
-          </div>
-        </div>
+              Login
+            </Link>
 
-        {/* Floating Architectural Menu Drawer */}
-        {menuOpen ? (
-          <div
-            id="guardians-floating-menu"
-            role="dialog"
-            aria-label="Menu navigasi GUARDIANS"
-            className="mx-auto max-w-6xl px-4 pb-4 sm:px-8"
-          >
-            <div className="ml-auto w-full max-w-sm rounded-lg border border-hairline bg-surface p-4">
-              <ul className="space-y-1">
-                {FLOATING_MENU_LINKS.map((item) => (
-                  <li key={item.href}>
-                    <Link
-                      href={item.href}
-                      onClick={() => setMenuOpen(false)}
-                      className="group flex min-h-11 items-center justify-between rounded-md px-3.5 py-2 text-sm font-semibold text-ink transition hover:bg-tag"
-                    >
-                      <span>{item.label}</span>
-                      <span aria-hidden="true" className="text-stone group-hover:text-ink">
-                        &rarr;
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+            <div ref={menuWrapperRef} className="relative">
+              <button
+                ref={menuButtonRef}
+                type="button"
+                onClick={() => setMenuOpen((prev) => !prev)}
+                aria-expanded={menuOpen}
+                aria-controls="guardians-floating-menu"
+                className={`inline-flex min-h-11 items-center gap-2 rounded-full border border-hairline bg-surface px-4 text-xs font-bold tracking-[0.14em] text-ink uppercase transition hover:border-terracotta hover:bg-tag ${
+                  menuOpen ? "floating-menu-trigger-open" : ""
+                }`}
+              >
+                <span>{menuOpen ? "Tutup" : "Menu"}</span>
+                <span aria-hidden="true" className="flex items-center gap-1">
+                  <span className="h-1.5 w-1.5 rounded-full bg-stone" />
+                  <span className="h-1.5 w-1.5 rounded-full bg-terracotta" />
+                </span>
+              </button>
 
-              <div className="mt-3 grid grid-cols-2 gap-2 border-t border-hairline pt-3">
-                <Link
-                  href="/dashboard/modules/osint"
-                  onClick={() => setMenuOpen(false)}
-                  className="btn-editorial-primary flex min-h-11 items-center justify-center rounded-md px-3 text-xs font-bold tracking-[0.12em] uppercase transition"
-                >
-                  OSINT Identitas
-                </Link>
-                <a
-                  href="/api/health"
-                  className="flex min-h-11 items-center justify-center rounded-md border border-hairline bg-canvas px-3 text-xs font-bold tracking-[0.12em] text-ink uppercase transition hover:border-terracotta hover:bg-tag"
-                >
-                  Health API
-                </a>
-              </div>
+              {menuOpen ? (
+                <FloatingMenuPopover
+                  id="guardians-floating-menu"
+                  links={FLOATING_MENU_LINKS}
+                  currentPath={pathname}
+                  onClose={() => setMenuOpen(false)}
+                />
+              ) : null}
             </div>
           </div>
-        ) : null}
+        </div>
       </header>
 
       <main className="relative z-10">
         {/* ACT 1: ARCHITECTURAL EDITORIAL HERO */}
         <section
           id="act-hero"
-          className="mx-auto flex min-h-screen max-w-6xl flex-col justify-between px-4 pt-28 pb-8 sm:px-8"
+          className="mx-auto flex min-h-[88vh] max-w-6xl items-center px-4 pt-28 pb-12 sm:px-8"
         >
           <div
             style={heroParallaxStyle}
-            className="my-auto grid items-center gap-10 py-8 lg:grid-cols-12"
+            className="grid w-full items-center gap-10 py-8 lg:grid-cols-12"
           >
             <div className="max-w-xl space-y-6 lg:col-span-6">
-              <p className="font-mono-data inline-flex items-center gap-2 rounded border border-hairline bg-tag px-3 py-1 text-[11px] font-semibold tracking-[0.2em] text-stone uppercase">
-                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-terracotta" />
-                Act 01 // Sovereign Hybrid Perimeter
-              </p>
-
               <h1 className="text-4xl font-bold tracking-tight text-ink sm:text-5xl lg:text-[3.35rem] lg:leading-[1.08]">
                 Pusat Deteksi Ancaman dan Forensik Siber Terpadu
               </h1>
@@ -466,188 +385,49 @@ export function LusionGuardiansLanding({
                 atas privasi data dan jejak audit untuk setiap aksi.
               </p>
 
-              <div className="flex flex-wrap items-center gap-3 pt-2">
-                <Link
-                  href="/dashboard"
-                  className="btn-editorial-primary group inline-flex min-h-11 items-center gap-2.5 rounded-full px-6 py-3 text-xs font-bold tracking-[0.14em] uppercase transition"
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={() => scrollToSection("act-modules")}
+                  aria-label="Gulir ke bagian 8 Modul Keamanan Utama"
+                  className="group inline-flex min-h-11 items-center gap-2.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-5 py-2.5 text-ink transition hover:border-terracotta hover:bg-[var(--badge-bg)]"
                 >
-                  <span>Buka Panel Keamanan</span>
-                  <span aria-hidden="true" className="transition-transform group-hover:translate-x-1">
-                    &rarr;
+                  <span
+                    aria-hidden="true"
+                    className="h-2 w-2 shrink-0 rounded-full bg-terracotta"
+                  />
+                  <span className="font-mono-data text-xs font-semibold tracking-[0.14em] uppercase">
+                    Jelajahi 8 Modul
                   </span>
-                </Link>
-
-                <Link
-                  href="/login"
-                  className="inline-flex min-h-11 items-center rounded-full border border-hairline bg-surface px-6 py-3 text-xs font-semibold tracking-[0.14em] text-ink uppercase transition hover:border-terracotta hover:bg-tag"
-                >
-                  Autentikasi Analis
-                </Link>
-              </div>
-            </div>
-
-            <div className="hidden lg:col-span-6 lg:flex lg:flex-col lg:items-end lg:justify-end">
-              <div className="mt-80 flex flex-wrap items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => triggerPulse("#9e3d2f")}
-                  className="font-mono-data inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full border border-hairline bg-surface px-3.5 text-[11px] font-semibold text-ink transition hover:border-terracotta hover:bg-tag"
-                >
-                  <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-terracotta" />
-                  Inti Ollama Lokal
-                </button>
-                <button
-                  type="button"
-                  onClick={() => triggerPulse("#6b6359")}
-                  className="font-mono-data inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full border border-hairline bg-surface px-3.5 text-[11px] font-semibold text-ink transition hover:border-terracotta hover:bg-tag"
-                >
-                  <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-stone" />
-                  Sensor OSINT
-                </button>
-                <button
-                  type="button"
-                  onClick={() => triggerPulse("#9c6b27")}
-                  className="font-mono-data inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full border border-[var(--status-warn-border)] bg-surface px-3.5 text-[11px] font-semibold text-[var(--status-warn-text)] transition hover:border-terracotta hover:bg-tag"
-                >
-                  <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[var(--status-warn-text)]" />
-                  Jejak Audit
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width={14}
+                    height={14}
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    aria-hidden="true"
+                    className="shrink-0 text-terracotta transition-transform duration-200 group-hover:translate-y-0.5"
+                  >
+                    <path
+                      d="M8 3.5V12.5M4.5 9L8 12.5L11.5 9"
+                      stroke="currentColor"
+                      strokeWidth="1.7"
+                      strokeLinecap="square"
+                      strokeLinejoin="miter"
+                    />
+                  </svg>
                 </button>
               </div>
-            </div>
-          </div>
-
-          <div className="space-y-3 pt-4">
-            <RegistrationCrosses count={4} />
-            <div className="flex justify-center">
-              <button
-                type="button"
-                onClick={() => scrollToSection("act-manifesto")}
-                className="group inline-flex min-h-11 flex-col items-center gap-2 px-4 py-1 text-stone transition hover:text-ink"
-              >
-                <span className="font-mono-data text-[11px] font-semibold tracking-[0.24em] uppercase">
-                  Scroll untuk Eksplorasi Arsitektur
-                </span>
-                <span
-                  aria-hidden="true"
-                  className="relative h-8 w-[2px] overflow-hidden rounded-full bg-hairline"
-                >
-                  <span className="animate-scroll-beam absolute inset-x-0 top-0 h-4 rounded-full bg-terracotta" />
-                </span>
-              </button>
             </div>
           </div>
         </section>
 
-        {/* ACT 2: ARCHITECTURAL MANIFESTO */}
-        <section id="act-manifesto" className="mx-auto max-w-6xl px-4 py-24 sm:px-8">
-          <ScrollReveal3D direction="up">
-            <div className="rounded-lg border border-hairline bg-surface p-6 sm:p-10">
-              <div className="grid items-start gap-8 lg:grid-cols-12">
-                <div className="lg:col-span-5">
-                  <p className="font-mono-data text-xs font-semibold tracking-[0.2em] text-terracotta uppercase">
-                    Act 02 // Sovereign Architecture
-                  </p>
-                  <h2 className="mt-2 text-3xl font-bold tracking-tight text-ink sm:text-4xl sm:leading-[1.12]">
-                    Kedaulatan Data,
-                    <br />
-                    <span className="text-terracotta">Tanpa Kompromi</span>
-                  </h2>
-                </div>
-
-                <div className="space-y-5 lg:col-span-7">
-                  <p className="max-w-[65ch] text-base leading-relaxed text-stone">
-                    Setiap indikator jaringan privat RFC1918, log SIEM internal, dan artefak
-                    sensitif terkunci di dalam perimeter lokal instansi melalui Ollama fail-closed
-                    tanpa pernah keluar ke cloud publik.
-                  </p>
-
-                  <div className="flex flex-wrap gap-3">
-                    <Link
-                      href="/dashboard/audit-logs"
-                      className="btn-editorial-primary inline-flex min-h-11 items-center gap-2 rounded-full px-5 py-2 text-xs font-bold tracking-[0.14em] uppercase transition"
-                    >
-                      <span>Inspeksi Jejak Audit</span>
-                      <span aria-hidden="true">&rarr;</span>
-                    </Link>
-                  </div>
-                </div>
-              </div>
-
-              <div className="my-8 border-t border-hairline pt-4">
-                <RegistrationCrosses count={5} />
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <ScrollReveal3D delayMs={0}>
-                  <div className="h-full rounded-md border border-hairline bg-canvas p-5 transition hover:border-terracotta">
-                    <p className="font-mono-data text-3xl font-bold text-terracotta">4</p>
-                    <p className="mt-2 text-sm font-semibold text-ink">Antrean BullMQ</p>
-                    <p className="mt-1 text-xs leading-relaxed text-stone">
-                      Worker terisolasi untuk OSINT, Malware, Web, dan SIEM.
-                    </p>
-                  </div>
-                </ScrollReveal3D>
-                <ScrollReveal3D delayMs={90}>
-                  <div className="h-full rounded-md border border-hairline bg-canvas p-5 transition hover:border-terracotta">
-                    <p className="font-mono-data text-3xl font-bold text-terracotta">6</p>
-                    <p className="mt-2 text-sm font-semibold text-ink">Tabel RLS Supabase</p>
-                    <p className="mt-1 text-xs leading-relaxed text-stone">
-                      Kontrol akses peran soc_analyst &amp; admin di level basis data.
-                    </p>
-                  </div>
-                </ScrollReveal3D>
-                <ScrollReveal3D delayMs={180}>
-                  <div className="h-full rounded-md border border-hairline bg-canvas p-5 transition hover:border-terracotta">
-                    <p className="font-mono-data text-3xl font-bold text-[var(--status-warn-text)]">
-                      0
-                    </p>
-                    <p className="mt-2 text-sm font-semibold text-ink">Aksi Berdampak oleh AI</p>
-                    <p className="mt-1 text-xs leading-relaxed text-stone">
-                      Asisten AI menolak pemindaian aktif; analis menjalankannya sendiri dari halaman modul.
-                    </p>
-                  </div>
-                </ScrollReveal3D>
-                <ScrollReveal3D delayMs={270}>
-                  <div className="h-full rounded-md border border-hairline bg-canvas p-5 transition hover:border-terracotta">
-                    <p className="font-mono-data text-3xl font-bold text-terracotta">0</p>
-                    <p className="mt-2 text-sm font-semibold text-ink">Shell Exec LLM</p>
-                    <p className="mt-1 text-xs leading-relaxed text-stone">
-                      Seluruh tool divalidasi Zod tanpa perintah shell mentah.
-                    </p>
-                  </div>
-                </ScrollReveal3D>
-              </div>
-            </div>
-          </ScrollReveal3D>
-        </section>
-
-        {/* EDITORIAL ARCHITECTURAL MARQUEE RULE */}
-        <div
-          aria-hidden="true"
-          className="overflow-x-clip border-y border-hairline bg-surface py-3.5"
-        >
-          <div className="animate-marquee-slow flex w-max items-center gap-8 whitespace-nowrap">
-            {[...TICKER_ITEMS, ...TICKER_ITEMS].map((item, idx) => (
-              <span
-                key={`${item}-${idx}`}
-                className="font-mono-data inline-flex items-center gap-8 text-xs font-semibold tracking-[0.22em] text-stone uppercase"
-              >
-                <span>{item}</span>
-                <span className="text-terracotta">+</span>
-              </span>
-            ))}
-          </div>
-        </div>
-
-        {/* ACT 3: 8 MODUL KEAMANAN UTAMA */}
-        <section id="act-modules" className="mx-auto max-w-6xl px-4 py-24 sm:px-8">
+        {/* 8 MODUL KEAMANAN UTAMA */}
+        <section id="act-modules" className="mx-auto max-w-6xl px-4 pt-14 pb-12 sm:px-8 sm:pt-16 sm:pb-14">
           <ScrollReveal3D direction="up">
             <div className="flex flex-col gap-3 border-b border-hairline pb-6 md:flex-row md:items-end md:justify-between">
               <div>
-                <p className="font-mono-data text-xs font-semibold tracking-[0.2em] text-terracotta uppercase">
-                  Act 03 // 8 Sensor Modules
-                </p>
-                <h2 className="mt-2 text-3xl font-bold tracking-tight text-ink sm:text-4xl">
+                <h2 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl">
                   8 Modul Keamanan Utama
                 </h2>
               </div>
@@ -740,83 +520,141 @@ export function LusionGuardiansLanding({
           </div>
         </section>
 
-        {/* ACT 4: COMMAND CONVERGENCE CTA */}
-        <section id="act-command" className="mx-auto max-w-6xl px-4 py-24 sm:px-8">
-          <ScrollReveal3D direction="up">
-            <div className="rounded-lg border border-hairline bg-surface px-6 py-16 text-center sm:px-12">
-              <RegistrationCrosses count={5} />
-
-              <p className="font-mono-data mt-8 text-xs font-semibold tracking-[0.22em] text-terracotta uppercase">
-                Act 04 // Operational Command
-              </p>
-
-              <h2 className="mt-3 text-3xl font-bold tracking-tight text-ink sm:text-5xl">
-                Mulai Pantau Keamanan Sistem Anda
-              </h2>
-
-              <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-                <Link
-                  href="/dashboard"
-                  className="btn-editorial-primary inline-flex min-h-12 items-center gap-2.5 rounded-full px-7 py-3 text-xs font-bold tracking-[0.16em] uppercase transition"
+        {/* ARCHITECTURAL BACK-TO-TOP HORIZON DIVIDER */}
+        <div className="mx-auto max-w-6xl px-4 pb-12 sm:px-8 sm:pb-14">
+          <div className="flex items-center gap-4 sm:gap-6">
+            <span
+              aria-hidden="true"
+              className="h-px flex-1 bg-gradient-to-r from-transparent via-[var(--border-hairline)] to-[var(--border-strong)]"
+            />
+            <button
+              type="button"
+              onClick={scrollToTop}
+              aria-label="Kembali ke puncak halaman"
+              className="group inline-flex min-h-12 shrink-0 items-center gap-3 rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 py-2 text-ink transition hover:border-terracotta hover:bg-[var(--badge-bg)] sm:px-5"
+            >
+              <span className="relative inline-flex h-8 w-8 shrink-0 items-center justify-center">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width={32}
+                  height={32}
+                  viewBox="0 0 32 32"
+                  fill="none"
+                  aria-hidden="true"
+                  className="absolute inset-0"
                 >
-                  <span>Buka Dashboard SOC</span>
-                  <span aria-hidden="true">&rarr;</span>
-                </Link>
-                <Link
-                  href="/dashboard/modules/web-security"
-                  className="inline-flex min-h-12 items-center rounded-full border border-hairline bg-canvas px-6 py-3 text-xs font-semibold tracking-[0.16em] text-ink uppercase transition hover:border-terracotta hover:bg-tag"
+                  <rect
+                    x="1.5"
+                    y="1.5"
+                    width="29"
+                    height="29"
+                    rx="5"
+                    stroke="var(--border-hairline)"
+                    strokeWidth="1.5"
+                  />
+                  <rect
+                    x="1.5"
+                    y="1.5"
+                    width="29"
+                    height="29"
+                    rx="5"
+                    stroke="var(--accent-primary)"
+                    strokeWidth="1.75"
+                    pathLength={100}
+                    strokeDasharray={100}
+                    strokeDashoffset={Math.max(0, 100 - scrollPercent)}
+                    className="transition-[stroke-dashoffset] duration-150"
+                  />
+                </svg>
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width={15}
+                  height={15}
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  aria-hidden="true"
+                  className="relative text-terracotta transition-transform duration-200 group-hover:-translate-y-0.5"
                 >
-                  Periksa Keamanan Situs
-                </Link>
-              </div>
-            </div>
-          </ScrollReveal3D>
-        </section>
+                  <path
+                    d="M8 12.5V3.5M4.25 7.25L8 3.5L11.75 7.25"
+                    stroke="currentColor"
+                    strokeWidth="1.75"
+                    strokeLinecap="square"
+                    strokeLinejoin="miter"
+                  />
+                </svg>
+              </span>
+
+              <span className="flex flex-col items-start leading-none text-left">
+                <span className="font-mono-data text-[11px] font-bold tracking-[0.16em] text-ink uppercase">
+                  Kembali ke Atas
+                </span>
+                <span className="font-mono-data tabular-nums mt-1 text-[10px] tracking-[0.1em] text-stone uppercase">
+                  {String(scrollPercent).padStart(2, "0")}% · Puncak Halaman
+                </span>
+              </span>
+            </button>
+            <span
+              aria-hidden="true"
+              className="h-px flex-1 bg-gradient-to-l from-transparent via-[var(--border-hairline)] to-[var(--border-strong)]"
+            />
+          </div>
+        </div>
       </main>
 
-      {/* EDITORIAL ARCHITECTURAL FOOTER */}
+      {/* EDITORIAL ARCHITECTURAL FOOTER (Public-Safe Institutional & Legal Information Only) */}
       <footer className="relative z-10 border-t border-hairline bg-surface">
         <div className="mx-auto max-w-6xl px-4 py-12 sm:px-8">
-          <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
-            <div>
+          <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-12">
+            {/* Column 1: Brand & Authorized Use Governance Notice */}
+            <div className="lg:col-span-3">
               <GuardiansLogo size="md" />
-              <p className="mt-2.5 text-xs leading-relaxed text-stone">
-                Super App Operasi Keamanan Siber Hybrid
+              <p className="mt-3 text-xs leading-relaxed text-stone">
+                Platform terpadu untuk deteksi ancaman, pemeriksaan keamanan pasif, dan dokumentasi
+                insiden siber secara terstruktur.
               </p>
+              <div className="mt-4 rounded-md border border-hairline bg-[var(--bg-base)] p-3">
+                <p className="font-mono-data text-[10px] font-semibold tracking-[0.14em] text-ink uppercase">
+                  Akses &amp; Penggunaan Sah
+                </p>
+                <p className="mt-1 text-[11px] leading-relaxed text-stone">
+                  Diperuntukkan bagi personel berwenang pada aset yang sah. Seluruh aktivitas
+                  pemeriksaan dicatat dalam jejak audit.
+                </p>
+              </div>
             </div>
 
-            <div>
-              <p className="font-mono-data text-xs font-semibold tracking-[0.16em] text-ink uppercase">
-                Ruang Kerja
+            {/* Column 2: Workspace Navigation */}
+            <div className="lg:col-span-2">
+              <p className="font-mono-data text-[11px] font-semibold tracking-[0.16em] text-ink uppercase">
+                Navigasi
               </p>
-              <ul className="mt-3 space-y-2 text-sm text-stone">
-                <li>
-                  <Link href="/dashboard" className="hover:text-terracotta">
-                    Ringkasan SOC
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/dashboard/audit-logs" className="hover:text-terracotta">
-                    Log Audit Read-Only
-                  </Link>
-                </li>
+              <ul className="mt-3.5 space-y-2.5 text-sm text-stone">
+                {FOOTER_WORKSPACE_LINKS.map((item) => (
+                  <li key={item.href}>
+                    <Link href={item.href} className="transition hover:text-terracotta">
+                      {item.label}
+                    </Link>
+                  </li>
+                ))}
               </ul>
             </div>
 
-            <div>
-              <p className="font-mono-data text-xs font-semibold tracking-[0.16em] text-ink uppercase">
-                8 Modul Sensor
+            {/* Column 3: 8 Security Modules (balanced 2x4 grid) */}
+            <div className="lg:col-span-4">
+              <p className="font-mono-data text-[11px] font-semibold tracking-[0.16em] text-ink uppercase">
+                8 Modul Keamanan
               </p>
-              <ul className="mt-3 space-y-2 text-sm text-stone">
+              <ul className="mt-3.5 grid gap-x-6 gap-y-2.5 text-sm text-stone sm:grid-cols-2">
                 {FEATURED_MODULES.map((mod) => (
                   <li key={mod.slug}>
                     <Link
                       href={mod.href}
-                      className="inline-flex items-center gap-2 hover:text-terracotta"
+                      className="inline-flex items-center gap-2 transition hover:text-terracotta"
                     >
                       <span>{mod.title}</span>
                       {mod.comingSoon ? (
-                        <span className="font-mono-data rounded border border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--status-warn-text)] uppercase">
+                        <span className="font-mono-data rounded border border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] px-1.5 py-0.5 text-[9px] font-semibold text-[var(--status-warn-text)] uppercase">
                           Soon
                         </span>
                       ) : null}
@@ -825,135 +663,16 @@ export function LusionGuardiansLanding({
                 ))}
               </ul>
             </div>
-
-            <div className="flex flex-col justify-between gap-4">
-              <div>
-                <p className="font-mono-data text-xs font-semibold tracking-[0.16em] text-ink uppercase">
-                  Diagnostik Gateway
-                </p>
-                <a
-                  href="/api/health"
-                  className="font-mono-data mt-3 inline-block text-sm text-terracotta hover:underline"
-                >
-                  GET /api/health &rarr;
-                </a>
-                <p className="mt-2 text-xs leading-relaxed text-stone">
-                  Status gateway API, konektivitas basis data, dan kesiapan worker secara langsung.
-                </p>
-              </div>
-            </div>
           </div>
 
           <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-hairline pt-6 text-xs text-stone">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <p>Hak Cipta &copy; 2026 Kejaksaan Republik Indonesia</p>
-              <span aria-hidden="true" className="text-hairline">|</span>
-              <p className="font-mono-data">Kelompok 1 IT Bootcamp 2026</p>
-            </div>
-
-            <button
-              type="button"
-              onClick={scrollToTop}
-              aria-label="Kembali ke puncak halaman"
-              className="group inline-flex min-h-11 items-center gap-2 rounded-md border border-hairline bg-canvas px-3.5 text-xs font-semibold tracking-[0.14em] text-ink uppercase transition hover:border-terracotta hover:bg-tag"
-            >
-              <span className="font-mono-data">Kembali ke Atas</span>
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width={14}
-                height={14}
-                viewBox="0 0 16 16"
-                fill="none"
-                aria-hidden="true"
-                className="text-terracotta transition-transform duration-200 group-hover:-translate-y-0.5"
-              >
-                <path
-                  d="M8 13V3.5M4 7.5L8 3.5L12 7.5"
-                  stroke="currentColor"
-                  strokeWidth="1.75"
-                  strokeLinecap="square"
-                  strokeLinejoin="miter"
-                />
-              </svg>
-            </button>
+            <p className="font-mono-data">Kelompok 1 IT Bootcamp 2026</p>
+            <p className="font-mono-data text-[11px] text-stone">
+              Penggunaan Resmi · Pemeriksaan Pasif Terkontrol
+            </p>
           </div>
         </div>
       </footer>
-
-      {/* Floating Architectural Back-to-Top Control (bottom-left to avoid AI assistant at bottom-right) */}
-      <button
-        type="button"
-        onClick={scrollToTop}
-        aria-label="Kembali ke atas halaman"
-        aria-hidden={!showBackToTop}
-        tabIndex={showBackToTop ? 0 : -1}
-        className={`group fixed bottom-4 left-4 z-40 inline-flex min-h-11 min-w-11 items-center justify-center gap-2.5 rounded-md border border-hairline bg-surface px-2 py-2 text-ink transition-all duration-200 hover:border-terracotta hover:bg-tag sm:bottom-6 sm:left-6 sm:px-3 ${
-          showBackToTop
-            ? "translate-y-0 opacity-100"
-            : "pointer-events-none translate-y-3 opacity-0"
-        }`}
-      >
-        <span className="relative inline-flex h-7 w-7 shrink-0 items-center justify-center">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width={28}
-            height={28}
-            viewBox="0 0 28 28"
-            fill="none"
-            aria-hidden="true"
-            className="absolute inset-0"
-          >
-            <rect
-              x="1.5"
-              y="1.5"
-              width="25"
-              height="25"
-              rx="4.5"
-              stroke="var(--border-hairline)"
-              strokeWidth="1.5"
-            />
-            <rect
-              x="1.5"
-              y="1.5"
-              width="25"
-              height="25"
-              rx="4.5"
-              stroke="var(--accent-primary)"
-              strokeWidth="1.75"
-              pathLength={100}
-              strokeDasharray={100}
-              strokeDashoffset={Math.max(0, 100 - scrollPercent)}
-              className="transition-[stroke-dashoffset] duration-150"
-            />
-          </svg>
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width={14}
-            height={14}
-            viewBox="0 0 16 16"
-            fill="none"
-            aria-hidden="true"
-            className="relative text-terracotta transition-transform duration-200 group-hover:-translate-y-0.5"
-          >
-            <path
-              d="M8 12.5V3.5M4.25 7.25L8 3.5L11.75 7.25"
-              stroke="currentColor"
-              strokeWidth="1.75"
-              strokeLinecap="square"
-              strokeLinejoin="miter"
-            />
-          </svg>
-        </span>
-
-        <span className="hidden flex-col items-start leading-none sm:flex">
-          <span className="font-mono-data text-[10px] font-bold tracking-[0.16em] text-ink uppercase">
-            Ke Atas
-          </span>
-          <span className="font-mono-data tabular-nums mt-0.5 text-[10px] text-stone">
-            {String(scrollPercent).padStart(2, "0")}%
-          </span>
-        </span>
-      </button>
     </div>
   );
 }
