@@ -91,6 +91,7 @@ const enableStandaloneOutput =
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  devIndicators: false,
   ...(isDev ? { allowedDevOrigins: devOrigins } : {}),
   ...(enableStandaloneOutput ? { output: "standalone" as const } : {}),
   // Lets verification builds write to a separate folder so they never clobber a running `next dev`.

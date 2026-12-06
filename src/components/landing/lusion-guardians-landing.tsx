@@ -331,6 +331,15 @@ export function LusionGuardiansLanding({
         </nav>
       </aside>
 
+      {/* Click-outside dismissal layer when floating menu is open */}
+      {menuOpen ? (
+        <div
+          aria-hidden="true"
+          onClick={() => setMenuOpen(false)}
+          className="fixed inset-0 z-30"
+        />
+      ) : null}
+
       {/* Architectural Hairline Header */}
       <header className="fixed inset-x-0 top-0 z-40 border-b border-hairline bg-surface">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-8">
@@ -342,12 +351,12 @@ export function LusionGuardiansLanding({
             <GuardiansLogo size="md" />
           </Link>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <ThemeToggle compact />
             <button
               type="button"
               onClick={() => triggerPulse("#9e3d2f")}
-              className="hidden min-h-11 items-center gap-1.5 rounded-full border border-hairline bg-canvas px-3.5 text-xs font-semibold tracking-[0.14em] text-ink uppercase transition hover:border-terracotta hover:bg-tag md:inline-flex"
+              className="hidden min-h-11 items-center gap-1.5 rounded-full border border-hairline bg-canvas px-3.5 text-xs font-semibold tracking-[0.14em] text-ink uppercase transition hover:border-terracotta hover:bg-tag lg:inline-flex"
             >
               <span>Picu Sonar</span>
             </button>
@@ -357,7 +366,7 @@ export function LusionGuardiansLanding({
               onClick={() => setPaused3D((prev) => !prev)}
               aria-pressed={paused3D}
               aria-label={paused3D ? "Aktifkan animasi 3D" : "Jeda animasi 3D"}
-              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-hairline bg-surface px-3.5 text-xs font-semibold tracking-[0.14em] text-ink uppercase transition hover:border-terracotta hover:bg-tag"
+              className="hidden min-h-11 items-center gap-2 rounded-full border border-hairline bg-surface px-3.5 text-xs font-semibold tracking-[0.14em] text-ink uppercase transition hover:border-terracotta hover:bg-tag md:inline-flex"
             >
               <span
                 aria-hidden="true"
@@ -365,75 +374,74 @@ export function LusionGuardiansLanding({
                   paused3D ? "bg-stone" : "bg-terracotta"
                 }`}
               />
-              <span className="hidden sm:inline">{paused3D ? "3D Jeda" : "3D Aktif"}</span>
+              <span>{paused3D ? "3D Jeda" : "3D Aktif"}</span>
             </button>
-
-            <Link
-              href="/dashboard"
-              className="btn-editorial-primary group hidden min-h-11 items-center gap-2 rounded-full px-4 text-xs font-bold tracking-[0.14em] uppercase transition sm:inline-flex"
-            >
-              <span>Buka SOC</span>
-              <span aria-hidden="true" className="transition-transform group-hover:translate-x-0.5">
-                &rarr;
-              </span>
-            </Link>
 
             <button
               type="button"
               onClick={() => setMenuOpen((prev) => !prev)}
               aria-expanded={menuOpen}
               aria-controls="guardians-floating-menu"
-              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-hairline bg-surface px-4 text-xs font-bold tracking-[0.14em] text-ink uppercase transition hover:border-terracotta hover:bg-tag"
+              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-hairline bg-surface px-3 text-xs font-bold tracking-[0.14em] text-ink uppercase transition hover:border-terracotta hover:bg-tag sm:px-4"
             >
               <span>{menuOpen ? "Tutup" : "Menu"}</span>
-              <span aria-hidden="true" className="flex items-center gap-1">
+              <span aria-hidden="true" className="hidden items-center gap-1 sm:flex">
                 <span className="h-1.5 w-1.5 rounded-full bg-stone" />
                 <span className="h-1.5 w-1.5 rounded-full bg-terracotta" />
               </span>
             </button>
+
+            <Link
+              href="/login"
+              className="btn-editorial-primary inline-flex min-h-11 items-center rounded-full px-3.5 text-xs font-bold tracking-[0.14em] uppercase transition sm:px-4"
+            >
+              Login
+            </Link>
           </div>
         </div>
 
-        {/* Floating Architectural Menu Drawer */}
+        {/* Floating Architectural Menu Popover (absolutely positioned so header never stretches) */}
         {menuOpen ? (
-          <div
-            id="guardians-floating-menu"
-            role="dialog"
-            aria-label="Menu navigasi GUARDIANS"
-            className="mx-auto max-w-6xl px-4 pb-4 sm:px-8"
-          >
-            <div className="ml-auto w-full max-w-sm rounded-lg border border-hairline bg-surface p-4">
-              <ul className="space-y-1">
-                {FLOATING_MENU_LINKS.map((item) => (
-                  <li key={item.href}>
-                    <Link
-                      href={item.href}
-                      onClick={() => setMenuOpen(false)}
-                      className="group flex min-h-11 items-center justify-between rounded-md px-3.5 py-2 text-sm font-semibold text-ink transition hover:bg-tag"
-                    >
-                      <span>{item.label}</span>
-                      <span aria-hidden="true" className="text-stone group-hover:text-ink">
-                        &rarr;
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+          <div className="pointer-events-none absolute inset-x-0 top-full pt-2">
+            <div className="mx-auto max-w-6xl px-4 sm:px-8">
+              <div
+                id="guardians-floating-menu"
+                role="dialog"
+                aria-label="Menu navigasi GUARDIANS"
+                className="pointer-events-auto ml-auto w-full max-w-sm rounded-lg border border-[var(--border-strong)] bg-surface p-4"
+              >
+                <ul className="space-y-1">
+                  {FLOATING_MENU_LINKS.map((item) => (
+                    <li key={item.href}>
+                      <Link
+                        href={item.href}
+                        onClick={() => setMenuOpen(false)}
+                        className="group flex min-h-11 items-center justify-between rounded-md px-3.5 py-2 text-sm font-semibold text-ink transition hover:bg-tag"
+                      >
+                        <span>{item.label}</span>
+                        <span aria-hidden="true" className="text-stone group-hover:text-ink">
+                          &rarr;
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
 
-              <div className="mt-3 grid grid-cols-2 gap-2 border-t border-hairline pt-3">
-                <Link
-                  href="/dashboard/modules/osint"
-                  onClick={() => setMenuOpen(false)}
-                  className="btn-editorial-primary flex min-h-11 items-center justify-center rounded-md px-3 text-xs font-bold tracking-[0.12em] uppercase transition"
-                >
-                  OSINT Identitas
-                </Link>
-                <a
-                  href="/api/health"
-                  className="flex min-h-11 items-center justify-center rounded-md border border-hairline bg-canvas px-3 text-xs font-bold tracking-[0.12em] text-ink uppercase transition hover:border-terracotta hover:bg-tag"
-                >
-                  Health API
-                </a>
+                <div className="mt-3 grid grid-cols-2 gap-2 border-t border-hairline pt-3">
+                  <Link
+                    href="/dashboard/modules/osint"
+                    onClick={() => setMenuOpen(false)}
+                    className="btn-editorial-primary flex min-h-11 items-center justify-center rounded-md px-3 text-xs font-bold tracking-[0.12em] uppercase transition"
+                  >
+                    OSINT Identitas
+                  </Link>
+                  <a
+                    href="/api/health"
+                    className="flex min-h-11 items-center justify-center rounded-md border border-hairline bg-canvas px-3 text-xs font-bold tracking-[0.12em] text-ink uppercase transition hover:border-terracotta hover:bg-tag"
+                  >
+                    Health API
+                  </a>
+                </div>
               </div>
             </div>
           </div>
@@ -475,13 +483,6 @@ export function LusionGuardiansLanding({
                   <span aria-hidden="true" className="transition-transform group-hover:translate-x-1">
                     &rarr;
                   </span>
-                </Link>
-
-                <Link
-                  href="/login"
-                  className="inline-flex min-h-11 items-center rounded-full border border-hairline bg-surface px-6 py-3 text-xs font-semibold tracking-[0.14em] text-ink uppercase transition hover:border-terracotta hover:bg-tag"
-                >
-                  Autentikasi Analis
                 </Link>
               </div>
             </div>
