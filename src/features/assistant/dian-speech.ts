@@ -182,8 +182,32 @@ export function reactionFor(severity: ScanSeverity): { cue: "alert" | "think" | 
 }
 
 /** Module pages whose results are saved as scan jobs, so the newest job tells how serious the result is. */
-const RESULT_MODULE: Record<string, string> = { "malware-scan": "malware_scan", "web-security": "web_security", "os-hardening": "os_hardening" };
+const RESULT_MODULE: Record<string, string> = {
+  "malware-scan": "malware_scan",
+  "web-security": "web_security",
+  "os-hardening": "os_hardening",
+  phishing: "osint_phishing",
+  osint: "osint_phishing",
+  "data-breach": "osint_phishing",
+};
 export function resultModuleFor(pathname: string): string | null {
+  if (pathname === "/dashboard/qr-phising") return "web_security";
   const slug = /^\/dashboard\/modules\/([^/]+)/.exec(pathname)?.[1];
   return slug ? RESULT_MODULE[slug] ?? null : null;
+}
+
+const RESULT_JOB_QUERY: Record<string, string> = {
+  "malware-scan": "module=malware_scan&limit=1",
+  "web-security": "queue=guardians-web-security&limit=1",
+  "os-hardening": "module=os_hardening&limit=1",
+  phishing: "queue=guardians-osint&limit=1",
+  osint: "queue=guardians-identity&limit=1",
+  "data-breach": "queue=guardians-data-breach&limit=1",
+};
+
+/** Exact `/api/modules/jobs` query string scoped to the feature currently open, so sibling queues never mix. */
+export function resultJobQueryFor(pathname: string): string | null {
+  if (pathname === "/dashboard/qr-phising") return "queue=guardians-qr-phishing&limit=1";
+  const slug = /^\/dashboard\/modules\/([^/]+)/.exec(pathname)?.[1];
+  return slug ? RESULT_JOB_QUERY[slug] ?? null : null;
 }

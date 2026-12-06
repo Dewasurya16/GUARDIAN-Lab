@@ -149,6 +149,9 @@ export function createSimulationRepository(
           if (filters.actorType && log.actorType !== filters.actorType) {
             return false;
           }
+          if (filters.actorId && log.actorId !== filters.actorId) {
+            return false;
+          }
           if (filters.search) {
             const q = filters.search.toLowerCase();
             const haystack = `${log.action} ${log.resourceType} ${log.modelProvider ?? ""} ${log.modelName ?? ""}`.toLowerCase();
@@ -208,8 +211,19 @@ export function appendSimulationScanJob(
   return record;
 }
 
+/** Removes one scan job row; returns false when it does not exist. */
+export function deleteSimulationScanJob(id: string, storeFilePath: string = DEFAULT_SIM_STORE_PATH): boolean {
+  assertNotProduction();
+  return mutateSimulationState((state) => {
+    const jobs = Array.isArray(state.scanJobs) ? state.scanJobs : [];
+    const next = jobs.filter((job) => job.id !== id);
+    state.scanJobs = next;
+    return next.length !== jobs.length;
+  }, storeFilePath);
+}
+
 export function listSimulationScanJobs(
-  filters: { module?: string; queue?: string; limit?: number } = {},
+  filters: { module?: string; queue?: string; limit?: number; requestedBy?: string } = {},
   storeFilePath: string = DEFAULT_SIM_STORE_PATH,
 ): SimScanJobRecord[] {
   assertNotProduction();
@@ -218,6 +232,7 @@ export function listSimulationScanJobs(
   return jobs
     .filter((job) => !filters.module || job.module === filters.module)
     .filter((job) => !filters.queue || job.queue_name === filters.queue)
+    .filter((job) => !filters.requestedBy || job.requested_by === filters.requestedBy)
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
     .slice(0, filters.limit ?? 20);
 }

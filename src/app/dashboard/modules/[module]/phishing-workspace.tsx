@@ -19,7 +19,15 @@ import {
 } from "@/components/ui/state-views";
 import type { OsintPhishingResult } from "@/features/osint-phishing/types";
 import type { AiScanSummary } from "@/lib/ai/scan-summarizer";
-import { downloadPhishingOfficialPdf } from "@/lib/reports/official-pdf";
+import { EmailReportButton, pdfSource } from "@/components/reports/email-report-button";
+import { DeepLinkScanNotice } from "@/components/scan-history/deep-link-banner";
+import {
+  ModuleVisualStage,
+  type ModuleStageState,
+} from "@/components/three/module-visual-stage";
+import { VERDICT_LABEL } from "@/features/scan-history/labels";
+import { useDeepLinkedScan } from "@/features/scan-history/use-deep-linked-scan";
+import { buildPhishingOfficialPdf, downloadPhishingOfficialPdf } from "@/lib/reports/official-pdf";
 import type { OsintExternalIntel } from "@/lib/tools/threat-intel-enrichment";
 
 interface PhishingApiResponse {
@@ -34,29 +42,46 @@ const VERDICT_META: Record<
 > = {
   malicious: {
     label: "TERDETEKSI PHISING (MALICIOUS)",
-    badgeClass: "border-rose-500/50 bg-rose-950/70 text-rose-200",
-    borderClass: "border-rose-500/45",
-    barClass: "bg-rose-500",
+    badgeClass:
+      "border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] text-[var(--status-danger-text)]",
+    borderClass: "border-[var(--status-danger-border)]",
+    barClass: "bg-[var(--status-danger-solid-bg)]",
   },
   suspicious: {
     label: "MENCURIGAKAN (SUSPICIOUS)",
-    badgeClass: "border-amber-500/50 bg-amber-950/70 text-amber-200",
-    borderClass: "border-amber-500/45",
-    barClass: "bg-amber-400",
+    badgeClass:
+      "border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] text-[var(--status-warn-text)]",
+    borderClass: "border-[var(--status-warn-border)]",
+    barClass: "bg-[var(--chart-verdict-suspicious)]",
   },
   benign: {
     label: "AMAN / RENDAH RISIKO (BENIGN)",
-    badgeClass: "border-emerald-500/50 bg-emerald-950/70 text-emerald-200",
-    borderClass: "border-emerald-500/40",
-    barClass: "bg-emerald-400",
+    badgeClass:
+      "border-[var(--status-safe-border)] bg-[var(--status-safe-bg)] text-[var(--status-safe-text)]",
+    borderClass: "border-[var(--status-safe-border)]",
+    barClass: "bg-[var(--status-safe-solid-bg)]",
   },
   unknown: {
     label: "BELUM CUKUP BUKTI (UNKNOWN)",
-    badgeClass: "border-slate-600 bg-slate-900 text-slate-300",
-    borderClass: "border-slate-800",
-    barClass: "bg-slate-500",
+    badgeClass: "border-hairline bg-tag text-ink",
+    borderClass: "border-hairline",
+    barClass: "bg-stone",
   },
 };
+
+function derivePhishingStage(
+  loading: boolean,
+  result: PhishingApiResponse | null,
+): { state: ModuleStageState; label?: string; metric?: string } {
+  if (loading) return { state: "scanning", label: "MEMBEDAH HEADER & TAUTAN..." };
+  if (!result) return { state: "idle" };
+  const { verdict, riskScore } = result.analysis;
+  const metric = `Skor Risiko ${riskScore}/100`;
+  if (verdict === "malicious") return { state: "danger", label: "TERDETEKSI PHISING", metric };
+  if (verdict === "suspicious") return { state: "warn", label: "MENCURIGAKAN", metric };
+  if (verdict === "benign") return { state: "safe", label: "RENDAH RISIKO", metric };
+  return { state: "idle", label: "BELUM CUKUP BUKTI", metric };
+}
 
 export function PhishingWorkspace({ queueName }: { queueName: string }) {
   const emlInputRef = useRef<HTMLInputElement | null>(null);
@@ -80,12 +105,39 @@ export function PhishingWorkspace({ queueName }: { queueName: string }) {
   const [pdfError, setPdfError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<PhishingApiResponse | null>(null);
+  const [deepLinkNotice, setDeepLinkNotice] = useState<string | null>(null);
+  const resultSectionRef = useRef<HTMLElement | null>(null);
   const prefilled = useAssistantPrefill(params => {
     if (params.get("url")) setSuspiciousTarget(params.get("url")!);
     if (params.get("from")) setFromAddress(params.get("from")!);
     if (params.get("replyTo")) setReplyToAddress(params.get("replyTo")!);
   });
   const [scanSeq, setScanSeq] = useState(0);
+
+  const { loadingDeepLink, deepLinkError } = useDeepLinkedScan((job) => {
+    const snapshot = job.result?.phishingSnapshot as PhishingApiResponse | undefined;
+    if (snapshot?.analysis) {
+      setError(null);
+      setInputMode("quick");
+      if (snapshot.analysis.target) setSuspiciousTarget(snapshot.analysis.target);
+      setResult(snapshot);
+      setScanSeq((prev) => prev + 1);
+      setDeepLinkNotice(`Menampilkan riwayat Phishing & Email untuk ${snapshot.analysis.target}.`);
+      window.setTimeout(() => {
+        resultSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 80);
+      return;
+    }
+
+    const target = job.summary.target;
+    if (target && target !== "-" && target !== "email-analysis") {
+      setInputMode("quick");
+      setSuspiciousTarget(target);
+    }
+    setDeepLinkNotice(
+      `Riwayat lama untuk ${target} (${VERDICT_LABEL[job.summary.verdict]}) telah dimuat. Jalankan analisis ulang untuk melihat laporan detail lengkap.`,
+    );
+  });
 
   useEffect(() => {
     return () => {
@@ -410,23 +462,36 @@ export function PhishingWorkspace({ queueName }: { queueName: string }) {
       (inputMode === "raw" && /authentication-results:|received-spf:/i.test(rawEmailText)),
   );
 
+  const phishingStage = derivePhishingStage(loading, result);
+  const phishingStageCaption = result
+    ? `Target: ${result.analysis.target}`
+    : suspiciousTarget.trim()
+      ? `Siap memeriksa: ${suspiciousTarget.trim()}`
+      : "Siap memeriksa tautan, pengirim, atau berkas .eml";
+
   return (
     <div className="space-y-6">
       <PrefillNotice show={prefilled} />
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="font-mono-data text-xs font-semibold tracking-[0.2em] text-sky-300/85 uppercase">
-            Module 02 // Phising &amp; Email Spoofing Detector
+      <DeepLinkScanNotice
+        loading={loadingDeepLink}
+        error={deepLinkError}
+        notice={deepLinkNotice}
+      />
+
+      <header className="module-enter flex flex-col gap-3 border-b border-hairline pb-5 lg:flex-row lg:items-end lg:justify-between">
+        <div className="min-w-0">
+          <p className="font-mono-data text-xs font-semibold tracking-[0.2em] text-terracotta uppercase">
+            Modul 02 // Phising &amp; Email Spoofing Detector
           </p>
           <div className="mt-1 flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-bold tracking-tight text-white">
+            <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">
               Phising &amp; Email Analyzer
             </h1>
-            <span className="font-mono-data rounded-md border border-sky-500/30 bg-sky-950/40 px-2.5 py-0.5 text-xs font-semibold text-sky-200">
+            <span className="font-mono-data rounded-md border border-hairline bg-tag px-2.5 py-0.5 text-xs font-semibold text-ink">
               {queueName}
             </span>
           </div>
-          <p className="mt-1 max-w-2xl text-sm text-slate-400">
+          <p className="mt-1 max-w-2xl text-sm text-stone">
             Deteksi email phising BEC/impersonation pada webmail gratis, tautan tiruan (
             <em>typosquatting / lookalike domain</em>), manipulasi isi pesan, spoofing header
             SPF/DKIM/DMARC, hingga inspeksi berkas <code className="font-mono-data">.eml</code>{" "}
@@ -434,9 +499,9 @@ export function PhishingWorkspace({ queueName }: { queueName: string }) {
           </p>
           <Link
             href="/dashboard/qr-phising"
-            className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-sky-300 underline underline-offset-4 hover:text-sky-200 focus-visible:outline-2 focus-visible:outline-sky-300"
+            className="mt-2 inline-flex min-h-11 items-center text-xs font-semibold text-terracotta underline underline-offset-4 transition hover:opacity-80"
           >
-            Punya kode QR mencurigakan? Buka Pemindai QR Phising
+            Punya kode QR mencurigakan? Buka Pemindai QR Phising &rarr;
           </Link>
         </div>
 
@@ -445,7 +510,7 @@ export function PhishingWorkspace({ queueName }: { queueName: string }) {
             type="button"
             disabled={loading}
             onClick={() => void handleDemoBecRecruitment()}
-            className="inline-flex min-h-11 shrink-0 items-center rounded-lg border border-slate-700 bg-[#0b1220] px-3.5 py-2 text-xs font-semibold text-slate-200 transition hover:border-slate-500 hover:text-white disabled:opacity-50"
+            className="btn-editorial-secondary inline-flex min-h-11 shrink-0 items-center rounded-md px-3.5 py-2 text-xs font-semibold transition disabled:opacity-50"
           >
             Uji Phising BEC / HR
           </button>
@@ -453,63 +518,71 @@ export function PhishingWorkspace({ queueName }: { queueName: string }) {
             type="button"
             disabled={loading}
             onClick={() => void handleDemoSpoofingPhishing()}
-            className="inline-flex min-h-11 shrink-0 items-center rounded-lg border border-slate-700 bg-[#0b1220] px-3.5 py-2 text-xs font-semibold text-slate-200 transition hover:border-slate-500 hover:text-white disabled:opacity-50"
+            className="btn-editorial-secondary inline-flex min-h-11 shrink-0 items-center rounded-md px-3.5 py-2 text-xs font-semibold transition disabled:opacity-50"
           >
             Uji Spoofing Header + Link
           </button>
+          <Link
+            href="/dashboard/riwayat"
+            className="btn-editorial-secondary inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md px-3.5 text-xs font-semibold transition"
+          >
+            <span>Riwayat Scan</span>
+            <span aria-hidden="true">&rarr;</span>
+          </Link>
         </div>
-      </div>
+      </header>
 
-      <form
-        onSubmit={handleSubmit}
-        className="space-y-5 rounded-2xl border border-slate-800 bg-[#0b1220]/95 p-5 shadow-xl backdrop-blur-md sm:p-6"
-      >
-        <div
-          role="tablist"
-          aria-label="Mode analisis phising email"
-          className="inline-flex flex-wrap rounded-xl border border-slate-800 bg-[#060b16] p-1"
+      {/* 12-Column Asymmetric Hero: Form (7 cols) + Live 3D Phishing Shield Stage (5 cols) */}
+      <div className="grid items-stretch gap-5 lg:grid-cols-12">
+        <form
+          onSubmit={handleSubmit}
+          className="module-enter-delay-1 space-y-5 rounded-lg border border-hairline bg-surface p-5 sm:p-6 lg:col-span-7"
         >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={inputMode === "quick"}
-            onClick={() => {
-              setInputMode("quick");
-              setError(null);
-            }}
-            className={`min-h-11 rounded-lg px-4 py-2 text-xs font-bold transition ${
-              inputMode === "quick"
-                ? "bg-teal-500 text-slate-950 shadow"
-                : "text-slate-300 hover:text-white"
-            }`}
+          <div
+            role="tablist"
+            aria-label="Mode analisis phising email"
+            className="grid gap-1.5 rounded-md border border-hairline bg-canvas p-1 sm:grid-cols-2"
           >
-            1. Cek Email, Tautan &amp; Isi Pesan
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={inputMode === "raw"}
-            onClick={() => {
-              setInputMode("raw");
-              setError(null);
-            }}
-            className={`min-h-11 rounded-lg px-4 py-2 text-xs font-bold transition ${
-              inputMode === "raw"
-                ? "bg-teal-500 text-slate-950 shadow"
-                : "text-slate-300 hover:text-white"
-            }`}
-          >
-            2. Tempel Email Mentah / Upload .eml
-          </button>
-        </div>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={inputMode === "quick"}
+              onClick={() => {
+                setInputMode("quick");
+                setError(null);
+              }}
+              className={`min-h-11 rounded-md px-3.5 py-2 text-xs font-bold transition ${
+                inputMode === "quick"
+                  ? "bg-terracotta text-terracotta-fg"
+                  : "text-ink hover:bg-tag"
+              }`}
+            >
+              1. Cek Email, Tautan &amp; Isi Pesan
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={inputMode === "raw"}
+              onClick={() => {
+                setInputMode("raw");
+                setError(null);
+              }}
+              className={`min-h-11 rounded-md px-3.5 py-2 text-xs font-bold transition ${
+                inputMode === "raw"
+                  ? "bg-terracotta text-terracotta-fg"
+                  : "text-ink hover:bg-tag"
+              }`}
+            >
+              2. Tempel Email Mentah / Upload .eml
+            </button>
+          </div>
 
-        {inputMode === "quick" ? (
-          <div className="space-y-5">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="sm:col-span-2">
+          {inputMode === "quick" ? (
+            <div className="space-y-4">
+              <div>
                 <label
                   htmlFor="phish-target"
-                  className="block text-sm font-semibold text-slate-200"
+                  className="block text-xs font-semibold text-ink"
                 >
                   Alamat Email Pengirim, URL, atau Domain Mencurigakan
                 </label>
@@ -519,18 +592,18 @@ export function PhishingWorkspace({ queueName }: { queueName: string }) {
                   value={suspiciousTarget}
                   onChange={(e) => setSuspiciousTarget(e.target.value)}
                   placeholder="mis. https://g00gle-verify-login.xyz/signin"
-                  className="font-mono-data mt-1.5 block min-h-11 w-full rounded-lg border border-slate-700 bg-[#060b16] px-3.5 py-2 text-sm text-white placeholder:text-slate-500"
+                  className="font-mono-data mt-1.5 block min-h-11 w-full rounded-md border border-hairline bg-canvas px-3.5 py-2 text-sm text-ink placeholder:text-stone transition focus:border-terracotta focus:outline-none"
                 />
-                <p className="mt-1 text-xs text-slate-400">
-                  Bisa langsung tempel alamat email pengirim (mendeteksi penyamaran perusahaan/HR
-                  di Gmail/Yahoo) maupun tautan/domain dari dalam email.
+                <p className="mt-1 text-xs text-stone">
+                  Bisa tempel alamat email pengirim (deteksi penyamaran HR/instansi di webmail
+                  publik) maupun tautan atau domain dari dalam email.
                 </p>
               </div>
 
-              <div className="sm:col-span-2">
+              <div>
                 <label
                   htmlFor="phish-subject"
-                  className="block text-sm font-semibold text-slate-200"
+                  className="block text-xs font-semibold text-ink"
                 >
                   Subjek Email (Opsional)
                 </label>
@@ -540,162 +613,184 @@ export function PhishingWorkspace({ queueName }: { queueName: string }) {
                   value={emailSubject}
                   onChange={(e) => setEmailSubject(e.target.value)}
                   placeholder="mis. Undangan Interview Kerja / Akun Anda Akan Diblokir"
-                  className="mt-1.5 block min-h-11 w-full rounded-lg border border-slate-700 bg-[#060b16] px-3.5 py-2 text-sm text-white placeholder:text-slate-500"
+                  className="mt-1.5 block min-h-11 w-full rounded-md border border-hairline bg-canvas px-3.5 py-2 text-sm text-ink placeholder:text-stone transition focus:border-terracotta focus:outline-none"
                 />
               </div>
 
-              <div className="sm:col-span-2">
+              <div>
                 <label
                   htmlFor="phish-body"
-                  className="block text-sm font-semibold text-slate-200"
+                  className="block text-xs font-semibold text-ink"
                 >
                   Isi Pesan / Teks Email (Opsional, untuk deteksi modus &amp; tautan tersembunyi)
                 </label>
                 <textarea
                   id="phish-body"
-                  rows={4}
+                  rows={3}
                   value={emailBody}
                   onChange={(e) => setEmailBody(e.target.value)}
-                  placeholder="Tempel isi email di sini agar sistem mendeteksi pola urgensi, permintaan OTP/password, biaya akomodasi/transfer palsu, atau tautan phising di dalam teks..."
-                  className="mt-1.5 block w-full rounded-lg border border-slate-700 bg-[#060b16] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500"
+                  placeholder="Tempel isi email di sini agar sistem mendeteksi pola urgensi, permintaan OTP/password, biaya akomodasi/transfer palsu, atau tautan phising..."
+                  className="mt-1.5 block w-full rounded-md border border-hairline bg-canvas px-3.5 py-2.5 text-sm text-ink placeholder:text-stone transition focus:border-terracotta focus:outline-none"
                 />
               </div>
-            </div>
 
-            <div className="space-y-3 border-t border-slate-800/80 pt-4">
-              <p className="font-mono-data text-xs font-bold text-slate-400 uppercase">
-                Verifikasi Header Email Tambahan (Opsional)
-              </p>
-              <div className="grid gap-4 sm:grid-cols-3">
-                <div>
-                  <label
-                    htmlFor="phish-from"
-                    className="block text-xs font-semibold text-slate-300"
-                  >
-                    Alamat Pengirim (From)
-                  </label>
-                  <input
-                    id="phish-from"
-                    type="email"
-                    value={fromAddress}
-                    onChange={(e) => setFromAddress(e.target.value)}
-                    placeholder="mis. security@instansi.go.id"
-                    className="font-mono-data mt-1 block min-h-11 w-full rounded-lg border border-slate-700 bg-[#060b16] px-3 py-2 text-sm text-white placeholder:text-slate-500"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="phish-reply"
-                    className="block text-xs font-semibold text-slate-300"
-                  >
-                    Alamat Balasan (Reply-To)
-                  </label>
-                  <input
-                    id="phish-reply"
-                    type="email"
-                    value={replyToAddress}
-                    onChange={(e) => setReplyToAddress(e.target.value)}
-                    placeholder="mis. alert@domain-palsu.xyz"
-                    className="font-mono-data mt-1 block min-h-11 w-full rounded-lg border border-slate-700 bg-[#060b16] px-3 py-2 text-sm text-white placeholder:text-slate-500"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="phish-return"
-                    className="block text-xs font-semibold text-slate-300"
-                  >
-                    Return-Path (Opsional)
-                  </label>
-                  <input
-                    id="phish-return"
-                    type="text"
-                    value={returnPath}
-                    onChange={(e) => setReturnPath(e.target.value)}
-                    placeholder="mis. bounce@mailer-asing.xyz"
-                    className="font-mono-data mt-1 block min-h-11 w-full rounded-lg border border-slate-700 bg-[#060b16] px-3 py-2 text-sm text-white placeholder:text-slate-500"
-                  />
+              <div className="space-y-3 border-t border-hairline pt-4">
+                <p className="font-mono-data text-[11px] font-bold tracking-wider text-stone uppercase">
+                  Verifikasi Header Email Tambahan (Opsional)
+                </p>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div>
+                    <label
+                      htmlFor="phish-from"
+                      className="block text-xs font-semibold text-ink"
+                    >
+                      Alamat Pengirim (From)
+                    </label>
+                    <input
+                      id="phish-from"
+                      type="email"
+                      value={fromAddress}
+                      onChange={(e) => setFromAddress(e.target.value)}
+                      placeholder="mis. security@instansi.go.id"
+                      className="font-mono-data mt-1 block min-h-11 w-full rounded-md border border-hairline bg-canvas px-3 py-2 text-xs text-ink placeholder:text-stone transition focus:border-terracotta focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="phish-reply"
+                      className="block text-xs font-semibold text-ink"
+                    >
+                      Alamat Balasan (Reply-To)
+                    </label>
+                    <input
+                      id="phish-reply"
+                      type="email"
+                      value={replyToAddress}
+                      onChange={(e) => setReplyToAddress(e.target.value)}
+                      placeholder="mis. alert@domain-palsu.xyz"
+                      className="font-mono-data mt-1 block min-h-11 w-full rounded-md border border-hairline bg-canvas px-3 py-2 text-xs text-ink placeholder:text-stone transition focus:border-terracotta focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="phish-return"
+                      className="block text-xs font-semibold text-ink"
+                    >
+                      Return-Path (Opsional)
+                    </label>
+                    <input
+                      id="phish-return"
+                      type="text"
+                      value={returnPath}
+                      onChange={(e) => setReturnPath(e.target.value)}
+                      placeholder="mis. bounce@mailer-asing.xyz"
+                      className="font-mono-data mt-1 block min-h-11 w-full rounded-md border border-hairline bg-canvas px-3 py-2 text-xs text-ink placeholder:text-stone transition focus:border-terracotta focus:outline-none"
+                    />
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-slate-700 bg-[#060b16] p-4">
+          ) : (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed border-hairline bg-canvas p-4">
+                <div>
+                  <p className="text-sm font-bold text-ink">
+                    Unggah Berkas .eml atau Tempel &quot;Tampilkan Asli&quot; (Show Original)
+                  </p>
+                  <p className="mt-0.5 text-xs text-stone">
+                    Otomatis membaca From, Reply-To, Return-Path, Authentication-Results
+                    (SPF/DKIM/DMARC), Subject, isi pesan, dan seluruh tautan tersembunyi.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    ref={emlInputRef}
+                    type="file"
+                    accept=".eml,.txt,message/rfc822"
+                    onChange={(e) => void handleEmlFileChange(e)}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => emlInputRef.current?.click()}
+                    className="btn-editorial-secondary inline-flex min-h-11 items-center rounded-md px-4 py-2 text-xs font-bold transition"
+                  >
+                    Pilih Berkas .eml
+                  </button>
+                  {uploadedEmlName ? (
+                    <span className="font-mono-data text-xs font-semibold text-terracotta">
+                      {uploadedEmlName}
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+
               <div>
-                <p className="text-sm font-bold text-white">
-                  Unggah Berkas .eml atau Tempel &quot;Tampilkan Asli&quot; (Show Original)
-                </p>
-                <p className="mt-0.5 text-xs text-slate-400">
-                  Otomatis membaca From, Reply-To, Return-Path, Authentication-Results
-                  (SPF/DKIM/DMARC), Subject, isi pesan, dan seluruh tautan tersembunyi.
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <input
-                  ref={emlInputRef}
-                  type="file"
-                  accept=".eml,.txt,message/rfc822"
-                  onChange={(e) => void handleEmlFileChange(e)}
-                  className="hidden"
+                <label htmlFor="phish-raw-eml" className="block text-xs font-semibold text-ink">
+                  Isi Header &amp; Body Email Mentah (RFC 5322)
+                </label>
+                <textarea
+                  id="phish-raw-eml"
+                  rows={8}
+                  value={rawEmailText}
+                  onChange={(e) => setRawEmailText(e.target.value)}
+                  placeholder={
+                    'From: "HRD PT WinGlobal Logistics" <hr.winglobal.logistics@gmail.com>\nReply-To: konfirmasi@domain-asing.xyz\nAuthentication-Results: mx.google.com; spf=fail; dkim=fail; dmarc=fail\nSubject: Undangan Wawancara Kerja\n\nSegera konfirmasi kehadiran Anda melalui https://...'
+                  }
+                  className="font-mono-data mt-1.5 block w-full rounded-md border border-hairline bg-canvas px-3.5 py-2.5 text-xs leading-relaxed text-ink placeholder:text-stone transition focus:border-terracotta focus:outline-none"
                 />
-                <button
-                  type="button"
-                  onClick={() => emlInputRef.current?.click()}
-                  className="inline-flex min-h-11 items-center rounded-lg border border-teal-400/60 bg-teal-500/15 px-4 py-2 text-xs font-bold text-teal-200 transition hover:bg-teal-500/25"
-                >
-                  Pilih Berkas .eml
-                </button>
-                {uploadedEmlName ? (
-                  <span className="font-mono-data text-xs text-teal-300">{uploadedEmlName}</span>
-                ) : null}
               </div>
             </div>
+          )}
 
-            <div>
-              <label htmlFor="phish-raw-eml" className="block text-sm font-semibold text-slate-200">
-                Isi Header &amp; Body Email Mentah (RFC 5322)
-              </label>
-              <textarea
-                id="phish-raw-eml"
-                rows={9}
-                value={rawEmailText}
-                onChange={(e) => setRawEmailText(e.target.value)}
-                placeholder={
-                  'From: "HRD PT WinGlobal Logistics" <hr.winglobal.logistics@gmail.com>\nReply-To: konfirmasi@domain-asing.xyz\nAuthentication-Results: mx.google.com; spf=fail; dkim=fail; dmarc=fail\nSubject: Undangan Wawancara Kerja\n\nSegera konfirmasi kehadiran Anda melalui https://...'
-                }
-                className="font-mono-data mt-1.5 block w-full rounded-lg border border-slate-700 bg-[#060b16] px-3.5 py-2.5 text-xs leading-relaxed text-white placeholder:text-slate-500"
-              />
-            </div>
-          </div>
-        )}
+          <button
+            type="submit"
+            data-assistant-action="run"
+            data-assistant-label="Jalankan analisis phishing"
+            disabled={loading}
+            className="btn-editorial-primary inline-flex min-h-11 items-center gap-2 rounded-md px-6 py-2.5 text-xs font-bold tracking-[0.12em] uppercase transition disabled:opacity-60"
+          >
+            {loading ? <ButtonSpinner /> : null}
+            <span>
+              {loading ? "Menganalisis Indikator Phising..." : "Analisis Phising & Email"}
+            </span>
+          </button>
+        </form>
 
-        <button
-          type="submit" data-assistant-action="run" data-assistant-label="Jalankan analisis phishing"
-          disabled={loading}
-          className="btn-editorial-primary inline-flex min-h-11 items-center gap-2 rounded-xl px-6 py-2.5 text-sm font-extrabold transition disabled:opacity-60"
-        >
-          {loading ? <ButtonSpinner /> : null}
-          <span>{loading ? "Menganalisis Indikator Phising..." : "Analisis Phising & Email"}</span>
-        </button>
-      </form>
+        <div className="lg:col-span-5">
+          <ModuleVisualStage
+            variant="phishing"
+            state={phishingStage.state}
+            statusLabel={phishingStage.label}
+            caption={phishingStageCaption}
+            metricLabel={phishingStage.metric}
+          />
+        </div>
+      </div>
 
       {loading ? (
-        <LoadingSkeletonRows
-          rows={4}
-          label="Memeriksa impersonation pengirim, typosquatting, header email & reputasi..."
-        />
+        <div className="module-scan-bar rounded-lg border border-hairline bg-surface p-4">
+          <LoadingSkeletonRows
+            rows={4}
+            label="Memeriksa impersonation pengirim, typosquatting, header email & reputasi..."
+          />
+        </div>
       ) : null}
       {error ? <ErrorStatePanel title="Analisis phising gagal" message={error} /> : null}
 
       {result && verdictStyle ? (
-        <section data-assistant-result className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-[#0b1220]/90 px-4 py-3">
+        <section
+          ref={resultSectionRef}
+          data-assistant-result
+          className="module-enter space-y-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hairline bg-surface px-4 py-3">
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="font-mono-data font-bold text-slate-200">
+              <span className="font-mono-data font-bold text-ink">
                 Target: {result.analysis.target}
               </span>
               {emailInfo?.isFreeWebmail ? (
-                <span className="font-mono-data rounded border border-amber-500/40 bg-amber-950/60 px-2 py-0.5 text-[10px] font-bold text-amber-200 uppercase">
+                <span className="font-mono-data rounded-md border border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] px-2 py-0.5 text-[10px] font-bold text-[var(--status-warn-text)] uppercase">
                   Webmail Publik ({result.analysis.etldPlusOne ?? "freemail"})
                 </span>
               ) : null}
@@ -704,7 +799,7 @@ export function PhishingWorkspace({ queueName }: { queueName: string }) {
               <button
                 type="button"
                 onClick={handleExportJson}
-                className="inline-flex min-h-11 items-center rounded-lg border border-slate-700 px-3 text-xs font-semibold text-slate-200 transition hover:border-teal-400 hover:text-white focus-visible:outline-2 focus-visible:outline-teal-300/80"
+                className="btn-editorial-secondary inline-flex min-h-11 items-center rounded-md px-3 text-xs font-semibold transition"
               >
                 Unduh JSON
               </button>
@@ -712,7 +807,7 @@ export function PhishingWorkspace({ queueName }: { queueName: string }) {
                 type="button"
                 disabled={exportingPdf}
                 onClick={() => void handleExportPdf()}
-                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-sky-400/50 bg-sky-950/60 px-3.5 text-xs font-bold text-sky-200 transition hover:bg-sky-950/90 focus-visible:outline-2 focus-visible:outline-sky-300/80 disabled:opacity-60"
+                className="btn-editorial-primary inline-flex min-h-11 items-center gap-2 rounded-md px-3.5 text-xs font-bold transition disabled:opacity-60"
               >
                 {exportingPdf ? <ButtonSpinner /> : null}
                 <span>{exportingPdf ? "Menyusun PDF..." : "Unduh PDF Resmi"}</span>
@@ -720,10 +815,22 @@ export function PhishingWorkspace({ queueName }: { queueName: string }) {
               <button
                 type="button"
                 onClick={handleExportMarkdown}
-                className="inline-flex min-h-11 items-center rounded-lg border border-teal-500/45 bg-teal-950/60 px-3 text-xs font-bold text-teal-200 transition hover:bg-teal-900/70 focus-visible:outline-2 focus-visible:outline-teal-300/80"
+                className="btn-editorial-secondary inline-flex min-h-11 items-center rounded-md px-3 text-xs font-semibold transition"
               >
                 Unduh Laporan (.md)
               </button>
+              <EmailReportButton
+                kind="phishing"
+                label="Kirim PDF ke Email Saya"
+                source={pdfSource(() =>
+                  buildPhishingOfficialPdf({
+                    analysis: result.analysis,
+                    externalIntel: result.externalIntel ?? null,
+                    aiSummary: result.aiSummary ?? null,
+                  }),
+                )}
+                className="btn-editorial-secondary inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-xs font-semibold transition disabled:opacity-60"
+              />
             </div>
           </div>
 
@@ -733,7 +840,7 @@ export function PhishingWorkspace({ queueName }: { queueName: string }) {
 
           {/* Persistent Verdict & Score Header */}
           <div
-            className={`space-y-3 rounded-xl border bg-[#0b1220]/95 p-5 ${verdictStyle.borderClass}`}
+            className={`space-y-3 rounded-lg border bg-surface p-5 ${verdictStyle.borderClass}`}
           >
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="space-y-1.5">

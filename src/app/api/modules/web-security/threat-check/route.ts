@@ -93,6 +93,13 @@ export async function POST(request: Request) {
       timeoutMs: MAX_WEB_SCAN_TIMEOUT_MS,
     });
 
+    const bundle: UnifiedWebSecurityScanBundle = {
+      scanType: "threat",
+      targetLabel: threatIntel.normalizedTarget,
+      scannedAt: threatIntel.scannedAt,
+      threatIntel,
+    };
+
     await recordCompletedScanJob({
       module: "web_security",
       queueName: "guardians-web-security",
@@ -107,6 +114,7 @@ export async function POST(request: Request) {
           reputationStatus: threatIntel.reputationStatus,
           riskScore: threatIntel.riskScore,
         },
+        bundle,
       },
     });
 
@@ -132,13 +140,6 @@ export async function POST(request: Request) {
     } catch {
       // Keep completed threat check response successful even if audit log fails.
     }
-
-    const bundle: UnifiedWebSecurityScanBundle = {
-      scanType: "threat",
-      targetLabel: threatIntel.normalizedTarget,
-      scannedAt: threatIntel.scannedAt,
-      threatIntel,
-    };
 
     return NextResponse.json({ requestId, data: bundle }, { status: 200 });
   } catch (error) {

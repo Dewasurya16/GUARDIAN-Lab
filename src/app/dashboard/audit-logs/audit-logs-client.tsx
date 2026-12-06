@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { UserScopeFilter } from "@/components/access/user-scope-filter";
 import { ClassificationBadge } from "@/components/ui/badges";
 import {
   EmptyStatePanel,
@@ -9,7 +10,8 @@ import {
 } from "@/components/ui/state-views";
 import type { AuditLogRecord } from "@/features/soc-workspace/types";
 
-export function AuditLogsClient() {
+export function AuditLogsClient({ isAdmin, initialUser }: { isAdmin: boolean; initialUser: string }) {
+  const [userFilter, setUserFilter] = useState(initialUser);
   const [logs, setLogs] = useState<AuditLogRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -26,6 +28,7 @@ export function AuditLogsClient() {
       if (classificationFilter) params.set("classification", classificationFilter);
       if (actorTypeFilter) params.set("actorType", actorTypeFilter);
       if (searchQuery.trim()) params.set("search", searchQuery.trim());
+      if (isAdmin && userFilter) params.set("user", userFilter);
 
       const response = await fetch(`/api/audit-logs?${params.toString()}`, {
         cache: "no-store",
@@ -43,7 +46,7 @@ export function AuditLogsClient() {
     } finally {
       setLoading(false);
     }
-  }, [classificationFilter, actorTypeFilter, searchQuery]);
+  }, [classificationFilter, actorTypeFilter, searchQuery, isAdmin, userFilter]);
 
   useEffect(() => {
     void fetchLogs();
@@ -59,9 +62,12 @@ export function AuditLogsClient() {
           Log Audit (Read-Only)
         </h1>
         <p className="mt-1 text-sm text-slate-400">
-          Catatan kronologis append-only seluruh aksi analis, pemanggilan tool AI, dan perutean model
+          Catatan kronologis append-only aksi analis, pemanggilan tool AI, dan perutean model
           AI. Penulisan dikunci eksklusif di sisi server.
         </p>
+        <div className="mt-3 max-w-md">
+          <UserScopeFilter isAdmin={isAdmin} value={userFilter} onChange={setUserFilter} subject="log audit" />
+        </div>
       </div>
 
       {/* Filters */}

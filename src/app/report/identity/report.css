@@ -44,6 +44,10 @@
 .pr-btn:focus-visible { outline: 2px solid var(--pr-teal); outline-offset: 2px; }
 .pr-btn-primary { background: var(--pr-teal); border-color: var(--pr-teal); color: #04121a; }
 .pr-btn-primary:hover { background: #5eead4; }
+.pr-btn:disabled { opacity: 0.6; cursor: wait; }
+.pr-toolbar .pr-email-hint { flex: none; font-size: 11px; color: #cbd5e1; }
+.pr-toolbar .pr-email-ok { color: #86efac; }
+.pr-toolbar .pr-email-error { color: #fca5a5; }
 
 .pr-paper {
   width: 100%; max-width: 210mm; margin: 0 auto; background: var(--pr-surface); border-radius: 6px;

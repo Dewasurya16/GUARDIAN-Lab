@@ -19,6 +19,8 @@ export interface CaseRecord {
   createdAt: string;
   updatedAt: string;
   resolvedAt: string | null;
+  /** Who opened the case; null for cases the worker filed or rows from before ownership existed. */
+  createdBy?: string | null;
 }
 
 export interface CaseTimelineItem {
@@ -46,11 +48,14 @@ export interface CasesRepository {
   attachScan(caseId: string, scanJobId: string, actorId: string | null): Promise<void>;
   /** Only ever raises the severity. */
   raiseSeverity(caseId: string, severity: ScanSeverity): Promise<void>;
-  list(filters: { status?: CaseStatus; limit: number }): Promise<CaseRecord[]>;
+  /** `visibleTo` limits the list to cases that user opened or holds a scan in (spec R1 for cases). */
+  list(filters: { status?: CaseStatus; limit: number; visibleTo?: string }): Promise<CaseRecord[]>;
+  /** True when the user opened the case or one of their scans is attached to it. */
+  isVisibleTo(caseId: string, userId: string): Promise<boolean>;
   get(id: string): Promise<{ case: CaseRecord; timeline: CaseTimelineItem[] } | null>;
   /** Throws CaseNotFoundError or CaseTransitionError. */
   updateStatus(id: string, next: CaseStatus, note: string | null, actorId: string): Promise<CaseRecord>;
-  findScan(scanJobId: string): Promise<{ id: string; caseId: string | null; summary: ScanSummary } | null>;
+  findScan(scanJobId: string): Promise<{ id: string; caseId: string | null; requestedBy: string | null; summary: ScanSummary } | null>;
   /** Open or investigating cases, and how many of those are critical. */
   countActive(): Promise<{ active: number; critical: number }>;
   /** Case codes keyed by case id; unknown ids are left out. */
@@ -116,6 +121,7 @@ export function generateCaseCode(now: Date = new Date()): string {
 
 export function toCaseSourceModule(module: ScanSummary["module"]): SecurityModule {
   if (module === "qr_phishing") return "web_security";
+  if (module === "identity_osint" || module === "data_breach") return "osint_phishing";
   if (module === "other") return "network_anomaly";
   return module;
 }

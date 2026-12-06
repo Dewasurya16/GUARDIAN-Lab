@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCasesRepository } from "@/features/cases/repository";
 import { listSimulationScanJobs } from "@/features/soc-workspace/sim-store";
+import { accessScope } from "@/lib/auth/access";
 import { getCurrentAnalystSession } from "@/lib/auth/session";
 import { isSupabaseConfigured } from "@/lib/db/connection-mode";
 import { createSupabaseServerClient } from "@/lib/db/supabase-server";
@@ -89,6 +90,8 @@ export async function GET(request: Request) {
     );
   }
   const { module: moduleFilter, queue: queueFilter, severity, limit } = parsedQuery.data;
+  const scope = accessScope(sessionCheck.session, url.searchParams.get("user"));
+  const requestedBy = scope.kind === "own" ? scope.userId : undefined;
   const fetchLimit = severity ? SEVERITY_WINDOW : limit;
 
   if (!isSupabaseConfigured()) {
@@ -99,6 +102,7 @@ export async function GET(request: Request) {
       module: moduleFilter,
       queue: queueFilter,
       limit: fetchLimit,
+      requestedBy,
     });
     return NextResponse.json({ requestId, data: await withSummaries(requestId, rows, severity, limit) }, { status: 200 });
   }
@@ -118,6 +122,9 @@ export async function GET(request: Request) {
     }
     if (queueFilter) {
       query = query.eq("queue_name", queueFilter);
+    }
+    if (requestedBy) {
+      query = query.eq("requested_by", requestedBy);
     }
 
     const { data, error } = await query;

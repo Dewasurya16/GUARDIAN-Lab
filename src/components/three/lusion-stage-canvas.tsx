@@ -16,6 +16,8 @@ interface LusionStageCanvasProps {
   paused: boolean;
   accentHex: string;
   pulseSignal: number;
+  /** 0 to 1: how "charged" the core looks (faster spin, stronger morph, wider rings). Defaults to 0. */
+  charge?: number;
 }
 
 interface PacketTrack {
@@ -140,6 +142,7 @@ export function LusionStageCanvas({
   paused,
   accentHex,
   pulseSignal,
+  charge = 0,
 }: LusionStageCanvasProps) {
   const { theme } = useTheme();
   const hostRef = useRef<HTMLDivElement | null>(null);
@@ -148,6 +151,7 @@ export function LusionStageCanvas({
   const pausedRef = useRef(paused);
   const accentColorRef = useRef(new THREE.Color(accentHex));
   const triggerShockwaveRef = useRef<(() => void) | null>(null);
+  const chargeRef = useRef(charge);
   const [webglReady, setWebglReady] = useState(true);
 
   useEffect(() => {
@@ -180,6 +184,10 @@ export function LusionStageCanvas({
       accentColorRef.current = new THREE.Color(theme === "dark" ? "#b24f3f" : "#1e4635");
     }
   }, [accentHex, theme]);
+
+  useEffect(() => {
+    chargeRef.current = Math.min(Math.max(charge, 0), 1);
+  }, [charge]);
 
   useEffect(() => {
     if (pulseSignal > 0) {
@@ -733,6 +741,7 @@ export function LusionStageCanvas({
     let frameId = 0;
     let elapsed = 0;
     let autoPulseTimer = 0;
+    let chargeSmooth = 0;
     let lastFrameTime = 0;
     // ~50 fps ceiling keeps motion smooth while freeing GPU time for the UI thread.
     const MIN_FRAME_INTERVAL_MS = 20;
@@ -765,7 +774,9 @@ export function LusionStageCanvas({
         return;
       }
 
-      elapsed += 0.014;
+      // Eased toward the target so a jump in charge (a whole field filled at once) still reads as a smooth spin-up.
+      chargeSmooth += (chargeRef.current - chargeSmooth) * 0.05;
+      elapsed += 0.014 * (1 + chargeSmooth * 0.9);
       autoPulseTimer += 0.014;
       if (autoPulseTimer > 4.2) {
         autoPulseTimer = 0;
@@ -791,7 +802,7 @@ export function LusionStageCanvas({
       const act4Finale = smoothstep(0.78, 0.98, scrollSmooth);
 
       // 1. Real-time Ferrofluid Vertex Displacement (intensifies when scrolling!)
-      const morphAmp = 0.12 + absVelocity * 0.08 + act2Explode * 0.05;
+      const morphAmp = 0.12 + absVelocity * 0.08 + act2Explode * 0.05 + chargeSmooth * 0.1;
       const arr = posAttr.array as Float32Array;
       for (let i = 0; i < arr.length; i += 3) {
         const bx = baseFluidPositions[i] ?? 0;
@@ -815,7 +826,9 @@ export function LusionStageCanvas({
       gyroRing1.scale.setScalar(explodeScale);
       gyroRing2.scale.setScalar(1 + act2Explode * 0.52);
       gyroRing3.scale.setScalar(1 + act2Explode * 0.62);
-      orbitalGroup.scale.setScalar(1 + act2Explode * 0.35);
+      orbitalGroup.scale.setScalar(1 + act2Explode * 0.35 + chargeSmooth * 0.14);
+      gyroRing1.scale.multiplyScalar(1 + chargeSmooth * 0.12);
+      gyroRing3.scale.multiplyScalar(1 + chargeSmooth * 0.18);
 
       // Gyroscopic rotations driven by BOTH time and scroll!
       const scrollSpin = scrollSmooth * Math.PI * 3.2;

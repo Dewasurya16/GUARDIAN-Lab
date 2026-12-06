@@ -94,6 +94,9 @@ const SIM_USERS: Record<AnalystRole, SimulationSessionPayload> = {
   },
 };
 
+/** The two fixed simulation accounts, for read-only screens that list users. */
+export const SIMULATION_USERS: readonly SimulationSessionPayload[] = Object.values(SIM_USERS);
+
 export function createSimulationCookieValue(role: AnalystRole): string {
   if (process.env.NODE_ENV === "production") {
     throw new Error(

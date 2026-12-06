@@ -16,8 +16,10 @@ const CORE_NAV_ITEMS = [
   { href: "/dashboard/kasus", label: "Kasus", code: "03", exact: false },
   { href: "/dashboard/audit-logs", label: "Log Audit", code: "04", exact: false },
   { href: "/dashboard/telegram", label: "Telegram Bot", code: "05", exact: false },
-  { href: "/dashboard/mcp", label: "Akses MCP", code: "06", exact: false },
 ] as const;
+
+// The MCP page is deliberately left out of the menu (role-access spec R8); admins can still open its URL.
+const ADMIN_NAV_ITEMS = [{ href: "/dashboard/users", label: "Manajemen User", code: "06", exact: false }] as const;
 
 interface ModuleNavItem {
   href: string;
@@ -107,7 +109,7 @@ export function SocShell({ session, children }: SocShellProps) {
             Operasi Utama
           </p>
           <ul className="mt-2.5 space-y-1">
-            {CORE_NAV_ITEMS.map((item) => {
+            {[...CORE_NAV_ITEMS, ...(session.role === "admin" ? ADMIN_NAV_ITEMS : [])].map((item) => {
               const active = isActiveLink(item.href, item.exact);
               return (
                 <li key={item.href}>

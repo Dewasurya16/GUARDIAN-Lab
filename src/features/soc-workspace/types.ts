@@ -34,6 +34,8 @@ export interface AuditLogFilters {
   classification?: DataClassification;
   actorType?: AuditActorType;
   search?: string;
+  /** Only entries this user performed. Set for every analyst request (role-access spec R2). */
+  actorId?: string;
 }
 
 export interface CustomAuditInput {

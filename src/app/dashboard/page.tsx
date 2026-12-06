@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { CommandClient } from "@/app/dashboard/command-client";
 import type { LaunchModule } from "@/components/command-center/scan-launcher";
-import { getSocWorkspaceRepository } from "@/features/soc-workspace/repository";
+import { getServiceSocWorkspaceRepository } from "@/features/soc-workspace/repository";
 
 export const dynamic = "force-dynamic";
 
@@ -58,7 +58,8 @@ const QUICK_MODULES: readonly LaunchModule[] = [
 ];
 
 export default async function DashboardOverviewPage() {
-  const metrics = await getSocWorkspaceRepository().getOverviewMetrics();
+  // Team-wide counts (role-access spec, Q2): RLS limits analysts to their own rows, so count as the service.
+  const metrics = await getServiceSocWorkspaceRepository().getOverviewMetrics();
   const aiMode = process.env.AI_ROUTING_MODE === "cloud_only" ? `Cloud ${(process.env.CLOUD_LLM_PROVIDER ?? "groq").toUpperCase()}` : "Hybrid Ollama";
 
   const systemStatus = (

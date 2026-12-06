@@ -316,7 +316,7 @@ export async function POST(request: Request) {
         )
       : null;
 
-    // Only a summary is kept: the full analysis can hold raw email content.
+    // Store summary plus structured non-body analysis snapshot (never raw email text).
     const phishingMode = isPhishingEmailMode ? "email" : "domain";
     await recordCompletedScanJob({
       module: "osint_phishing",
@@ -333,6 +333,15 @@ export async function POST(request: Request) {
           riskScore: analysis.riskScore,
           mode: phishingMode,
         },
+        ...(!isSensitiveLocked
+          ? {
+              phishingSnapshot: {
+                analysis,
+                externalIntel,
+                aiSummary,
+              },
+            }
+          : {}),
       },
     });
 

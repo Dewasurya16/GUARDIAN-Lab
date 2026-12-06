@@ -7,6 +7,7 @@ import { readBreachRows, readStealerRows } from "@/features/data-breach/normaliz
 import { buildBreachReport } from "@/features/data-breach/report";
 import type { BreachReport, SourceResult } from "@/features/data-breach/types";
 import { getSocWorkspaceRepository } from "@/features/soc-workspace/repository";
+import { recordCompletedScanJob } from "@/features/soc-workspace/scan-history";
 import { createChildLogger } from "@/lib/logger";
 import { fetchInfostealerExposure } from "@/lib/tools/lunar-infostealer";
 import { fetchDomainLeaks } from "@/lib/tools/osintcat-breach";
@@ -96,6 +97,16 @@ export async function POST(request: Request) {
         report = reportFrom(domain, false, leaks.sources, leaks.breachRows, leaks.stealerRows, leaks.capped);
       }
     }
+
+    await recordCompletedScanJob({
+      module: "osint_phishing",
+      queueName: "guardians-data-breach",
+      jobId: requestId,
+      requestedBy: session.userId,
+      payload: { scanType: "data_breach", domain: report.domain, mode: parsed.data.mode, demo: report.demo },
+      result: { module: "osint_phishing", breachReport: report },
+      autoFile: false,
+    });
 
     try {
       await audit({ actorId: session.userId, action: "data_breach_search_executed", domain: report.domain, metadata: {

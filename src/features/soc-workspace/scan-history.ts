@@ -19,6 +19,8 @@ export interface CompletedScanJobInput {
   result: Record<string, unknown>;
   startedAt?: string;
   completedAt?: string;
+  /** Defaults to true; set false for demo runs or lookups that should only be filed manually. */
+  autoFile?: boolean;
 }
 
 /**
@@ -103,7 +105,7 @@ export async function recordCompletedScanJob(
   if (!saved) return null;
 
   const summary = summarizeScanJob(input);
-  if (shouldAutoFile(summary)) {
+  if (input.autoFile !== false && shouldAutoFile(summary)) {
     try {
       await fileFinding({ scanJobId: saved.id, summary, actorId: input.requestedBy, manual: false });
     } catch (err) {

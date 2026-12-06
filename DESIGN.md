@@ -81,3 +81,17 @@ Disetujui pemilik produk (2026-12-05) agar peta alur ancaman 3D terasa seperti l
 - **Aksi ringkasan** di bawah kartu status: Unduh PDF (laporan resmi untuk pimpinan), Ke Telegram (hanya ke chat milik analis yang login), Dengarkan (Dian membacakan status lalu mendengarkan pertanyaan).
 - **Overlay HUD**: permukaan `--bg-surface` 86% dengan teks `text-ink` dan `text-stone` (kontras mengikuti token tema), tombol `min-h-11`.
 - **Gerak & aksesibilitas**: `prefers-reduced-motion` melewati intro dan memulai dalam keadaan dijeda. Kamera bisa diputar lewat keyboard (panah) dan `Escape` keluar dari fokus. Setiap kasus tetap bisa dicapai lewat daftar di samping viewport. Render berhenti saat viewport tidak terlihat atau tab tersembunyi.
+
+---
+
+## 5. Pengecualian: Kartu Autentikasi (`/login`)
+
+Disetujui pemilik produk (2026-12-06): pendaftaran akun harus terasa lebih hidup dan tiga dimensi. Pengecualian ini **hanya berlaku di kartu autentikasi dan kanvas 3D latarnya**; halaman lain tetap mengikuti bagian 1 sampai 3.
+
+- **Dials kartu**: `MOTION 3`. Warna, radius, garis hairline, dan larangan glow serta bayangan tebal tetap berlaku.
+- **Kartu miring mengikuti pointer** (maksimal 5 derajat), hanya untuk mouse dan pena.
+- **Tab Masuk/Daftar** memakai satu pelat aksen yang bergeser; panel masuk dengan putaran perspektif.
+- **Daftar dua langkah** (Identitas, Data Akun) dengan indikator progres, supaya kartu muat di satu layar. Pindah langkah bergeser masuk dan memicu satu gelombang sonar dari inti 3D; fokus pindah ke judul langkah.
+- **Inti 3D bereaksi pada form**: makin lengkap isian, makin cepat putaran dan makin lebar cincin (`charge` di `LusionStageCanvas`). Akun berhasil dibuat memicu tiga gelombang sonar dan centang yang tergambar.
+- **Syarat kata sandi** ditampilkan sebagai daftar yang tercentang langsung saat diketik, bukan hanya pesan error saat kirim.
+- **Gerak & aksesibilitas**: `prefers-reduced-motion` mematikan semua animasi kartu, kemiringan, dan jeda pengalihan; centang tetap tampil utuh. Panel simulasi lokal hanya tampil di tab Masuk.

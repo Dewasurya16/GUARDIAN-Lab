@@ -8,7 +8,8 @@ import type {
   OsHardeningReport,
 } from "@/features/os-hardening/types";
 import type { AiScanSummary } from "@/lib/ai/scan-summarizer";
-import { downloadOsHardeningOfficialPdf } from "@/lib/reports/official-pdf";
+import { EmailReportButton, pdfSource } from "@/components/reports/email-report-button";
+import { buildOsHardeningOfficialPdf, downloadOsHardeningOfficialPdf } from "@/lib/reports/official-pdf";
 
 export interface HostTelemetryPreview {
   hostname: string;
@@ -515,6 +516,12 @@ export function OsHardeningReportPanel({
               {exportingPdf ? <ButtonSpinner /> : null}
               <span>{exportingPdf ? "Menyusun PDF..." : "Unduh PDF Resmi"}</span>
             </button>
+            <EmailReportButton
+              kind="os_hardening"
+              label="Kirim PDF ke Email Saya"
+              source={pdfSource(() => buildOsHardeningOfficialPdf({ report, aiSummary, scanSourceLabel }))}
+              className="inline-flex min-h-11 items-center gap-2 rounded-md border border-slate-700 bg-[#060b16] px-3.5 text-xs font-semibold text-slate-200 transition hover:border-teal-400 disabled:opacity-60"
+            />
           </div>
         </div>
       </div>

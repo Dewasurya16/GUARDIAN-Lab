@@ -1,18 +1,21 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import { QrAction } from "@/app/dashboard/qr-phising/qr-action";
 import { QrCapture } from "@/app/dashboard/qr-phising/qr-capture";
 import { QrContentCard } from "@/app/dashboard/qr-phising/qr-content-card";
-import { QrHistory } from "@/app/dashboard/qr-phising/qr-history";
 import { QrReport } from "@/app/dashboard/qr-phising/qr-report";
 import { QrStage } from "@/app/dashboard/qr-phising/qr-stage";
 import styles from "@/app/dashboard/qr-phising/qr.module.css";
+import { DeepLinkScanNotice } from "@/components/scan-history/deep-link-banner";
 import { ErrorStatePanel } from "@/components/ui/state-views";
+import type { QrLinkReport } from "@/features/qr-phishing/types";
 import { useOfficialDomains } from "@/features/qr-phishing/use-official-domains";
 import { useQrCamera } from "@/features/qr-phishing/use-qr-camera";
 import { useQrScan } from "@/features/qr-phishing/use-qr-scan";
 import { deriveQrVisualState } from "@/features/qr-phishing/visual-state";
+import { useDeepLinkedScan } from "@/features/scan-history/use-deep-linked-scan";
 
 const STEPS = ["Baca kode", "Bedah isi", "Periksa reputasi"];
 // A stable reference keeps the 3D scene from redrawing on every render.
@@ -22,6 +25,21 @@ export function QrView() {
   const scan = useQrScan();
   const official = useOfficialDomains();
   const camera = useQrCamera(scan.acceptCameraText);
+  const [deepLinkNotice, setDeepLinkNotice] = useState<string | null>(null);
+  const { loadingDeepLink, deepLinkError } = useDeepLinkedScan((job) => {
+    const qrReport = job.result?.qrReport as QrLinkReport | undefined;
+    if (qrReport) {
+      camera.stop();
+      scan.openHistory({
+        id: job.id,
+        createdAt: job.completed_at ?? job.created_at,
+        report: qrReport,
+        caseId: job.caseId,
+        caseCode: job.caseCode,
+      });
+      setDeepLinkNotice(`Menampilkan riwayat QR untuk ${qrReport.inputUrl}.`);
+    }
+  });
   const error = camera.cameraError ?? scan.error;
   const reached = scan.report ? 3 : scan.content ? 2 : scan.reading || camera.active ? 1 : 0;
   const visualState = deriveQrVisualState({
@@ -50,20 +68,29 @@ export function QrView() {
           <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">Pemindai QR Phising</h1>
           <p className="mt-0.5 text-sm text-slate-300">Ketahui isi kode QR sebelum membukanya.</p>
         </div>
-        <ol aria-label="Tahapan pemeriksaan" className="flex flex-wrap gap-2">
-          {STEPS.map((step, index) => (
-            <li
-              key={step}
-              aria-current={reached === index + 1 ? "step" : undefined}
-              className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold ${
-                reached > index ? "border-teal-400/60 text-teal-200" : "border-slate-700 text-slate-400"
-              }`}
-            >
-              <span className="font-mono-data">{index + 1}</span>
-              {step}
-            </li>
-          ))}
-        </ol>
+        <div className="flex flex-wrap items-center gap-2">
+          <ol aria-label="Tahapan pemeriksaan" className="flex flex-wrap gap-2">
+            {STEPS.map((step, index) => (
+              <li
+                key={step}
+                aria-current={reached === index + 1 ? "step" : undefined}
+                className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold ${
+                  reached > index ? "border-teal-400/60 text-teal-200" : "border-slate-700 text-slate-400"
+                }`}
+              >
+                <span className="font-mono-data">{index + 1}</span>
+                {step}
+              </li>
+            ))}
+          </ol>
+          <Link
+            href="/dashboard/riwayat"
+            className="btn-editorial-secondary inline-flex min-h-11 items-center gap-1.5 rounded-md px-3.5 text-xs font-semibold transition"
+          >
+            <span>Riwayat Scan</span>
+            <span aria-hidden="true">&rarr;</span>
+          </Link>
+        </div>
       </header>
 
       <div className="grid gap-4 lg:grid-cols-12">
@@ -106,10 +133,16 @@ export function QrView() {
         </div>
       </div>
 
+      <DeepLinkScanNotice
+        loading={loadingDeepLink}
+        error={deepLinkError}
+        notice={deepLinkNotice}
+      />
+
       {error ? <ErrorStatePanel title="Pemindaian QR bermasalah" message={error} /> : null}
 
       {scan.report ? (
-        <div ref={reportRef} className="scroll-mt-4">
+        <div ref={reportRef} data-assistant-result className="scroll-mt-4">
           <QrReport key={scan.report.scannedAt} report={scan.report} savedNotice={scan.savedNotice} />
         </div>
       ) : null}
@@ -122,17 +155,6 @@ export function QrView() {
           official={official}
         />
       ) : null}
-
-      <QrHistory
-        entries={scan.history}
-        loading={scan.historyLoading}
-        error={scan.historyError}
-        onReload={() => void scan.loadHistory()}
-        onOpen={(entry) => {
-          camera.stop();
-          scan.openHistory(entry);
-        }}
-      />
     </div>
   );
 }

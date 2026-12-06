@@ -67,7 +67,8 @@ export const socAiBriefing = defineTool({
   input: { days: z.union([z.literal(7), z.literal(14), z.literal(30)]).default(7) },
   risk: 0,
   async run({ days }, ctx) {
-    const stats = await loadCommandStats(days, ctx.entry === "voice" ? "session" : "service");
+    const ownerId = ctx.role === "admin" ? undefined : ctx.userId;
+    const stats = await loadCommandStats(days, "service", ownerId);
     const summary = plainSummary(stats);
     let briefing: TimedBriefing | null = null;
     if (stats.totals.scans > 0 || stats.totals.activeCases > 0) {

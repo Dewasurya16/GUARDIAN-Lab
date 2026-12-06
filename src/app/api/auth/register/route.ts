@@ -12,6 +12,8 @@ import {
 } from "@/lib/db/connection-mode";
 import { createSupabaseAdminClient } from "@/lib/db/supabase-admin";
 import { createSupabaseServerClient } from "@/lib/db/supabase-server";
+import { isEmailConfigured } from "@/lib/email/config";
+import { sendWelcomeEmail } from "@/lib/email/welcome";
 import { isSameOrigin } from "@/lib/http/same-origin";
 import { createChildLogger } from "@/lib/logger";
 import { authRegisterRateLimiter } from "@/lib/tools/web-rate-limiter";
@@ -275,12 +277,16 @@ export async function POST(request: Request) {
       );
     }
 
+    // Not awaited: the account exists either way, and a slow mail service must not delay the sign-up.
+    void sendWelcomeEmail({ ...outcome.user, role: outcome.role });
+
     return NextResponse.json(
       {
         ok: true,
         mode: "supabase",
         role: outcome.role,
         signedIn: outcome.signedIn,
+        welcomeEmail: isEmailConfigured(),
         user: outcome.user,
         ...(outcome.message ? { message: outcome.message } : {}),
         requestId,

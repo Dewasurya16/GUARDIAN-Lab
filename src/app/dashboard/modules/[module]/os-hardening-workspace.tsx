@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
+import { DeepLinkScanNotice } from "@/components/scan-history/deep-link-banner";
+import { useDeepLinkedScan } from "@/features/scan-history/use-deep-linked-scan";
 import {
-  useCallback,
   useEffect,
   useRef,
   useState,
@@ -51,6 +53,8 @@ interface AgentBinaryMetadata {
 
 interface ScanHistoryRow {
   id: string;
+  incident_id?: string | null;
+  caseCode?: string | null;
   bullmq_job_id: string | null;
   status: string;
   created_at: string;
@@ -111,30 +115,30 @@ export function OsHardeningWorkspace({
   const [result, setResult] = useState<AuditResultState | null>(null);
   const [fleetAudits, setFleetAudits] = useState<AuditResultState[]>([]);
 
-  const [history, setHistory] = useState<ScanHistoryRow[]>([]);
-  const [loadingHistory, setLoadingHistory] = useState(true);
+  const [deepLinkNotice, setDeepLinkNotice] = useState<string | null>(null);
+
+  const { loadingDeepLink, deepLinkError } = useDeepLinkedScan((job) => {
+    const savedReport = job.result?.report as OsHardeningReport | undefined;
+    if (!savedReport?.executiveBrief) return;
+    handleRestoreHistory({
+      id: job.id,
+      incident_id: job.incident_id,
+      caseCode: job.caseCode,
+      bullmq_job_id: job.bullmq_job_id,
+      status: job.status,
+      created_at: job.created_at,
+      result: {
+        report: savedReport,
+        aiSummary: (job.result?.aiSummary as AiScanSummary | null | undefined) ?? null,
+      },
+    });
+    setDeepLinkNotice(`Menampilkan riwayat audit OS Hardening untuk host ${savedReport.hostname}.`);
+  });
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const resultSectionRef = useRef<HTMLDivElement | null>(null);
 
-  const fetchHistory = useCallback(async () => {
-    setLoadingHistory(true);
-    try {
-      const res = await fetch("/api/modules/jobs?module=os_hardening", {
-        cache: "no-store",
-      });
-      if (!res.ok) return;
-      const body = (await res.json()) as { data?: ScanHistoryRow[] };
-      setHistory(body.data ?? []);
-    } catch {
-      // Supplementary history stays quiet on transient errors.
-    } finally {
-      setLoadingHistory(false);
-    }
-  }, []);
-
   useEffect(() => {
-    void fetchHistory();
     void (async () => {
       try {
         const res = await fetch(
@@ -148,7 +152,7 @@ export function OsHardeningWorkspace({
         // Ignore metadata fetch errors.
       }
     })();
-  }, [fetchHistory]);
+  }, []);
 
   function scrollToResult() {
     window.setTimeout(() => {
@@ -223,7 +227,6 @@ export function OsHardeningWorkspace({
         report: body.data.report,
         aiSummary: body.data.aiSummary,
       });
-      void fetchHistory();
       scrollToResult();
     } catch {
       setError(
@@ -288,7 +291,6 @@ export function OsHardeningWorkspace({
         report: body.data.report,
         aiSummary: body.data.aiSummary,
       });
-      void fetchHistory();
       scrollToResult();
     } catch {
       setError("Gagal menghubungi endpoint audit OS Hardening.");
@@ -513,6 +515,12 @@ export function OsHardeningWorkspace({
           </div>
         </div>
       </section>
+
+      <DeepLinkScanNotice
+        loading={loadingDeepLink}
+        error={deepLinkError}
+        notice={deepLinkNotice}
+      />
 
       {/* Multi-Device Unit Recap Strip */}
       {fleetAudits.length > 1 ? (
@@ -770,6 +778,8 @@ export function OsHardeningWorkspace({
               {canRunLocalScan ? (
                 <button
                   type="button"
+                  data-assistant-action="run"
+                  data-assistant-label="Jalankan audit OS Hardening host ini"
                   disabled={loading}
                   onClick={() => void handleRunLiveLocalScan()}
                   className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2.5 rounded-lg bg-teal-500 px-6 text-sm font-bold text-slate-950 transition hover:bg-teal-400 disabled:opacity-60"
@@ -837,51 +847,15 @@ export function OsHardeningWorkspace({
         ) : null}
       </div>
 
-      {/* Quiet Collapsible Saved Audit History */}
-      {!loadingHistory && history.length > 0 ? (
-        <details className="rounded-xl border border-slate-800 bg-[#0b1220]/90 p-4">
-          <summary className="flex cursor-pointer items-center justify-between text-xs font-bold text-slate-300">
-            <span>Riwayat Audit Tersimpan ({history.length})</span>
-            <span className="font-mono-data text-[11px] font-normal text-teal-400">
-              Klik untuk buka
-            </span>
-          </summary>
-          <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            {history.slice(0, 6).map((item) => {
-              const savedReport = item.result?.report as
-                OsHardeningReport | undefined;
-              const hostLabel =
-                savedReport?.hostname ??
-                (typeof item.payload?.hostname === "string"
-                  ? item.payload.hostname
-                  : (item.bullmq_job_id ?? item.id));
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  disabled={!savedReport?.executiveBrief}
-                  onClick={() => handleRestoreHistory(item)}
-                  className="flex min-h-11 items-center justify-between gap-2 rounded-lg border border-slate-800 bg-[#060b16] px-3 py-2 text-left text-xs hover:border-teal-400 disabled:opacity-60"
-                >
-                  <div className="min-w-0">
-                    <p className="font-mono-data truncate font-bold text-white">
-                      {hostLabel}
-                    </p>
-                    <p className="text-[11px] text-slate-400">
-                      {new Date(item.created_at).toLocaleString("id-ID")}
-                    </p>
-                  </div>
-                  {savedReport ? (
-                    <span className="font-mono-data rounded bg-teal-950 px-2 py-0.5 font-bold text-teal-300">
-                      {savedReport.complianceScore}/100
-                    </span>
-                  ) : null}
-                </button>
-              );
-            })}
-          </div>
-        </details>
-      ) : null}
+      <div className="flex items-center justify-end">
+        <Link
+          href="/dashboard/riwayat"
+          className="btn-editorial-secondary inline-flex min-h-11 items-center gap-1.5 rounded-md px-3.5 text-xs font-semibold transition"
+        >
+          <span>Lihat Semua Riwayat Scan</span>
+          <span aria-hidden="true">&rarr;</span>
+        </Link>
+      </div>
     </div>
   );
 }

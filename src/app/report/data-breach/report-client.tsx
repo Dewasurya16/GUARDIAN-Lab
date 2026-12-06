@@ -3,7 +3,8 @@
 import "../identity/report.css";
 import "./breach-report.css";
 import Link from "next/link";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { EmailReportButton, htmlSource } from "@/components/reports/email-report-button";
 import { buildBreachReportView, isBreachReport, type BreachReportView } from "@/features/data-breach/report-view";
 import { BREACH_REPORT_STORAGE_KEY, DATA_TYPE_LABEL, SEVERITY_LABEL, type BreachReport, type Severity } from "@/features/data-breach/types";
 
@@ -90,6 +91,7 @@ function BreachReportDocument({ view }: { view: BreachReportView }) {
 /** Reads the report handed over by the Data Breach workspace (sessionStorage) and renders it for printing. */
 export function BreachReportClient({ analyst }: { analyst: string }) {
   const [state, setState] = useState<{ status: "loading" } | { status: "missing" } | { status: "ready"; report: BreachReport }>({ status: "loading" });
+  const screenRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     try {
       let raw = window.sessionStorage.getItem(BREACH_REPORT_STORAGE_KEY);
@@ -110,10 +112,11 @@ export function BreachReportClient({ analyst }: { analyst: string }) {
     <p style={{ marginTop: 14 }}><Link href="/dashboard/modules/data-breach">Buka Data Breach</Link></p>
   </div></div>;
 
-  return <div className="pr-screen">
+  return <div ref={screenRef} className="pr-screen">
     <div className="pr-toolbar no-print">
       <p>Pratinjau laporan A4. Pilih <b>Cetak / Simpan PDF</b>, lalu pada dialog cetak pilih tujuan &quot;Simpan sebagai PDF&quot; dan aktifkan &quot;Grafik latar belakang&quot;.</p>
       <button type="button" className="pr-btn pr-btn-primary" onClick={() => window.print()}>Cetak / Simpan PDF</button>
+      <EmailReportButton kind="data_breach" variant="paper" className="pr-btn" source={htmlSource(() => screenRef.current, () => document.title)} />
       <button type="button" className="pr-btn" onClick={() => window.close()}>Tutup</button>
     </div>
     <BreachReportDocument view={buildBreachReportView(state.report, analyst)} />

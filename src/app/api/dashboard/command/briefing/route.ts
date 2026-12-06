@@ -32,7 +32,7 @@ export async function GET(request: Request) {
 
   let stats: Awaited<ReturnType<typeof loadCommandStats>>;
   try {
-    stats = await loadCommandStats(days);
+    stats = await loadCommandStats(days, "service");
   } catch (error) {
     return internalErrorResponse(requestId, error, { route: "/api/dashboard/command/briefing", publicMessage: "Data ringkasan gagal dimuat. Coba lagi." });
   }

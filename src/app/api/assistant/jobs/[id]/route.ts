@@ -10,7 +10,8 @@ const noStore = { "Cache-Control": "no-store" };
  */
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const check = await getCurrentAnalystSession();
-  if (check.status !== "authenticated") return Response.json({ error: "Login diperlukan." }, { status: 401, headers: noStore });
+  if (check.status === "unauthenticated") return Response.json({ error: "Login diperlukan." }, { status: 401, headers: noStore });
+  if (check.status === "inactive") return Response.json({ error: check.message }, { status: 403, headers: noStore });
   const { id } = await params;
   if (!/^job_[A-Za-z0-9_-]{6,40}$/.test(id)) return Response.json({ error: "Job tidak valid." }, { status: 422, headers: noStore });
   const job = getJob(check.session.userId, id);

@@ -50,7 +50,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const stats = await loadCommandStats(days);
+    const stats = await loadCommandStats(days, "service");
     const summary = plainSummary(stats);
     const hasData = stats.totals.scans > 0 || stats.totals.activeCases > 0;
     const briefing = hasData ? await (cachedBriefing(stats) ?? freshBriefing(stats)).catch(() => null) : null;

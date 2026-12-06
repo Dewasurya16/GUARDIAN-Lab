@@ -11,7 +11,7 @@ import { COMMAND_PREFIX, dictationCommand, formatDictation } from "@/features/as
 import { createAnnouncementQueue } from "./announcements";
 import { classifyConfirmation, DICTATION_COMMAND_HINT } from "./confirmation";
 import { adjacentField, dictateInto, editField, fieldInfo, fillField, findField, focusField, hasResult, isEligibleField, pressControl, pressRun, resultText, snapshotPage, type FieldInfo } from "./page-awareness";
-import { alertText, caseSpoken, criticalReminder, EXPLAIN_MESSAGE, morningDue, newCriticalCases, pickFiller, reactionFor, resultModuleFor, THINKING_FILLERS, timeGreeting, wibDay } from "@/features/assistant/dian-speech";
+import { alertText, caseSpoken, criticalReminder, EXPLAIN_MESSAGE, morningDue, newCriticalCases, pickFiller, reactionFor, resultJobQueryFor, THINKING_FILLERS, timeGreeting, wibDay } from "@/features/assistant/dian-speech";
 import type { CaseRecord } from "@/features/cases/types";
 import type { ScanSeverity } from "@/features/scan-history/summarize";
 import { plainSummary } from "@/components/command-center/plain-language";
@@ -102,14 +102,23 @@ export function AiAssistant({ signedIn }: { signedIn: boolean }) {
   /** Dian's settings (speed, fillers, movement, notices, position), kept in this browser. */
   const [settings, setSettings] = useState<DianSettings>(DEFAULT_SETTINGS);
   const settingsRef = useRef(settings);
-  const settingsLoaded = useRef(false);
-  useEffect(() => { setSettings(loadSettings()); }, []);
+  useEffect(() => {
+    const loaded = loadSettings();
+    settingsRef.current = loaded;
+    setSpeechRate(loaded.rate);
+    setSettings(loaded);
+  }, []);
   useEffect(() => {
     settingsRef.current = settings;
     setSpeechRate(settings.rate);
-    if (settingsLoaded.current) saveSettings(settings); else settingsLoaded.current = true;
   }, [settings]);
-  const updateSettings = (patch: Partial<DianSettings>) => setSettings(current => ({ ...current, ...patch }));
+  const updateSettings = useCallback((patch: Partial<DianSettings>) => {
+    setSettings(current => {
+      const next = { ...current, ...patch };
+      saveSettings(next);
+      return next;
+    });
+  }, []);
   const [menuOpen, setMenuOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   /** A short note beside Dian (new critical case, morning offer, reaction to a result); never spoken unasked. */
@@ -466,15 +475,29 @@ export function AiAssistant({ signedIn }: { signedIn: boolean }) {
     if (session.current === turn) listen();
   }, [speak, listen]);
 
+  const mountedRef = useRef(true);
+  const signedInRef = useRef(signedIn);
+  signedInRef.current = signedIn;
+  const jobTimers = useRef<Set<number>>(new Set());
+
   /** Background jobs (e.g. identity OSINT): poll until done, then announce the result. */
   const watchJob = useCallback((jobId: string) => {
     setJobs(list => [...list, jobId]);
     const started = Date.now();
+    const schedule = (fn: () => void) => {
+      const id = window.setTimeout(() => {
+        jobTimers.current.delete(id);
+        fn();
+      }, 4000);
+      jobTimers.current.add(id);
+    };
     const poll = async () => {
+      if (!mountedRef.current || !signedInRef.current) return;
       let body: { status?: string; spoken?: string; href?: string } = {};
       try { const r = await fetch(`/api/assistant/jobs/${encodeURIComponent(jobId)}`, { cache: "no-store" }); body = await r.json() as typeof body; if (!r.ok) body = { status: "failed", spoken: (body as { error?: string }).error }; }
       catch { body = {}; }
-      if (body.status === "running" || !body.status) { if (Date.now() - started < 6 * 60_000) { setTimeout(() => void poll(), 4000); return; } body = { status: "failed", spoken: "Proses belum selesai setelah enam menit. Periksa lagi nanti." }; }
+      if (!mountedRef.current || !signedInRef.current) return;
+      if (body.status === "running" || !body.status) { if (Date.now() - started < 6 * 60_000) { schedule(() => void poll()); return; } body = { status: "failed", spoken: "Proses belum selesai setelah enam menit. Periksa lagi nanti." }; }
       setJobs(list => list.filter(j => j !== jobId));
       if (body.href) setLink({ href: body.href, label: "Buka hasil lengkap" });
       const message = body.spoken ?? "Proses selesai.";
@@ -483,7 +506,7 @@ export function AiAssistant({ signedIn }: { signedIn: boolean }) {
       // Not tied to a page: still announced after the user moved on, at the next pause.
       announcements.current.add({ message: `${message}${body.href ? " Ucapkan buka hasil untuk melihat detailnya." : ""}` });
     };
-    setTimeout(() => void poll(), 4000);
+    schedule(() => void poll());
   }, []);
 
   /** Apply a server-tool outcome; returns extra text to append to the reply. */
@@ -668,7 +691,7 @@ export function AiAssistant({ signedIn }: { signedIn: boolean }) {
     if (go) {
       if (serverVoice.current) prefetchSpeech(go.announce);
       setSaid(reply); lastReply.current = reply;
-      if (navigate(go.href, go.announce)) return;
+      if (navigate(go.href, go.announce, body.arrive?.field)) return;
     }
     // The reply's audio is made while the filler still plays; then it follows without a gap.
     if (serverVoice.current && cancelSpeech.current) prefetchSpeech(reply);
@@ -750,10 +773,10 @@ export function AiAssistant({ signedIn }: { signedIn: boolean }) {
     if (!signedIn) return;
     let frame = 0, shown = false, checked: string | null = null, gone = false;
     const react = async () => {
-      const jobModule = resultModuleFor(window.location.pathname);
-      if (!jobModule) return;
+      const jobQuery = resultJobQueryFor(window.location.pathname);
+      if (!jobQuery) return;
       try {
-        const response = await fetch(`/api/modules/jobs?module=${jobModule}&limit=1`, { cache: "no-store" });
+        const response = await fetch(`/api/modules/jobs?${jobQuery}`, { cache: "no-store" });
         const body = await response.json() as { data?: { id: string; completed_at: string | null; summary?: { severity?: ScanSeverity } }[] };
         const job = body.data?.[0], severity = job?.summary?.severity;
         // Only a job that just finished: an older one is not the result that just appeared.
@@ -843,18 +866,42 @@ export function AiAssistant({ signedIn }: { signedIn: boolean }) {
 
   // Continue the voice session after a navigation started by the assistant.
   useEffect(() => {
-    if (!signedIn || read(VOICE_KEY) !== "1" || !canListen()) return;
-    const arrive = read(ARRIVE_KEY), field = read(ARRIVE_FIELD_KEY); write(ARRIVE_KEY, null); write(ARRIVE_FIELD_KEY, null);
-    const timer = setTimeout(() => {
-      if (read(VOICE_KEY) === "1") void start(arrive ?? undefined, true, field ?? undefined);
-    }, 400);
-    return () => clearTimeout(timer);
-  }, [signedIn, pathname, start]);
-  useEffect(() => () => {
-    active.current = false;
-    session.current++;
-    cancelListening();
-    cancelSpeech.current?.();
+    if (!signedIn || read(VOICE_KEY) !== "1") return;
+    let cancelled = false;
+    let timer: number | null = null;
+    const resume = async () => {
+      if (!canListen()) await loadVoiceConfig();
+      if (cancelled || read(VOICE_KEY) !== "1" || !canListen()) return;
+      const arrive = read(ARRIVE_KEY), field = read(ARRIVE_FIELD_KEY);
+      write(ARRIVE_KEY, null); write(ARRIVE_FIELD_KEY, null);
+      timer = window.setTimeout(() => {
+        if (!cancelled && read(VOICE_KEY) === "1") void start(arrive ?? undefined, true, field ?? undefined);
+      }, 400);
+    };
+    void resume();
+    return () => {
+      cancelled = true;
+      if (timer !== null) window.clearTimeout(timer);
+    };
+  }, [signedIn, pathname, start, loadVoiceConfig]);
+  useEffect(() => {
+    if (signedIn) return;
+    for (const id of jobTimers.current) window.clearTimeout(id);
+    jobTimers.current.clear();
+    setJobs([]);
+  }, [signedIn]);
+  useEffect(() => {
+    mountedRef.current = true;
+    const timers = jobTimers.current;
+    return () => {
+      mountedRef.current = false;
+      active.current = false;
+      session.current++;
+      for (const id of timers) window.clearTimeout(id);
+      timers.clear();
+      cancelListening();
+      cancelSpeech.current?.();
+    };
   }, [cancelListening]);
 
   const on = status !== "off";

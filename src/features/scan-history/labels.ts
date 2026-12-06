@@ -2,12 +2,14 @@ import type { IocVerdict } from "@/lib/schemas/security";
 import type { ScanSummaryModule } from "./summarize";
 
 export const SCAN_MODULE_LABEL: Record<ScanSummaryModule, string> = {
+  identity_osint: "OSINT Identitas",
   osint_phishing: "Phishing & Email",
+  qr_phishing: "QR Phishing",
   malware_scan: "Malware",
   web_security: "Web Security",
   os_hardening: "OS Hardening",
+  data_breach: "Data Breach",
   network_anomaly: "Anomali Jaringan",
-  qr_phishing: "QR Phishing",
   other: "Lainnya",
 };
 
