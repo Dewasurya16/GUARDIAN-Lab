@@ -5,14 +5,18 @@ import {
   INACTIVE_ACCOUNT_MESSAGE,
   getCurrentAnalystSession,
 } from "@/lib/auth/session";
-import { isSimulationModeAllowed, isSupabaseConfigured } from "@/lib/db/connection-mode";
+import {
+  isSimulationModeAllowed,
+  isSupabaseAdminConfigured,
+  isSupabaseConfigured,
+} from "@/lib/db/connection-mode";
 
 export const dynamic = "force-dynamic";
 
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string; reason?: string }>;
+  searchParams: Promise<{ next?: string; reason?: string; mode?: string }>;
 }) {
   const sessionCheck = await getCurrentAnalystSession();
   const params = await searchParams;
@@ -22,6 +26,8 @@ export default async function LoginPage({
   if (sessionCheck.status === "authenticated") {
     redirect(safeNext);
   }
+
+  const initialMode = params.mode === "register" ? "register" : "login";
 
   const initialNotice =
     sessionCheck.status === "inactive"
@@ -34,8 +40,10 @@ export default async function LoginPage({
     <Login3DShell>
       <LoginForm
         supabaseReady={isSupabaseConfigured()}
+        supabaseAdminReady={isSupabaseAdminConfigured()}
         simulationAllowed={isSimulationModeAllowed()}
         initialNotice={initialNotice}
+        initialMode={initialMode}
         redirectTarget={safeNext}
       />
     </Login3DShell>
