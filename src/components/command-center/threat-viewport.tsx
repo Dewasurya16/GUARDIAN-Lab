@@ -217,7 +217,7 @@ export function ThreatViewport({
           <li className="inline-flex items-center gap-1.5">
             <span
               aria-hidden="true"
-              className="inline-block h-2 w-2 rounded-full"
+              className="inline-block h-2 w-2 rounded-full ring-1 ring-black/15"
               style={{ background: palette.flowDanger }}
             />
             Berbahaya
@@ -225,17 +225,17 @@ export function ThreatViewport({
           <li className="inline-flex items-center gap-1.5">
             <span
               aria-hidden="true"
-              className="inline-block h-2 w-2 rounded-full"
+              className="inline-block h-2 w-2 rounded-full ring-1 ring-black/15"
               style={{ background: palette.flowSafe }}
             />
             Tidak berbahaya
           </li>
           <li className="inline-flex items-center gap-1">
-            <span aria-hidden="true" className="inline-flex">
+            <span aria-hidden="true" className="inline-flex gap-0.5">
               {SEVERITY_ORDER.map((severity) => (
                 <span
                   key={severity}
-                  className="inline-block h-2 w-2 rounded-full"
+                  className="inline-block h-2 w-2 rounded-full ring-1 ring-black/15"
                   style={{ background: palette.severity[severity] }}
                 />
               ))}
