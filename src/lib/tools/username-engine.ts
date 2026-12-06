@@ -21,12 +21,28 @@ export function runPythonScanner(engine: "Maigret" | "Sherlock", username: strin
   return runPythonScript(`${engine.toLowerCase()}_lookup.py`, [username], { signal, python: engine === "Sherlock" ? process.env.SHERLOCK_PYTHON_PATH : undefined });
 }
 
+/** The Docker image installs the scanners here (Dockerfile, MAIGRET_PYTHON_PATH). */
+export const IMAGE_PYTHON = "/opt/maigret/bin/python";
+
+/**
+ * Interpreter for the scanner bridges. A configured path that does not exist on this host (for example a
+ * Windows path copied into a Linux server's env file) is skipped instead of failing every scanner; the
+ * project venv and the image venv come next, then the system interpreter.
+ */
+export function resolvePython(configured: Array<string | undefined>, options: { cwd?: string; platform?: NodeJS.Platform; exists?: (file: string) => boolean } = {}): string {
+  const platform = options.platform ?? process.platform, exists = options.exists ?? existsSync;
+  const local = platform === "win32" ? path.win32.join(options.cwd ?? process.cwd(), ".venv-maigret", "Scripts", "python.exe")
+    : path.posix.join(options.cwd ?? process.cwd(), ".venv-maigret", "bin", "python");
+  const candidates = [...configured.map(value => value?.trim()).filter((value): value is string => Boolean(value)), local, ...(platform === "win32" ? [] : [IMAGE_PYTHON])];
+  // A bare command name ("python3") is looked up on PATH by the OS, so it cannot be checked here.
+  return candidates.find(file => !/[\\/]/.test(file) || exists(file)) ?? (platform === "win32" ? "python.exe" : "python3");
+}
+
 /** Run a fixed bridge script in scripts/ with discrete arguments; stdout must be one JSON document. */
 export function runPythonScript(scriptName: string, args: string[], options: { signal?: AbortSignal; python?: string; timeoutMs?: number } = {}): Promise<unknown> {
   const { signal } = options;
   // Fixed script and discrete arguments; request data is never shell code.
-  const local = path.join(process.cwd(), ".venv-maigret", process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
-  const python = options.python || process.env.MAIGRET_PYTHON_PATH || (existsSync(local) ? local : process.platform === "win32" ? "python.exe" : "python3");
+  const python = resolvePython([options.python, process.env.MAIGRET_PYTHON_PATH]);
   const script = path.join(process.cwd(), "scripts", scriptName);
   const env: NodeJS.ProcessEnv = { NODE_ENV: process.env.NODE_ENV, PYTHONUTF8: "1", PYTHONIOENCODING: "utf-8" };
   // Do not pass Supabase credentials, API keys, or app secrets to the scanner.
@@ -46,6 +62,14 @@ export function runPythonScript(scriptName: string, args: string[], options: { s
       } catch { reject(new Error(error && "code" in error && error.code === "ENOENT" ? "PYTHON_NOT_FOUND" : "MAIGRET_FAILED")); }
     });
   });
+}
+
+/** Why a scanner bridge could not start, for the source card: interpreter missing vs package missing. */
+export function scannerSetupMessage(tool: string, code: string): string {
+  const fix = "Periksa server dengan: node scripts/check-osint-tools.mjs (di Docker: docker compose exec web node scripts/check-osint-tools.mjs).";
+  return code === "PYTHON_NOT_FOUND"
+    ? `${tool} tidak dijalankan: interpreter Python tidak ditemukan di server (MAIGRET_PYTHON_PATH, .venv-maigret, atau /opt/maigret). ${fix}`
+    : `${tool} tidak dijalankan: paket atau datanya belum terpasang pada interpreter Python server (pip install -r scripts/requirements-maigret.txt). ${fix}`;
 }
 
 export function publicLink(value: string): string | undefined {
@@ -84,7 +108,7 @@ export async function scanUsernameEngine(report: IdentityReport, engine: "Maigre
   } catch (error) {
     const missing = error instanceof Error && ["PYTHON_NOT_FOUND", "MAIGRET_NOT_INSTALLED", "SHERLOCK_NOT_INSTALLED", "SHERLOCK_DATA_MISSING"].includes(error.message);
     report.sources.push({ name: engine, status: missing ? "blocked" : "unavailable", message: missing
-      ? `Python, paket atau database ${engine} belum tersedia. Pasang requirements-maigret.txt dan periksa konfigurasi interpreter.`
+      ? scannerSetupMessage(engine, (error as Error).message)
       : `${engine} tidak dapat menyelesaikan pemeriksaan (koneksi, timeout, atau respons tidak valid). Ini bukan hasil nihil.` });
   }
   return report;

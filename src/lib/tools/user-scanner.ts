@@ -3,7 +3,7 @@ import type { EvidenceLevel, IdentityReport, PublishedContact, UserScannerRun } 
 import { addEdge, isInternalEmailDomain, profileNode } from "./contact-osint";
 import { canonicalAccountUrl } from "./identity-merge";
 import { addRegisteredPlatform } from "./registration-check";
-import { publicLink, runPythonScript } from "./username-engine";
+import { publicLink, runPythonScript, scannerSetupMessage } from "./username-engine";
 
 /**
  * user-scanner (kaifcodec/user-scanner, MIT) via scripts/user_scanner_lookup.py:
@@ -147,7 +147,7 @@ export async function runUserScanner(report: IdentityReport, sourceNodeId: strin
     const missing = error instanceof Error && ["PYTHON_NOT_FOUND", "USER_SCANNER_NOT_INSTALLED"].includes(error.message);
     run.status = missing ? "missing" : "failed";
     report.sources.push({ name, status: missing ? "blocked" : "unavailable", message: missing
-      ? "user-scanner belum terpasang. Jalankan pip install -r scripts/requirements-maigret.txt pada interpreter Maigret."
+      ? scannerSetupMessage("user-scanner", (error as Error).message)
       : `user-scanner untuk ${value} gagal atau melewati batas waktu. Ini bukan hasil nihil.` });
   }
 }
