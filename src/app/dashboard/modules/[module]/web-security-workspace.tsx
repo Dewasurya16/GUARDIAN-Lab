@@ -459,73 +459,97 @@ export function WebSecurityWorkspace({ queueName }: { queueName: string }) {
         notice={deepLinkNotice}
       />
 
-      <div className="module-enter no-print flex flex-col gap-3 border-b border-hairline pb-5 lg:flex-row lg:items-end lg:justify-between">
-        <div className="min-w-0">
-          <p className="font-mono-data text-xs font-semibold tracking-[0.2em] text-terracotta uppercase">
-            Modul 05 // Unified Web Security Command
-          </p>
-          <div className="mt-1 flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-              Web Security &amp; Threat Intelligence Suite
-            </h1>
-            <span className="font-mono-data rounded-md border border-hairline bg-tag px-2.5 py-0.5 text-xs font-semibold text-ink">
-              {queueName}
-            </span>
+      <div className="module-enter no-print space-y-4 border-b border-hairline pb-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0 flex-1">
+            <p className="font-mono-data text-xs font-semibold tracking-[0.2em] text-terracotta uppercase">
+              Modul 05 // Unified Web Security Command
+            </p>
+            <div className="mt-1 flex flex-wrap items-center gap-2.5">
+              <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+                Web Security &amp; Threat Intelligence Suite
+              </h1>
+              <span className="font-mono-data rounded-md border border-hairline bg-tag px-2.5 py-0.5 text-xs font-semibold text-ink">
+                {queueName}
+              </span>
+            </div>
+            <p className="mt-1 max-w-3xl text-sm text-stone">
+              Audit keamanan web pasif mengacu pada OWASP Top 10:2021, OWASP ASVS v4.0.3, OWASP
+              Secure Headers Project, NIST SP 800-52, dan CWE (SSL/TLS &amp; cipher, Headers &amp;
+              CSP, HTML/SRI, Cookie/CORS, SPF/DMARC/CAA) serta cek reputasi ancaman tunggal maupun
+              massal.
+            </p>
           </div>
-          <p className="mt-1 max-w-3xl text-sm text-stone">
-            Audit keamanan web pasif mengacu pada OWASP Top 10:2021, OWASP ASVS v4.0.3, OWASP
-            Secure Headers Project, NIST SP 800-52, dan CWE (SSL/TLS &amp; cipher, Headers &amp;
-            CSP, HTML/SRI, Cookie/CORS, SPF/DMARC/CAA) serta cek reputasi ancaman tunggal maupun
-            massal.
-          </p>
-        </div>
 
-        <div className="flex shrink-0 flex-wrap gap-2">
           <Link
             href="/dashboard/riwayat"
-            className="btn-editorial-secondary inline-flex min-h-11 items-center gap-1.5 rounded-md px-3.5 text-xs font-semibold transition"
+            className="btn-editorial-secondary inline-flex min-h-11 shrink-0 items-center gap-1.5 self-start rounded-md px-3.5 text-xs font-semibold transition"
           >
             <span>Riwayat Scan</span>
             <span aria-hidden="true">&rarr;</span>
           </Link>
-          {activeBundle ? (
-            <>
-              <button
-                type="button"
-                onClick={handleExportJson}
-                className="btn-editorial-secondary inline-flex min-h-11 items-center rounded-md px-3.5 text-xs font-semibold transition"
-              >
-                Export JSON
-              </button>
-              <button
-                type="button"
-                onClick={handleExportMarkdown}
-                className="btn-editorial-secondary inline-flex min-h-11 items-center rounded-md px-3.5 text-xs font-semibold transition"
-              >
-                Export Markdown
-              </button>
-              <button
-                type="button"
-                onClick={handleExportCsv}
-                className="btn-editorial-secondary inline-flex min-h-11 items-center rounded-md px-3.5 text-xs font-semibold transition"
-              >
-                Export CSV
-              </button>
-              <button
-                type="button"
-                onClick={handleExportPrintPdf}
-                className="btn-editorial-primary inline-flex min-h-11 items-center rounded-md px-3.5 text-xs font-bold transition"
-              >
-                Export PDF (Cetak)
-              </button>
-              <EmailReportButton
-                kind="web_security"
-                source={htmlSource(() => reportRootRef.current, `Laporan Keamanan Web ${activeBundle.targetLabel}`)}
-                className="btn-editorial-secondary inline-flex min-h-11 items-center gap-2 rounded-md px-3.5 text-xs font-semibold transition disabled:opacity-60"
-              />
-            </>
-          ) : null}
         </div>
+
+        {activeBundle ? (
+          <div
+            data-testid="web-security-export-bar"
+            className="rounded-lg border border-hairline bg-surface px-4 py-3.5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-2.5">
+              <p className="font-mono-data text-[10px] font-semibold tracking-[0.16em] text-terracotta uppercase">
+                Ekspor &amp; Kirim Laporan
+              </p>
+              <p className="min-w-0 truncate text-xs text-stone">
+                Target:{" "}
+                <span className="font-mono-data font-semibold text-ink">
+                  {activeBundle.targetLabel}
+                </span>
+              </p>
+            </div>
+
+            <div className="mt-3 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleExportJson}
+                  className="btn-editorial-secondary inline-flex min-h-11 items-center rounded-md px-3.5 text-xs font-semibold transition"
+                >
+                  Export JSON
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportMarkdown}
+                  className="btn-editorial-secondary inline-flex min-h-11 items-center rounded-md px-3.5 text-xs font-semibold transition"
+                >
+                  Export Markdown
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportCsv}
+                  className="btn-editorial-secondary inline-flex min-h-11 items-center rounded-md px-3.5 text-xs font-semibold transition"
+                >
+                  Export CSV
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportPrintPdf}
+                  className="btn-editorial-primary inline-flex min-h-11 items-center rounded-md px-3.5 text-xs font-bold transition"
+                >
+                  Export PDF (Cetak)
+                </button>
+              </div>
+
+              <div className="border-t border-hairline pt-3 xl:border-t-0 xl:border-l xl:pt-0 xl:pl-4">
+                <EmailReportButton
+                  kind="web_security"
+                  layout="inline"
+                  source={htmlSource(() => reportRootRef.current, `Laporan Keamanan Web ${activeBundle.targetLabel}`)}
+                  className="btn-editorial-secondary inline-flex min-h-11 items-center gap-2 rounded-md px-3.5 text-xs font-semibold transition disabled:opacity-60"
+                />
+              </div>
+            </div>
+          </div>
+        ) : null}
       </div>
 
       {/* 12-Column Asymmetric Hero: Scanner Form (7 cols) + Live 3D OWASP Dome (5 cols) */}

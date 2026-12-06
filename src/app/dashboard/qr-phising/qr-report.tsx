@@ -120,7 +120,7 @@ export function QrReport({ report, savedNotice }: { report: QrLinkReport; savedN
             </p>
           </div>
         </div>
-        <div className="mt-5 flex flex-wrap gap-2">
+        <div className="mt-5 flex flex-wrap items-start gap-2">
           <button type="button" onClick={() => void exportPdf()} disabled={exporting} className={PRIMARY_BUTTON}>
             {exporting ? <ButtonSpinner /> : null}
             {exporting ? "Membuat PDF..." : "Unduh Laporan PDF"}

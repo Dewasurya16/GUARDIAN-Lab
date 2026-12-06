@@ -795,7 +795,7 @@ export function PhishingWorkspace({ queueName }: { queueName: string }) {
                 </span>
               ) : null}
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-start gap-2">
               <button
                 type="button"
                 onClick={handleExportJson}
