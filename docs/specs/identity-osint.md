@@ -9,7 +9,7 @@ Lihat juga [konfigurasi, cakupan dan pengujian Maigret](./maigret.md).
 |---|---|---|
 | Username | Maigret + Sherlock (maks. 100 situs per mesin), lalu pemeriksaan profil dan aktivitas | Setelah itu pivot kontak berjalan (lihat di bawah). |
 | Email | Gravatar (hash SHA-256 email), pencarian email publik GitHub, DNS MX domain | Email tidak diubah menjadi username. Domain internal (`INTERNAL_DOMAINS`) diblokir sebelum ada request keluar. |
-| Nomor telepon | Metadata offline `libphonenumber-js` (negara, jenis nomor, format E.164) | Nomor tanpa kode negara dianggap nomor Indonesia (`+62`). Bila penyedia diaktifkan, Apify dapat mencari listing bisnis publik, bukan data pemilik nomor. |
+| Nomor telepon | Metadata offline `libphonenumber-js` (negara, jenis nomor, format E.164) | Nomor tanpa kode negara dianggap nomor Indonesia (`+62`). Bila penyedia diaktifkan, Apify mencari listing bisnis publik dan memeriksa registrasi WhatsApp/Telegram beserta profil publiknya (kandidat; lihat "Profiling lokasi"). Database caller-ID dan data broker tidak dipakai. |
 
 ## Platform tempat email/nomor terdaftar (holehe / ignorant)
 
@@ -76,6 +76,79 @@ Actor yang sama dengan yang diekspos `mcp.apify.com/?tools=…automation-lab/ins
 - **Transport.** Memakai Actor Runs API bersama (`src/lib/tools/apify-runs.ts`, juga dipakai Bot Detector Instagram).
 - **Pengujian.** `tests/google-maps-places.test.ts`. Uji langsung: `+1 650-253-0000` → Googleplex; domain `apify.com` → kantor Apify, Praha (18 detik).
 - **Pengaruh ke penilaian.** Hasil ini bukan faktor skor verifikasi. Pada `trust-v5`, listing yang **sudah diklaim pemilik dan tidak tutup** mengurangi indeks risiko scam 10 poin (lihat "Indeks risiko"); listing yang belum diklaim, berstatus klaim tidak diketahui, atau tutup tidak mengubah penilaian.
+
+## Profiling lokasi (Apify)
+
+Dari username, email atau nomor sampai **estimasi lokasi tingkat kota/negara**, dengan bukti per sumber. Pengambilan data:
+[apify-location.ts](../../src/lib/tools/apify-location.ts) (actor baru) serta adapter Instagram/X/GitHub yang sudah ada.
+Penggabungan dan skor kepercayaan: [location.ts](../../src/features/identity-osint/location.ts). Setiap nilai disimpan
+mentah di node (`locationSignals`), lalu disimpulkan di `inferLocation`.
+
+| Di graph | Sumber | Yang disimpan |
+|---|---|---|
+| Akun Instagram | `apify/instagram-profile-scraper` + `apify/instagram-post-scraper` (run yang sudah ada untuk aktivitas, tanpa biaya tambahan) | Negara "Account based in" (About), kota alamat bisnis, tag lokasi posting milik akun (maks. 10 tempat) |
+| Akun X | TwitterAPI.io (panggilan yang sudah ada) | Field lokasi profil |
+| Akun GitHub | API publik GitHub (gratis) | Field lokasi profil |
+| Akun TikTok | `clockworks/tiktok-profile-scraper`, maks. 3 akun × 8 video terbaru | Negara pembuatan video, geotag video, region akun |
+| Channel YouTube | `streamers/youtube-channel-scraper`, maks. 3 channel | Negara di bagian About channel |
+| Profil LinkedIn | `harvestapi/linkedin-profile-scraper`, mode **tanpa** pencarian email, maks. 3 profil | Lokasi profil (kota, negara) |
+| Email | `oday/mawsool-email-linkedin-lookup`, maks. 3 email | Profil LinkedIn yang cocok **persis** (node profil baru, bukti `published`) dan lokasinya |
+| Nomor | `vero-api/whatsapp-scraper`, maks. 3 nomor | Registrasi WhatsApp (node platform, kandidat), nama/kategori bisnis, kota alamat bisnis, kota yang disebut di about |
+| Nomor | `akula.marketing/Telegram-Get-Phone-Info`, nomor pertama saja | Registrasi Telegram, @username (node profil kandidat + node username untuk "Perluas dari node ini"), kota yang disebut di bio |
+
+**Inferensi.** Bobot per sinyal: kuat 3, sedang 2, lemah 1. Kota dan negara dipilih dari skor tertinggi.
+
+| Sinyal | Kota | Negara |
+|---|---|---|
+| Lokasi yang ditulis di profil (X, GitHub, LinkedIn, user-scanner) | kuat | sedang |
+| Negara yang dilaporkan platform (Instagram About, region TikTok) | – | kuat |
+| Negara di channel YouTube | – | sedang |
+| Geotag posting/video | sedang bila ≥ 3 posting, selainnya lemah | lemah |
+| Negara pembuatan video TikTok | – | sedang bila ≥ 3 video, selainnya lemah |
+| Kota yang disebut di bio/about | sedang | lemah |
+| Alamat bisnis (Instagram, WhatsApp, Google Maps) | lemah | lemah |
+| Metadata nomor telepon | – | sedang |
+
+- Kepercayaan `tinggi`: kota didukung sinyal kuat, tanpa kota lain yang juga kuat dan tanpa konflik negara. `sedang`: kota hanya dari bio, geotag atau alamat bisnis, atau ada konflik. `rendah`: hanya negara/zona waktu.
+- Negara dilengkapi dari kamus kota bila tidak ada sinyal negara. Bila sinyal menunjuk negara lain, estimasi memakai negara kota dan konfliknya dicatat di bukti.
+- Pembacaan teks tempat: batas kata ("usaha" bukan "USA", "balik" bukan "Bali"); format "Kota, Provinsi", "Kota, Wilayah, Negara" (LinkedIn) dan "Kota, ST" (AS); segmen jalan/kelurahan dilewati. Kata umum yang juga nama kota (malang, medan, palu, solo, …) di bio hanya dihitung bila ditulis kapital. Teks yang bukan nama tempat ("Planet Earth") tidak dijadikan kota.
+- Geotag adalah tempat yang pernah dikunjungi, bukan alamat. Geotag hanya masuk estimasi (tidak bisa mengalahkan lokasi yang ditulis di profil) dan tidak masuk daftar "Lokasi yang dicantumkan".
+
+**Batas privasi (keputusan desain).**
+- Hasil berhenti di kota/negara. Alamat jalan, kode pos dan koordinat dari akun tidak disimpan, karena bisnis rumahan mencantumkan alamat rumah. Koordinat tetap hanya dari listing Google Maps.
+- Teks bio, about, caption dan deskripsi mentah tidak keluar dari adapter; yang disimpan hanya nama tempat yang dikenali.
+- Tidak diambil: foto profil, status terakhir online, riwayat kerja/pendidikan, email LinkedIn, data bocoran. Opsi actor yang terkait dimatikan.
+- Tidak dipakai: database caller-ID (Truecaller dan sejenisnya), people-search dan skip-trace. Datanya tidak dipublikasikan pemilik, sebagian besar hanya untuk AS, dan berisiko di bawah UU PDP.
+- Akun dari nomor (WhatsApp/Telegram) berstatus **kandidat**: nomor prabayar didaur ulang operator, jadi akun bisa milik pengguna sebelumnya. Nomor yang tidak ditemukan di Telegram bukan bukti nomor tidak dipakai, karena pemilik dapat menyembunyikannya.
+- AI tidak menerima sinyal lokasi.
+
+**Gating dan biaya.**
+- Memakai opt-in penyedia berbayar yang sama (`includeSocialProviders`) dan token `APIFY_API_TOKEN`. Tidak dijalankan dari bot Telegram; dari MCP hanya dengan `paid_providers`.
+- Kill switch `APIFY_LOCATION_PROFILING=false`. Daftar sumber aktif `APIFY_LOCATION_SOURCES` (`tiktok,youtube,linkedin,email-linkedin,whatsapp,telegram`; kosong = semua).
+- Batas biaya per run `APIFY_LOCATION_MAX_CHARGE_USD` (default 0,1; maks. 1).
+- Perkiraan biaya maksimum per pencarian: TikTok $0,072; Telegram $0,05; WhatsApp $0,006 per nomor; LinkedIn $0,004 per profil; email → LinkedIn $0,002 per email; YouTube $0,0013 per channel.
+- Semua run berjalan bersamaan di tahap akhir, bersama bot detector dan Google Maps. Satu sumber yang gagal tidak menghentikan yang lain, dan kegagalan tidak pernah dilaporkan sebagai hasil nihil.
+
+**Jaringan.** Transport bersama ([apify-runs.ts](../../src/lib/tools/apify-runs.ts)) memulai run tanpa menahan koneksi (`waitForFinish=0`), lalu polling dengan tunggu ≤ 10 detik. Baca data diulang bila koneksi direset; start run maks. 2 kali. Runner Instagram mendapat perlakuan yang sama dan kini menerima status `TIMED-OUT` (data parsial) sesuai ejaan Apify; sebelumnya ditulis `TIMED_OUT` sehingga data parsial selalu dibuang. Pengukuran 2026-12-06 di jaringan pengembangan:
+- Request start yang ditahan 60 detik untuk actor lambat (TikTok, Telegram) selalu direset.
+- Sekitar 8% GET biasa ke API Apify direset.
+- Run di atas batas paket (5 run bersamaan pada free plan) diterima Apify dengan status `READY` dan diantrekan, bukan ditolak.
+
+**Uji langsung (2026-12-06, akun free plan).**
+
+| Sumber | Target uji | Hasil |
+|---|---|---|
+| LinkedIn | `linkedin.com/in/williamhgates` (contoh di README actor) | "Seattle, Washington, United States" → **Seattle, Amerika Serikat (tinggi)** |
+| YouTube | `@Apify` | Czechia |
+| Email → LinkedIn | email demo di input contoh actor | Cocok persis; lokasi berformat "Kota, Wilayah, Negara" terbaca sebagai kota + negara |
+| WhatsApp, Telegram | +1 202-555-0123 (rentang fiktif, tidak pernah dialokasikan) | Tidak terdaftar; jalur negatif dan transport berfungsi |
+| TikTok | `@apifytech`, `@natgeo` | Profil terbaca; video tanpa `locationCreated`/`locationMeta`. `authorMeta.region` tidak lagi dikembalikan actor |
+| Instagram | `nasa`, `natgeo` | Posting terbaru tanpa tag lokasi. Bagian About (negara) tidak dikembalikan pada free plan |
+| X, GitHub | NASA ("Pale Blue Dot"), torvalds ("Portland, OR") | "Pale Blue Dot" diabaikan; "Portland, OR" → Portland, Amerika Serikat |
+
+Jalur positif geotag Instagram/TikTok dan profil bisnis WhatsApp/Telegram belum teruji langsung, karena tidak ada sampel publik bertag yang dicoba. Keduanya diuji dengan data berbentuk output actor.
+
+**Pengujian.** `tests/location.test.ts`, `tests/apify-location.test.ts`, `tests/apify-runs.test.ts`, `tests/social-provider-activity.test.ts`, `tests/identity-analysis-location.test.ts`, `tests/profile-panel.test.ts`.
 
 ## Input gabungan (username + email + nomor)
 

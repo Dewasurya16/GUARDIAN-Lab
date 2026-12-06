@@ -95,7 +95,9 @@ export function buildIdentityProfile(report: IdentityReport, { includeRiskIndice
     ...report.nodes.filter(n => n.kind === "username").map(n => ({ value: n.label, source: n.source })),
   ]);
   const places = report.nodes.flatMap(n => (n.kind === "place" && n.place ? [n.place] : []));
-  const locations = tally([...meta(["location", "country", "city"]), ...places.map(p => ({ value: p.address, source: "Google Maps" }))]);
+  // Locations an account or its platform states (Apify/provider adapters); geotags are places visited, not stated.
+  const stated = report.nodes.flatMap(n => (n.locationSignals ?? []).filter(s => s.kind === "profile_location" || s.kind === "platform_country" || s.kind === "business_address").map(s => ({ value: s.value, source: s.source })));
+  const locations = tally([...meta(["location", "country", "city"]), ...stated, ...places.map(p => ({ value: p.address, source: "Google Maps" }))]);
   const organizations = tally([...meta(["company", "organization"]), ...places.map(p => ({ value: p.name, source: "Google Maps" }))]);
 
   const hits = report.abuse?.hits ?? [];

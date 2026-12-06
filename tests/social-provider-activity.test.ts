@@ -181,3 +181,87 @@ describe("social providers in the authenticated enrichment flow",()=>{
     expect(result.sources.filter(source=>source.name.includes("Instagram")||source.name.includes("TwitterAPI.io")).map(source=>source.status)).toEqual(["blocked","blocked"]);
   });
 });
+
+describe("location published by Instagram and X accounts",()=>{
+  /** Real-shaped rows: the profile Actor's About + businessAddress, the post Actor's locationName per post. */
+  function locatedFetch(options:{private?:boolean}={}) {
+    const base=apifyFetch();
+    return vi.fn<typeof fetch>(async(url,init)=>{
+      const u=String(url);
+      if(u.includes("profileData"))return response([{id:"123",username:"example",postsCount:100,private:options.private??false,
+        about:{country:"Indonesia",date_joined:"January 2019",date_joined_as_timestamp:1546300800},
+        businessAddress:{street_address:"Jl. Rumah Pribadi 7",city_name:"Bandung",zip_code:"40111",latitude:-6.9,longitude:107.6},
+        latestPosts:[{id:"9",ownerId:"123",timestamp:time(9),locationName:"Bandung, Indonesia"}]}]);
+      if(u.includes("postData"))return response([
+        {id:"1",ownerId:"123",timestamp:time(1),locationName:"Bandung, Indonesia"},
+        {id:"2",ownerId:"123",timestamp:time(2),locationName:"Bandung, Indonesia"},
+        {id:"9",ownerId:"123",timestamp:time(9),locationName:"Bandung, Indonesia"},
+        {id:"3",ownerId:"123",timestamp:time(3),locationName:"Pantai Kuta, Bali"},
+        {id:"4",ownerId:"other",timestamp:time(4),locationName:"Paris, France"},
+        {id:"5",ownerId:"123",timestamp:time(5),locationName:"Tokyo, Japan",isPinned:true},
+      ]);
+      return base(url,init);
+    });
+  }
+  it("reports the About country, the business city and the owner's geotags, never the street or another owner's tags",async()=>{
+    const result=await fetchSocialProviderActivity(ig,{now,signal:AbortSignal.timeout(1000),config,fetchImpl:locatedFetch()});
+    expect(result.location).toHaveLength(4);
+    expect(result.location).toEqual(expect.arrayContaining([
+      {kind:"platform_country",value:"Indonesia",source:"Instagram (About)"},
+      {kind:"business_address",value:"Bandung",city:"Bandung",source:"Instagram (alamat bisnis)"},
+      {kind:"geotag",value:"Bandung, Indonesia",count:3,source:"Instagram (geotag posting)"},
+      {kind:"geotag",value:"Pantai Kuta, Bali",count:1,source:"Instagram (geotag posting)"},
+    ]));
+    expect(JSON.stringify(result)).not.toMatch(/Rumah Pribadi|40111|107\.6|-6\.9|Paris|Tokyo/);
+  });
+  it("keeps only the About country for a private account",async()=>{
+    const result=await fetchSocialProviderActivity(ig,{now,signal:AbortSignal.timeout(1000),config,fetchImpl:locatedFetch({private:true})});
+    expect(result.location?.filter(s=>s.kind==="geotag")).toEqual([]);
+    expect(result.location).toContainEqual({kind:"platform_country",value:"Indonesia",source:"Instagram (About)"});
+  });
+  it("reports the X profile location but never tweet locations",async()=>{
+    const fetchImpl=vi.fn<typeof fetch>().mockResolvedValueOnce(response({...xUser,data:{...xUser.data,location:"  Bandung, Jawa Barat "}})).mockResolvedValueOnce(response({status:"success",data:{tweets:tweets()},has_next_page:false,next_cursor:""}));
+    const result=await fetchSocialProviderActivity(x,{now,signal:AbortSignal.timeout(1000),config,fetchImpl});
+    expect(result.location).toEqual([{kind:"profile_location",value:"Bandung, Jawa Barat",source:"X (lokasi profil)"}]);
+    expect(JSON.stringify(result)).not.toContain("do not retain");
+    const blank=await fetchSocialProviderActivity(x,{now,signal:AbortSignal.timeout(1000),config,fetchImpl:vi.fn<typeof fetch>().mockResolvedValueOnce(response({...xUser,data:{...xUser.data,location:" "}})).mockResolvedValueOnce(response({status:"success",data:{tweets:[]},has_next_page:false,next_cursor:""}))});
+    expect(blank.location??[]).toEqual([]);
+  });
+  it("attaches the provider's location signals to the account node during enrichment",async()=>{
+    const input:IdentityReport={kind:"username",target:"example",checkedAt:new Date(now).toISOString(),nodes:[{id:"target",kind:"target",label:"example",source:"Input",detail:"Target",evidence:"input"},{id:"ig",kind:"profile",label:"Instagram",source:"Maigret",url:ig.profileUrl,detail:"Candidate",evidence:"candidate"}],edges:[],sources:[],notices:[],searches:[]};
+    const result=await enrichAccountActivity(input,{now,providerConfig:{apifyToken:config.apifyToken},fetchImpl:locatedFetch()});
+    expect(result.nodes.find(n=>n.id==="ig")?.locationSignals).toContainEqual({kind:"platform_country",value:"Indonesia",source:"Instagram (About)"});
+  });
+});
+
+describe("Instagram runner on an unreliable network",()=>{
+  const reset=()=>Object.assign(new TypeError("fetch failed"),{cause:Object.assign(new Error("read ECONNRESET"),{code:"ECONNRESET"})});
+  it("retries reads that fail with a connection reset instead of losing the account data",async()=>{
+    const base=apifyFetch();let failures=2;
+    const fetchImpl=vi.fn<typeof fetch>(async(url,init)=>{
+      if(String(url).includes("profileData")&&failures-->0)throw reset();
+      return base(url,init);
+    });
+    const result=await fetchSocialProviderActivity(ig,{now,signal:AbortSignal.timeout(5000),config,fetchImpl});
+    expect(result.status).toBe("available");
+    expect(result.activity?.totalPosts).toBe(100);
+  });
+  it("keeps the partial posts of a run that timed out (Apify status TIMED-OUT)",async()=>{
+    const base=apifyFetch();
+    const fetchImpl=vi.fn<typeof fetch>(async(url,init)=>{
+      const u=new URL(String(url));
+      if(u.pathname.includes("/actors/")&&u.pathname.includes("post-scraper"))return response({data:{id:"postRun",status:"TIMED-OUT",defaultDatasetId:"postData"}});
+      return base(url,init);
+    });
+    const result=await fetchSocialProviderActivity(ig,{now,signal:AbortSignal.timeout(5000),config,fetchImpl});
+    expect(result.activity?.sampleSize).toBe(30);
+    expect(result.diagnostic.status).toBe("limited");
+  });
+  it("polls a running Actor with short waits",async()=>{
+    const fetchImpl=apifyFetch({running:true});
+    await fetchSocialProviderActivity(ig,{now,signal:AbortSignal.timeout(5000),config,fetchImpl});
+    const polls=fetchImpl.mock.calls.map(([url])=>new URL(String(url))).filter(u=>u.pathname.startsWith("/v2/actor-runs/")&&!u.pathname.endsWith("/abort"));
+    expect(polls.length).toBeGreaterThan(0);
+    for(const poll of polls)expect(Number(poll.searchParams.get("waitForFinish"))).toBeLessThanOrEqual(15);
+  });
+});

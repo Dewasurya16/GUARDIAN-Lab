@@ -86,18 +86,21 @@ export function prepareIdentityReportForPrint(report: IdentityReport): IdentityR
 /** Keep only coarse, self-reported places. Phone prefixes and account matches are not locations of a person. */
 export function publicProfileRegions(nodes: IdentityNode[]) {
   const regions = new Map<string, { value: string; sources: Set<string> }>();
+  const add = (raw: string | undefined, source: string) => {
+    const value = raw?.trim();
+    if (!value || value.length > 80 || !/^[\p{L}\p{M} .,'’()-]+$/u.test(value) ||
+        /\b(?:jl|jalan|gang|blok|rumah|street|road|avenue|apartment)\b/i.test(value)) return;
+    const key = labelKey(value);
+    const region = regions.get(key) ?? { value, sources: new Set<string>() };
+    region.sources.add(source);
+    regions.set(key, region);
+  };
   for (const node of nodes) {
     const scanned = node.userScanner;
-    if (node.kind !== "profile" || !scanned || scanned.confidence === "conflicting") continue;
-    for (const field of ["city", "region", "country", "location"]) {
-      const value = scanned.metadata[field]?.trim();
-      if (!value || value.length > 80 || !/^[\p{L}\p{M} .,'’()-]+$/u.test(value) ||
-          /\b(?:jl|jalan|gang|blok|rumah|street|road|avenue|apartment)\b/i.test(value)) continue;
-      const key = labelKey(value);
-      const region = regions.get(key) ?? { value, sources: new Set<string>() };
-      region.sources.add(scanned.site);
-      regions.set(key, region);
-    }
+    if (node.kind !== "profile" || scanned?.confidence === "conflicting") continue;
+    if (scanned) for (const field of ["city", "region", "country", "location"]) add(scanned.metadata[field], scanned.site);
+    // Stated by the account (profile field) or its platform (country); geotags are places visited, not stated.
+    for (const signal of node.locationSignals ?? []) if (signal.kind === "profile_location" || signal.kind === "platform_country") add(signal.value, signal.source);
   }
   return [...regions.values()].map(region => ({ value: region.value, sources: [...region.sources] }));
 }

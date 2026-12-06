@@ -9,7 +9,34 @@ export interface PublishedContact {
   sourceUrl: string;
 }
 
+/**
+ * A location value observed on one account or platform record, kept raw. Inference (city/country,
+ * strength, confidence) happens in location.ts, never in the adapters.
+ */
+export interface NodeLocationSignal {
+  /**
+   * profile_location: location the account owner wrote on the profile (X, GitHub, LinkedIn, YouTube country).
+   * platform_country: country the platform itself reports for the account (Instagram "Account based in", TikTok region).
+   * geotag: place tagged on the account's own public posts or videos; `count` = number of posts.
+   * post_country: country where the platform says the account's videos were made (TikTok); `count` = videos.
+   * business_address: city of an address a business profile publishes (Instagram business, WhatsApp Business).
+   *   Adapters keep the city only: no street, postal code or coordinates, since a home business lists a home.
+   * bio: about/bio text that may name a place.
+   */
+  kind: "profile_location" | "platform_country" | "geotag" | "post_country" | "business_address" | "bio";
+  /** The observed text, trimmed. */
+  value: string;
+  /** Structured parts when the source returns them; country may be a name or an ISO 3166-1 alpha-2 code. */
+  city?: string;
+  country?: string;
+  count?: number;
+  /** Who reported it, e.g. "Instagram (About)". */
+  source: string;
+}
+
 export interface IdentityNode {
+  /** Location values this account or platform record published (Apify actors, provider APIs). */
+  locationSignals?: NodeLocationSignal[];
   botAssessment?: import("./bot-score").BotAssessment;
   publishedContacts?: PublishedContact[];
   activity?: AccountActivity;

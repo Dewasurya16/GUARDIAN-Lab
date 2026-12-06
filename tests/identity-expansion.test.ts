@@ -90,6 +90,18 @@ describe("multi-hop expansion", () => {
     expect(report.edges.filter(e => e.to === jane[0]!.id)).toHaveLength(2);
     expect(new Set(report.sources.map(s => s.name)).size).toBe(report.sources.length);
   });
+  it("keeps the location of a GitHub account found during expansion", async () => {
+    const fetchImpl = vi.fn(async (input: string | URL | Request) => new URL(String(input)).hostname === "api.gravatar.com"
+      ? json({ profile_url: "https://gravatar.com/jane", verified_accounts: [{ service_label: "GitHub", url: "https://github.com/janedev" }] })
+      : json({ total_count: 0, items: [] }));
+    const api = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+    const request = vi.fn<AccountRequest>(async url => url.startsWith("https://api.github.com/users/janedev")
+      ? api(url.includes("/events") ? [] : { login: "janedev", location: "Makassar" }) : html("<p>Gravatar</p>"));
+    const report = usernameReport([{ id: "gh", url: "https://github.com/person", emails: ["jane@example.org"] }]);
+    await pivotPublishedContacts(report, { fetchImpl, request, resolveMx: async () => [], now });
+    const found = report.nodes.find(n => n.url === "https://github.com/janedev")!;
+    expect(found.locationSignals).toEqual([{ kind: "profile_location", value: "Makassar", source: "GitHub (lokasi profil)" }]);
+  });
   it("does not call paid providers or inspect beyond the depth limit", async () => {
     const fetchImpl = vi.fn(async (input: string | URL | Request) => new URL(String(input)).hostname === "api.gravatar.com"
       ? json({ profile_url: "https://gravatar.com/jane", verified_accounts: [{ service_label: "X", url: "https://x.com/jane" }] })

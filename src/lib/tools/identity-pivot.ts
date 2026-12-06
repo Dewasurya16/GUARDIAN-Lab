@@ -118,6 +118,7 @@ export async function pivotPublishedContacts(report: IdentityReport, options: Pi
           reason: result.status === "available" ? "Halaman/profil dapat diakses pada sumber publik (perluasan dari kontak). Kepemilikan akun belum diverifikasi." : "Profil hasil perluasan belum dapat dikonfirmasi; tidak dihapus karena ditautkan sumber API." };
         if (result.activity) node.activity = result.activity;
         if (result.contacts.length) node.publishedContacts = result.contacts;
+        if (result.location) node.locationSignals = result.location;
       } catch {
         node.availability = { status: "unverified", checkedAt, reason: "Profil hasil perluasan belum dapat diperiksa (akses, jaringan, atau waktu)." };
       }

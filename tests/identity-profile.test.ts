@@ -168,6 +168,18 @@ describe("buildIdentityProfile — names, usernames, locations and organizations
       { value: "jdoe", count: 1, sources: ["Profil publik"] },
     ]);
   });
+  it("lists locations stated by accounts or platforms (Apify/providers), but not places visited in geotags", () => {
+    const profile = buildIdentityProfile(report([
+      published("li", { locationSignals: [{ kind: "profile_location", value: "Bandung, Jawa Barat", source: "LinkedIn (lokasi profil)" }] }),
+      published("ig", { locationSignals: [{ kind: "platform_country", value: "Indonesia", source: "Instagram (About)" }, { kind: "geotag", value: "Pantai Kuta, Bali", count: 3, source: "Instagram (geotag posting)" }] }),
+      node("wa", "platform", "WhatsApp Business", { evidence: "candidate", source: "Apify / WhatsApp",
+        locationSignals: [{ kind: "business_address", value: "Malang, Indonesia", city: "Malang", country: "Indonesia", source: "WhatsApp Business (alamat)" }] }),
+    ]));
+    const values = profile.locations.map(l => l.value);
+    expect(values).toEqual(expect.arrayContaining(["Bandung, Jawa Barat", "Indonesia", "Malang, Indonesia"]));
+    expect(values).not.toContain("Pantai Kuta, Bali");
+    expect(profile.locations.find(l => l.value === "Indonesia")?.sources).toEqual(["Instagram (About)"]);
+  });
   it("does not list an email or phone target as a username", () => {
     const email = buildIdentityProfile(report([account("gh", scanned("GitHub", "confirmed", {}, "jane"))], { kind: "email", target: "jane@example.org" }));
     expect(email.usernames).toEqual([{ value: "jane", count: 1, sources: ["GitHub"] }]);

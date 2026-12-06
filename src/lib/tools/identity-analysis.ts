@@ -7,6 +7,7 @@ import { profileIdentityWithAi } from "@/lib/ai/identity-profiler";
 import { checkAbuseReports } from "./abuse-reports";
 import { detectInstagramBots } from "./instagram-bot-detector";
 import { lookupMapsPlaces } from "./google-maps-places";
+import { profileLocationsWithApify } from "./apify-location";
 import { enrichAccountActivity } from "./account-activity";
 import { IdentityRequestSchema, lookupIdentity } from "./identity-osint";
 import { pivotPublishedContacts } from "./identity-pivot";
@@ -45,10 +46,12 @@ export async function runIdentityAnalysis(input: z.input<typeof IdentityRequestS
   data.sources = mergeSources(data.sources);
   if (data.registrations?.skipped) data.notices.push(`${data.registrations.skipped} email/nomor tambahan tidak dicek registrasinya karena batas per pencarian; gunakan "Perluas dari node ini".`);
   attachBotAssessments(data);
-  // Paid Apify actors (Instagram bot detector, Google Maps business listings) share the paid-provider opt-in.
+  // Paid Apify actors (Instagram bot detector, Google Maps business listings, location profiling of TikTok/YouTube/
+  // LinkedIn accounts and of the emails/phones via LinkedIn, WhatsApp and Telegram) share the paid-provider opt-in.
   const paidProviders = parsed.includeSocialProviders ?? parsed.includeAi;
   await Promise.all([checkAbuseReports(data, { signal: final }),
-    ...(paidProviders ? [detectInstagramBots(data, { signal: final }), lookupMapsPlaces(data, { signal: final, internalDomains })] : [])]);
+    ...(paidProviders ? [detectInstagramBots(data, { signal: final }), lookupMapsPlaces(data, { signal: final, internalDomains }),
+      profileLocationsWithApify(data, { signal: final, internalDomains })] : [])]);
   markCombinedCorroboration(data);
   data.trust = assessIdentityTrust(data);
   if (parsed.includeAi) data.ai = await profileIdentityWithAi(data, { signal: final });

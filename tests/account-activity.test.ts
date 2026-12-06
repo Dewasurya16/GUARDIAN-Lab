@@ -90,6 +90,13 @@ describe("account activity evidence",()=>{
     expect(input.nodes[1]?.activity).toMatchObject({sampleKind:"activity_events",totalPosts:null,sampleSize:30});
     expect(JSON.stringify(input.nodes[1]?.activity)).not.toContain("999");
   });
+  it("keeps the location a GitHub profile publishes",async()=>{
+    const request=vi.fn<AccountRequest>(async url=>url.includes("events/public")?json([]):json({login:"person",created_at:"2020-01-01T00:00:00Z",location:" Medan, Sumatera Utara "}));
+    const input=await enrichAccountActivity(report(["https://github.com/person"]),{request,now});
+    expect(input.nodes[1]?.locationSignals).toEqual([{kind:"profile_location",value:"Medan, Sumatera Utara",source:"GitHub (lokasi profil)"}]);
+    const none=await enrichAccountActivity(report(["https://github.com/person"]),{now,request:async url=>url.includes("events/public")?json([]):json({login:"person",location:null})});
+    expect(none.nodes[1]?.locationSignals).toBeUndefined();
+  });
   it("keeps confirmed account metadata when feed is unavailable",async()=>{
     const request=vi.fn<AccountRequest>().mockResolvedValueOnce(json({login:"person",created_at:"2020-01-01"})).mockRejectedValueOnce(new Error("timeout"));
     const input=await enrichAccountActivity(report(["https://github.com/person"]),{request,now});
