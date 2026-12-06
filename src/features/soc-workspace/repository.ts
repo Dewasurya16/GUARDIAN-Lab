@@ -74,6 +74,9 @@ function createSupabaseLiveRepository(getClient: () => Promise<Awaited<ReturnTyp
       if (filters.actorType) {
         query = query.eq("actor_type", filters.actorType);
       }
+      if (filters.actorId) {
+        query = query.eq("actor_id", filters.actorId);
+      }
 
       const { data, error } = await query;
       if (error) {

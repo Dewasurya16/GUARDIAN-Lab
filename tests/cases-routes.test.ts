@@ -21,7 +21,7 @@ const json = (method: string, url: string, body?: unknown, origin = "http://loca
   new Request(url, { method, headers: { "content-type": "application/json", origin, host: "localhost" }, body: body === undefined ? undefined : JSON.stringify(body) });
 const params = (id: string) => ({ params: Promise.resolve({ id }) });
 
-function saveScan(verdict = "benign", riskScore = 5) {
+function saveScan(verdict = "benign", riskScore = 5, requestedBy = "u1") {
   return appendSimulationScanJob(
     {
       queue_name: "guardians-qr",
@@ -31,6 +31,7 @@ function saveScan(verdict = "benign", riskScore = 5) {
       payload: { scanType: "qr_link", url: "https://contoh.go.id/" },
       result: { qrReport: { inputUrl: "https://contoh.go.id/", finalUrl: "https://contoh.go.id/", verdict, riskScore } },
       completed_at: new Date().toISOString(),
+      requested_by: requestedBy,
     },
     mocks.store,
   );
@@ -110,5 +111,21 @@ describe("cases API", () => {
     expect(detail.data.timeline.at(-1)).toMatchObject({ kind: "status", status: "resolved", note: "Domain resmi instansi." });
 
     expect((await patch({ status: "investigating" })).status).toBe(409);
+  });
+
+  it("keeps an analyst out of another analyst's scans and cases, but lets an admin in", async () => {
+    const { body } = await fileCase();
+    const id = body.data.caseId;
+    const foreignScan = saveScan("benign", 5, "u1");
+
+    mocks.auth.mockResolvedValue({ status: "authenticated", session: { userId: "u2", role: "soc_analyst" } });
+    expect((await (await casesRoute.GET(json("GET", "http://localhost/api/cases"))).json()).data).toEqual([]);
+    expect((await caseRoute.GET(json("GET", "http://localhost/api/cases/x"), params(id))).status).toBe(404);
+    expect((await caseRoute.PATCH(json("PATCH", "http://localhost/api/cases/x", { status: "investigating" }), params(id))).status).toBe(404);
+    expect((await casesRoute.POST(json("POST", "http://localhost/api/cases", { scanJobId: foreignScan.id }))).status).toBe(404);
+
+    mocks.auth.mockResolvedValue({ status: "authenticated", session: { userId: "admin-1", role: "admin" } });
+    expect((await (await casesRoute.GET(json("GET", "http://localhost/api/cases"))).json()).data).toHaveLength(1);
+    expect((await caseRoute.GET(json("GET", "http://localhost/api/cases/x"), params(id))).status).toBe(200);
   });
 });

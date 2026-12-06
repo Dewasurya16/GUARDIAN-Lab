@@ -19,12 +19,13 @@ import {
 
 type IncidentRow = Database["public"]["Tables"]["incidents"]["Row"];
 
-const CASE_COLUMNS = "id, code, title, indicator, severity, status, source_module, created_at, updated_at, resolved_at";
+const CASE_COLUMNS = "id, code, title, indicator, severity, status, source_module, created_at, updated_at, resolved_at, created_by";
 const SEVERITY_ORDER: ScanSeverity[] = ["low", "medium", "high", "critical"];
 const UNIQUE_VIOLATION = "23505";
 const CODE_RETRIES = 3;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function toCase(row: Pick<IncidentRow, "id" | "code" | "title" | "indicator" | "severity" | "status" | "source_module" | "created_at" | "updated_at" | "resolved_at">): CaseRecord {
+function toCase(row: Pick<IncidentRow, "id" | "code" | "title" | "indicator" | "severity" | "status" | "source_module" | "created_at" | "updated_at" | "resolved_at" | "created_by">): CaseRecord {
   return {
     id: row.id,
     code: row.code,
@@ -36,6 +37,7 @@ function toCase(row: Pick<IncidentRow, "id" | "code" | "title" | "indicator" | "
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     resolvedAt: row.resolved_at,
+    createdBy: row.created_by,
   };
 }
 
@@ -119,12 +121,39 @@ function createSupabaseCasesRepository(): CasesRepository {
       if (error) throw new Error(`Gagal menaikkan severity kasus: ${error.message}`);
     },
 
-    async list({ status, limit }) {
+    async list({ status, limit, visibleTo }) {
       let query = admin.from("incidents").select(CASE_COLUMNS).order("created_at", { ascending: false }).limit(limit);
       if (status) query = query.eq("status", status);
+      if (visibleTo) {
+        const { data: scans, error: scanError } = await admin
+          .from("scan_jobs")
+          .select("incident_id")
+          .eq("requested_by", visibleTo)
+          .not("incident_id", "is", null)
+          .limit(1000);
+        if (scanError) throw new Error(`Gagal memuat kasus: ${scanError.message}`);
+        // Both values are UUIDs (session user id and incident ids from the database), so the filter
+        // string cannot carry PostgREST syntax.
+        const ids = [...new Set((scans ?? []).map((row) => row.incident_id).filter((id): id is string => UUID.test(id ?? "")))];
+        if (!UUID.test(visibleTo)) return [];
+        query = query.or(ids.length ? `created_by.eq.${visibleTo},id.in.(${ids.join(",")})` : `created_by.eq.${visibleTo}`);
+      }
       const { data, error } = await query;
       if (error) throw new Error(`Gagal memuat kasus: ${error.message}`);
       return (data ?? []).map(toCase);
+    },
+
+    async isVisibleTo(caseId, userId) {
+      const record = await fetchCase(caseId);
+      if (!record) return false;
+      if (record.createdBy === userId) return true;
+      const { count, error } = await admin
+        .from("scan_jobs")
+        .select("id", { count: "exact", head: true })
+        .eq("incident_id", caseId)
+        .eq("requested_by", userId);
+      if (error) throw new Error(`Gagal memeriksa akses kasus: ${error.message}`);
+      return (count ?? 0) > 0;
     },
 
     async get(id) {
@@ -171,12 +200,12 @@ function createSupabaseCasesRepository(): CasesRepository {
     async findScan(scanJobId) {
       const { data, error } = await admin
         .from("scan_jobs")
-        .select("id, incident_id, module, payload, result")
+        .select("id, incident_id, requested_by, module, payload, result")
         .eq("id", scanJobId)
         .maybeSingle();
       if (error) throw new Error(`Gagal membaca scan: ${error.message}`);
       if (!data) return null;
-      return { id: data.id, caseId: data.incident_id, summary: summarizeScanJob(data) };
+      return { id: data.id, caseId: data.incident_id, requestedBy: data.requested_by, summary: summarizeScanJob(data) };
     },
 
     async countActive() {

@@ -18,6 +18,7 @@
   --pr-serious: #f18a59;
   --pr-critical: #dc3c3d;
   --pr-neutral: #8a8a8a;
+  --table-row-hover: transparent;
   min-height: 100vh;
   background: #dfe5ec;
   color: var(--pr-ink);
@@ -44,6 +45,10 @@
 .pr-btn:focus-visible { outline: 2px solid var(--pr-teal); outline-offset: 2px; }
 .pr-btn-primary { background: var(--pr-teal); border-color: var(--pr-teal); color: #04121a; }
 .pr-btn-primary:hover { background: #5eead4; }
+.pr-btn:disabled { opacity: 0.6; cursor: wait; }
+.pr-toolbar .pr-email-hint { flex: none; font-size: 11px; color: #cbd5e1; }
+.pr-toolbar .pr-email-ok { color: #86efac; }
+.pr-toolbar .pr-email-error { color: #fca5a5; }
 
 .pr-paper {
   width: 100%; max-width: 210mm; margin: 0 auto; background: var(--pr-surface); border-radius: 6px;
@@ -144,6 +149,11 @@
 .pr-table th { text-align: left; font-weight: 600; color: var(--pr-ink-2); font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; padding: 5px 8px 5px 0; border-bottom: 1px solid var(--pr-axis); }
 .pr-table td { padding: 5px 8px 5px 0; border-bottom: 1px solid var(--pr-hair); vertical-align: top; word-break: break-word; }
 .pr-table tr { break-inside: avoid; }
+.pr-screen .pr-table tbody tr,
+.pr-screen .pr-table tbody tr:hover {
+  background-color: transparent !important;
+  transition: none !important;
+}
 .pr-table thead { display: table-header-group; break-after: avoid; }
 .pr-table td.pr-r, .pr-table th.pr-r { text-align: right; padding-right: 0; }
 .pr-tag { display: inline-flex; align-items: center; gap: 5px; }

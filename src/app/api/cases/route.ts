@@ -20,7 +20,7 @@ export async function GET(request: Request) {
   }
 
   try {
-    const data = await getCasesRepository().list(query.data);
+    const data = await getCasesRepository().list({ ...query.data, visibleTo: guard.visibleTo });
     return NextResponse.json({ requestId: guard.requestId, data }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return serverError(guard.requestId, error, "Failed to list cases");
@@ -39,7 +39,10 @@ export async function POST(request: Request) {
   try {
     const repo = getCasesRepository();
     const scan = await repo.findScan(body.data.scanJobId);
-    if (!scan) return errorResponse(guard.requestId, 404, "SCAN_NOT_FOUND", "Hasil scan tidak ditemukan.");
+    // An analyst may only file their own scans; someone else's scan id answers as not found.
+    if (!scan || (guard.visibleTo && scan.requestedBy !== guard.visibleTo)) {
+      return errorResponse(guard.requestId, 404, "SCAN_NOT_FOUND", "Hasil scan tidak ditemukan.");
+    }
     if (scan.caseId) {
       return errorResponse(guard.requestId, 409, "ALREADY_FILED", "Hasil scan ini sudah masuk kasus.", { caseId: scan.caseId });
     }

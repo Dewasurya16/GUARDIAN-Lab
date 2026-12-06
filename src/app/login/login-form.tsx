@@ -1,40 +1,220 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useLoginStage } from "@/app/login/login-stage-context";
 import { startGuardianPageLoader } from "@/components/theme/guardian-loader-script";
 import type { AnalystRole } from "@/lib/db/database.types";
 
+type AuthMode = "login" | "register";
+type RegisterStep = 1 | 2;
+
 interface LoginFormProps {
   supabaseReady: boolean;
+  supabaseAdminReady: boolean;
   simulationAllowed: boolean;
   initialNotice?: string;
+  initialMode?: AuthMode;
   redirectTarget: string;
+}
+
+interface Registered {
+  email: string;
+  signedIn: boolean;
+  welcomeEmail: boolean;
+  message: string | null;
+}
+
+const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const INPUT =
+  "mt-1.5 block min-h-11 w-full rounded-md border border-hairline bg-canvas px-3.5 py-2 text-sm text-ink placeholder:text-stone transition-colors focus:border-terracotta focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-terracotta disabled:opacity-60";
+const PRIMARY_BUTTON =
+  "inline-flex min-h-11 w-full items-center justify-center rounded-md bg-terracotta px-4 py-2.5 text-sm font-bold text-terracotta-fg transition hover:bg-terracotta-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta disabled:cursor-not-allowed disabled:bg-tag disabled:text-stone";
+const SECONDARY_BUTTON =
+  "inline-flex min-h-11 items-center justify-center rounded-md border border-hairline bg-canvas px-4 py-2.5 text-sm font-semibold text-ink transition hover:border-terracotta hover:bg-tag focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta disabled:opacity-60";
+const LABEL = "block text-sm font-semibold text-ink";
+const INLINE_LINK =
+  "inline-flex min-h-11 items-center font-semibold text-terracotta underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta";
+
+function prefersReducedMotion(): boolean {
+  return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function InlineSpinner() {
+  return (
+    <span
+      aria-hidden="true"
+      className="mr-2 inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"
+    />
+  );
+}
+
+function passwordRules(password: string, confirm: string) {
+  return [
+    { id: "length", label: "8 sampai 72 karakter", ok: password.length >= 8 && password.length <= 72 },
+    { id: "letter", label: "Memuat huruf", ok: /[A-Za-z]/.test(password) },
+    { id: "digit", label: "Memuat angka", ok: /\d/.test(password) },
+    { id: "match", label: "Konfirmasi sama", ok: confirm.length > 0 && password === confirm },
+  ];
+}
+
+function ErrorAlert({ message }: { message: string }) {
+  return (
+    <p
+      id="auth-error-msg"
+      role="alert"
+      className="auth-nudge rounded-md border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3 py-2 text-sm text-[var(--status-danger-text)]"
+    >
+      {message}
+    </p>
+  );
+}
+
+function StepIndicator({ step }: { step: RegisterStep }) {
+  const steps: { n: RegisterStep; label: string }[] = [
+    { n: 1, label: "Identitas" },
+    { n: 2, label: "Data Akun" },
+  ];
+  return (
+    <ol aria-label="Langkah pendaftaran" className="grid grid-cols-2 gap-2">
+      {steps.map((item) => {
+        const done = step > item.n;
+        const current = step === item.n;
+        return (
+          <li key={item.n} aria-current={current ? "step" : undefined} className="space-y-1.5">
+            <span className="block h-1 overflow-hidden rounded-sm bg-tag">
+              <span
+                className="auth-step-fill block h-full bg-terracotta"
+                style={{ transform: `scaleX(${done || current ? 1 : 0})` }}
+              />
+            </span>
+            <span className={`font-mono-data block text-[11px] font-semibold tracking-[0.14em] uppercase ${current ? "text-ink" : "text-stone"}`}>
+              {item.n}. {item.label}
+              {done ? <span className="sr-only"> (selesai)</span> : null}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function Field({ children }: { children: ReactNode }) {
+  return <div className="auth-field">{children}</div>;
 }
 
 export function LoginForm({
   supabaseReady,
+  supabaseAdminReady,
   simulationAllowed,
   initialNotice,
+  initialMode = "login",
   redirectTarget,
 }: LoginFormProps) {
   const router = useRouter();
+  const stage = useLoginStage();
+  const [activeMode, setActiveMode] = useState<AuthMode>(initialMode);
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+
+  const [regStep, setRegStep] = useState<RegisterStep>(1);
+  const [stepDirection, setStepDirection] = useState<"forward" | "back">("forward");
+  const [fullName, setFullName] = useState("");
+  const [department, setDepartment] = useState("SOC");
+  const [regEmail, setRegEmail] = useState("");
+  const [regPassword, setRegPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [registered, setRegistered] = useState<Registered | null>(null);
+
   const [simRole, setSimRole] = useState<AnalystRole>("soc_analyst");
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorKey, setErrorKey] = useState(0);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  const timers = useRef<number[]>([]);
+  const stepHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const rules = passwordRules(regPassword, confirmPassword);
+  const rulesMet = rules.filter((rule) => rule.ok).length;
+
+  useEffect(() => {
+    const pending = timers.current;
+    return () => pending.forEach((id) => window.clearTimeout(id));
+  }, []);
+
+  // How far along the visitor is: the 3D core behind the card spins up as this rises.
+  const { setCharge } = stage;
+  useEffect(() => {
+    if (registered) {
+      setCharge(1);
+      return;
+    }
+    if (activeMode === "login") {
+      const filled = (EMAIL_SHAPE.test(email.trim()) ? 1 : 0) + (password.length >= 6 ? 1 : 0);
+      setCharge(filled * 0.3);
+      return;
+    }
+    const identity = (fullName.trim().length >= 2 ? 1 : 0) + (department.trim() ? 1 : 0);
+    const account = (EMAIL_SHAPE.test(regEmail.trim()) ? 1 : 0) + rulesMet;
+    setCharge(((identity + account) / 7) * 0.9);
+  }, [activeMode, email, password, fullName, department, regEmail, rulesMet, registered, setCharge]);
+
+  function later(fn: () => void, ms: number) {
+    timers.current.push(window.setTimeout(fn, prefersReducedMotion() ? 0 : ms));
+  }
+
+  function showError(message: string) {
+    setErrorMessage(message);
+    // A repeated error replays the nudge instead of sitting still.
+    setErrorKey((key) => key + 1);
+  }
+
+  function switchMode(nextMode: AuthMode) {
+    if (submitting || nextMode === activeMode) {
+      return;
+    }
+    setActiveMode(nextMode);
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    if (nextMode === "register") {
+      setRegStep(1);
+      setStepDirection("forward");
+      setRegistered(null);
+    }
+  }
+
+  function goToStep(next: RegisterStep) {
+    setStepDirection(next > regStep ? "forward" : "back");
+    setRegStep(next);
+    setErrorMessage(null);
+    if (next > regStep) stage.pulse();
+    // Screen-reader and keyboard users land on the new step's heading, not on a button that just vanished.
+    later(() => stepHeadingRef.current?.focus(), 30);
+  }
+
+  function handleIdentityNext(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (fullName.trim().length < 2) {
+      showError("Nama lengkap minimal 2 karakter.");
+      return;
+    }
+    goToStep(2);
+  }
 
   async function handleLiveSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setErrorMessage(null);
+    setSuccessMessage(null);
 
     if (!email.includes("@")) {
-      setErrorMessage("Format email belum lengkap, contoh: analis@instansi.go.id");
+      showError("Format email belum lengkap, contoh: analis@instansi.go.id");
       return;
     }
     if (password.length < 6) {
-      setErrorMessage("Kata sandi minimal 6 karakter.");
+      showError("Kata sandi minimal 6 karakter.");
       return;
     }
 
@@ -52,9 +232,7 @@ export function LoginForm({
 
       const body = (await response.json()) as { error?: { message?: string } };
       if (!response.ok) {
-        setErrorMessage(
-          body.error?.message ?? "Gagal masuk. Periksa kembali email dan kata sandi.",
-        );
+        showError(body.error?.message ?? "Gagal masuk. Periksa kembali email dan kata sandi.");
         return;
       }
 
@@ -62,16 +240,109 @@ export function LoginForm({
       router.push(redirectTarget);
       router.refresh();
     } catch {
-      setErrorMessage(
-        "Koneksi ke server autentikasi terputus. Coba ulangi beberapa saat lagi.",
-      );
+      showError("Koneksi ke server autentikasi terputus. Coba ulangi beberapa saat lagi.");
     } finally {
       setSubmitting(false);
     }
   }
 
+  async function handleRegisterSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setErrorMessage(null);
+    setSuccessMessage(null);
+
+    const trimmedName = fullName.trim();
+    const trimmedEmail = regEmail.trim();
+    const trimmedDept = department.trim() || "SOC";
+
+    if (trimmedName.length < 2) {
+      goToStep(1);
+      showError("Nama lengkap minimal 2 karakter.");
+      return;
+    }
+    if (!trimmedEmail.includes("@")) {
+      showError("Format email belum lengkap, contoh: analis@instansi.go.id");
+      return;
+    }
+    if (regPassword.length < 8 || regPassword.length > 72) {
+      showError("Kata sandi harus terdiri dari 8 sampai 72 karakter.");
+      return;
+    }
+    if (!/[A-Za-z]/.test(regPassword) || !/\d/.test(regPassword)) {
+      showError("Kata sandi wajib memuat kombinasi huruf dan angka.");
+      return;
+    }
+    if (regPassword !== confirmPassword) {
+      showError("Konfirmasi kata sandi tidak sama dengan kata sandi.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const response = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          fullName: trimmedName,
+          department: trimmedDept,
+          email: trimmedEmail,
+          password: regPassword,
+          confirmPassword,
+        }),
+      });
+
+      const body = (await response.json()) as {
+        ok?: boolean;
+        signedIn?: boolean;
+        welcomeEmail?: boolean;
+        message?: string;
+        user?: { email?: string };
+        error?: { message?: string };
+      };
+
+      if (!response.ok) {
+        showError(body.error?.message ?? "Gagal mendaftarkan akun baru. Coba ulangi kembali.");
+        return;
+      }
+
+      const createdEmail = body.user?.email ?? trimmedEmail.toLowerCase();
+      setRegPassword("");
+      setConfirmPassword("");
+      setRegistered({ email: createdEmail, signedIn: Boolean(body.signedIn), welcomeEmail: Boolean(body.welcomeEmail), message: body.message ?? null });
+
+      // Three sonar waves from the core: the account is live.
+      stage.pulse();
+      later(() => stage.pulse(), 320);
+      later(() => stage.pulse(), 640);
+
+      if (body.signedIn) {
+        later(() => {
+          startGuardianPageLoader();
+          router.push(redirectTarget);
+          router.refresh();
+        }, 1500);
+      }
+    } catch {
+      showError("Koneksi ke server registrasi terputus. Coba ulangi beberapa saat lagi.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function continueToLogin() {
+    if (!registered) return;
+    setEmail(registered.email);
+    setPassword("");
+    setSuccessMessage(
+      registered.message ?? "Akun berhasil dibuat. Silakan masuk menggunakan email dan kata sandi Anda.",
+    );
+    setRegistered(null);
+    setActiveMode("login");
+  }
+
   async function handleSimulationEnter() {
     setErrorMessage(null);
+    setSuccessMessage(null);
     setSubmitting(true);
     try {
       const response = await fetch("/api/auth/login", {
@@ -85,7 +356,7 @@ export function LoginForm({
 
       const body = (await response.json()) as { error?: { message?: string } };
       if (!response.ok) {
-        setErrorMessage(body.error?.message ?? "Gagal memulai mode simulasi lokal.");
+        showError(body.error?.message ?? "Gagal memulai mode simulasi lokal.");
         return;
       }
 
@@ -93,20 +364,65 @@ export function LoginForm({
       router.push(redirectTarget);
       router.refresh();
     } catch {
-      setErrorMessage("Gagal menghubungi endpoint login lokal.");
+      showError("Gagal menghubungi endpoint login lokal.");
     } finally {
       setSubmitting(false);
     }
   }
 
+  const registerBlocked = !supabaseReady || !supabaseAdminReady;
+  const errorAlert = errorMessage ? <ErrorAlert key={errorKey} message={errorMessage} /> : null;
+  const stepAnimation = stepDirection === "forward" ? "auth-step-forward" : "auth-step-back";
+
   return (
     <div className="space-y-5">
+      <div
+        role="tablist"
+        aria-label="Mode autentikasi analis"
+        className="relative grid grid-cols-2 gap-1 rounded-md border border-hairline bg-canvas p-1"
+      >
+        {/* One sliding plate behind both tabs, so switching reads as one physical piece moving. */}
+        <span
+          aria-hidden="true"
+          className="auth-tab-plate absolute inset-y-1 left-1 w-[calc(50%-0.375rem)] rounded bg-terracotta"
+          style={{ transform: activeMode === "register" ? "translateX(calc(100% + 0.25rem))" : "translateX(0)" }}
+        />
+        {(["login", "register"] as const).map((mode) => (
+          <button
+            key={mode}
+            id={`auth-tab-${mode}`}
+            type="button"
+            role="tab"
+            aria-selected={activeMode === mode}
+            aria-controls={`auth-panel-${mode}`}
+            disabled={submitting}
+            onClick={() => switchMode(mode)}
+            className={`relative z-[1] min-h-11 rounded px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta ${
+              activeMode === mode
+                ? "font-bold text-terracotta-fg"
+                : "font-semibold text-stone hover:text-ink"
+            }`}
+          >
+            {mode === "login" ? "Masuk" : "Daftar Akun"}
+          </button>
+        ))}
+      </div>
+
       {initialNotice ? (
         <div
           role="alert"
           className="rounded-md border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-4 py-3 text-sm text-[var(--status-danger-text)]"
         >
           {initialNotice}
+        </div>
+      ) : null}
+
+      {successMessage ? (
+        <div
+          role="status"
+          className="auth-field rounded-md border border-[var(--status-safe-border)] bg-[var(--status-safe-bg)] px-4 py-3 text-sm text-[var(--status-safe-text)]"
+        >
+          {successMessage}
         </div>
       ) : null}
 
@@ -120,75 +436,304 @@ export function LoginForm({
             <code className="font-mono-data rounded border border-[var(--status-warn-border)] bg-surface px-1 text-ink">
               .env.local
             </code>{" "}
-            untuk mengaktifkan login produksi. Selama pengembangan lokal, gunakan panel Mode
-            Simulasi Lokal di bawah.
+            untuk mengaktifkan login dan registrasi produksi. Selama pengembangan lokal,
+            gunakan panel Mode Simulasi Lokal di bawah.
           </p>
         </div>
       ) : null}
 
-      <form onSubmit={handleLiveSubmit} className="space-y-4" noValidate>
-        <div>
-          <label
-            htmlFor="login-email"
-            className="block text-sm font-semibold text-ink"
-          >
-            Email Analis Instansi
-          </label>
-          <input
-            id="login-email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            required
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            placeholder="analis@instansi.go.id"
-            aria-describedby={errorMessage ? "login-error-msg" : undefined}
-            className="mt-1.5 block min-h-11 w-full rounded-md border border-hairline bg-canvas px-3.5 py-2 text-sm text-ink placeholder:text-stone focus:border-terracotta"
-          />
-        </div>
-
-        <div>
-          <label
-            htmlFor="login-password"
-            className="block text-sm font-semibold text-ink"
-          >
-            Kata Sandi
-          </label>
-          <input
-            id="login-password"
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            required
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            placeholder="Masukkan kata sandi akun SOC"
-            aria-describedby={errorMessage ? "login-error-msg" : undefined}
-            className="mt-1.5 block min-h-11 w-full rounded-md border border-hairline bg-canvas px-3.5 py-2 text-sm text-ink placeholder:text-stone focus:border-terracotta"
-          />
-        </div>
-
-        {errorMessage ? (
-          <p
-            id="login-error-msg"
-            role="alert"
-            className="rounded-md border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3 py-2 text-sm text-[var(--status-danger-text)]"
-          >
-            {errorMessage}
+      {activeMode === "register" && supabaseReady && !supabaseAdminReady ? (
+        <div className="rounded-md border border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] px-4 py-3 text-sm text-[var(--status-warn-text)]">
+          <p className="font-semibold">
+            Kunci Server Supabase Belum Diisi
           </p>
-        ) : null}
+          <p className="mt-1 text-xs leading-relaxed opacity-90">
+            Isi{" "}
+            <code className="font-mono-data rounded border border-[var(--status-warn-border)] bg-surface px-1 text-ink">
+              SUPABASE_SERVICE_ROLE_KEY
+            </code>{" "}
+            pada{" "}
+            <code className="font-mono-data rounded border border-[var(--status-warn-border)] bg-surface px-1 text-ink">
+              .env.local
+            </code>{" "}
+            lalu restart server agar pendaftaran langsung tanpa verifikasi email dapat aktif.
+          </p>
+        </div>
+      ) : null}
 
-        <button
-          type="submit"
-          disabled={submitting || !supabaseReady}
-          className="inline-flex min-h-11 w-full items-center justify-center rounded-md bg-terracotta px-4 py-2.5 text-sm font-bold text-terracotta-fg transition hover:bg-terracotta-hover disabled:cursor-not-allowed disabled:bg-tag disabled:text-stone"
-        >
-          {submitting ? "Memverifikasi Sesi..." : "Masuk ke Ruang Operasi"}
-        </button>
-      </form>
+      {/* Perspective lives on this wrapper so each panel can turn in 3D as it enters. */}
+      <div className="auth-stage">
+        {activeMode === "login" ? (
+          <form
+            key="login"
+            id="auth-panel-login"
+            role="tabpanel"
+            aria-labelledby="auth-tab-login"
+            onSubmit={handleLiveSubmit}
+            className="auth-panel-turn space-y-4"
+            noValidate
+          >
+            <Field>
+              <label htmlFor="login-email" className={LABEL}>
+                Email Analis Instansi
+              </label>
+              <input
+                id="login-email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                required
+                disabled={submitting}
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder="analis@instansi.go.id"
+                aria-describedby={errorMessage ? "auth-error-msg" : undefined}
+                className={INPUT}
+              />
+            </Field>
 
-      {simulationAllowed ? (
+            <Field>
+              <label htmlFor="login-password" className={LABEL}>
+                Kata Sandi
+              </label>
+              <input
+                id="login-password"
+                name="password"
+                type="password"
+                autoComplete="current-password"
+                required
+                disabled={submitting}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder="Masukkan kata sandi akun SOC"
+                aria-describedby={errorMessage ? "auth-error-msg" : undefined}
+                className={INPUT}
+              />
+            </Field>
+
+            {supabaseReady ? (
+              <p className="-mt-2 text-right">
+                <Link
+                  href="/login/lupa-sandi"
+                  className="inline-flex min-h-11 items-center text-sm font-medium text-stone underline-offset-4 transition hover:text-terracotta hover:underline"
+                >
+                  Lupa kata sandi?
+                </Link>
+              </p>
+            ) : null}
+
+            {errorAlert}
+
+            <button type="submit" disabled={submitting || !supabaseReady} className={PRIMARY_BUTTON}>
+              {submitting ? (
+                <>
+                  <InlineSpinner />
+                  Memverifikasi Sesi...
+                </>
+              ) : (
+                "Masuk ke Ruang Operasi"
+              )}
+            </button>
+
+            <p className="text-center text-xs text-stone">
+              Belum memiliki akun analis?{" "}
+              <button type="button" onClick={() => switchMode("register")} className={INLINE_LINK}>
+                Daftar akun baru
+              </button>
+            </p>
+          </form>
+        ) : registered ? (
+          <div key="registered" id="auth-panel-register" role="tabpanel" aria-labelledby="auth-tab-register" className="auth-panel-turn space-y-4 text-center">
+            <svg viewBox="0 0 64 64" aria-hidden="true" className="mx-auto h-16 w-16 text-[var(--status-safe-text)]">
+              <circle className="auth-check-ring" cx="32" cy="32" r="28" fill="none" stroke="currentColor" strokeWidth="3" />
+              <path className="auth-check-mark" d="M20 33 l8 8 l16 -18" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <div role="status" className="auth-field space-y-1">
+              <p className="text-lg font-bold tracking-tight text-ink">Akun analis siap</p>
+              <p className="text-sm break-words text-stone">
+                {registered.signedIn
+                  ? `${registered.email} terdaftar. Membuka ruang operasi...`
+                  : `${registered.email} terdaftar. Masuk dengan kata sandi yang baru Anda buat.`}
+              </p>
+              {registered.welcomeEmail ? (
+                <p className="text-xs text-stone">Email sambutan berisi rincian akun sedang dikirim ke alamat itu.</p>
+              ) : null}
+            </div>
+            {registered.signedIn ? (
+              <p className="flex min-h-11 items-center justify-center text-sm text-stone">
+                <InlineSpinner />
+                Mengalihkan
+              </p>
+            ) : (
+              <button type="button" onClick={continueToLogin} className={`${PRIMARY_BUTTON} auth-field`}>
+                Lanjut Masuk
+              </button>
+            )}
+          </div>
+        ) : (
+          <div key="register" id="auth-panel-register" role="tabpanel" aria-labelledby="auth-tab-register" className="auth-panel-turn space-y-4">
+            <StepIndicator step={regStep} />
+
+            {regStep === 1 ? (
+              <form key="step-1" onSubmit={handleIdentityNext} className={`space-y-3.5 ${stepAnimation}`} noValidate>
+                <h3 ref={stepHeadingRef} tabIndex={-1} className="text-sm font-bold text-ink auth-step-heading">
+                  Siapa Anda di tim SOC?
+                </h3>
+                <Field>
+                  <label htmlFor="register-fullname" className={LABEL}>
+                    Nama Lengkap
+                  </label>
+                  <input
+                    id="register-fullname"
+                    name="fullName"
+                    type="text"
+                    autoComplete="name"
+                    required
+                    value={fullName}
+                    onChange={(event) => setFullName(event.target.value)}
+                    placeholder="Contoh: Budi Santoso"
+                    aria-describedby={errorMessage ? "auth-error-msg" : undefined}
+                    className={INPUT}
+                  />
+                </Field>
+
+                <Field>
+                  <label htmlFor="register-department" className={LABEL}>
+                    Unit / Departemen
+                  </label>
+                  <input
+                    id="register-department"
+                    name="department"
+                    type="text"
+                    autoComplete="organization"
+                    value={department}
+                    onChange={(event) => setDepartment(event.target.value)}
+                    placeholder="SOC"
+                    className={INPUT}
+                  />
+                </Field>
+
+                {errorAlert}
+
+                <button type="submit" disabled={registerBlocked} className={`${PRIMARY_BUTTON} auth-field`}>
+                  Lanjut ke Data Akun
+                </button>
+              </form>
+            ) : (
+              <form key="step-2" onSubmit={handleRegisterSubmit} className={`space-y-3.5 ${stepAnimation}`} noValidate>
+                <h3 ref={stepHeadingRef} tabIndex={-1} className="text-sm font-bold break-words text-ink auth-step-heading">
+                  Buat akses masuk untuk {fullName.trim().split(/\s+/)[0] || "Anda"}
+                </h3>
+                <Field>
+                  <label htmlFor="register-email" className={LABEL}>
+                    Email Analis Instansi
+                  </label>
+                  <input
+                    id="register-email"
+                    name="email"
+                    type="email"
+                    autoComplete="email"
+                    required
+                    disabled={submitting}
+                    value={regEmail}
+                    onChange={(event) => setRegEmail(event.target.value)}
+                    placeholder="analis@instansi.go.id"
+                    aria-describedby={errorMessage ? "auth-error-msg" : undefined}
+                    className={INPUT}
+                  />
+                </Field>
+
+                <div className="grid gap-3.5 sm:grid-cols-2">
+                  <Field>
+                    <label htmlFor="register-password" className={LABEL}>
+                      Kata Sandi
+                    </label>
+                    <input
+                      id="register-password"
+                      name="password"
+                      type="password"
+                      autoComplete="new-password"
+                      required
+                      disabled={submitting}
+                      value={regPassword}
+                      onChange={(event) => setRegPassword(event.target.value)}
+                      placeholder="Huruf dan angka"
+                      aria-describedby={errorMessage ? "auth-error-msg register-password-rules" : "register-password-rules"}
+                      className={INPUT}
+                    />
+                  </Field>
+                  <Field>
+                    <label htmlFor="register-confirm-password" className={LABEL}>
+                      Ulangi Kata Sandi
+                    </label>
+                    <input
+                      id="register-confirm-password"
+                      name="confirmPassword"
+                      type="password"
+                      autoComplete="new-password"
+                      required
+                      disabled={submitting}
+                      value={confirmPassword}
+                      onChange={(event) => setConfirmPassword(event.target.value)}
+                      placeholder="Ketik ulang"
+                      aria-describedby={errorMessage ? "auth-error-msg register-password-rules" : "register-password-rules"}
+                      className={INPUT}
+                    />
+                  </Field>
+                </div>
+
+                <ul id="register-password-rules" aria-label="Syarat kata sandi" className="auth-field grid grid-cols-2 gap-x-3 gap-y-1.5">
+                  {rules.map((rule) => (
+                    <li key={rule.id} className={`flex items-center gap-2 text-xs transition-colors ${rule.ok ? "text-[var(--status-safe-text)]" : "text-stone"}`}>
+                      <span
+                        aria-hidden="true"
+                        className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border ${rule.ok ? "auth-rule-on border-current bg-[var(--status-safe-bg)]" : "border-hairline"}`}
+                      >
+                        {rule.ok ? (
+                          <svg viewBox="0 0 12 12" className="h-3 w-3">
+                            <path d="M2.5 6.2 l2.2 2.2 l4.8 -5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                          </svg>
+                        ) : null}
+                      </span>
+                      {rule.label}
+                      <span className="sr-only">{rule.ok ? ": terpenuhi" : ": belum"}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                <p className="auth-field text-xs text-stone">Akun langsung aktif sebagai Analis SOC tanpa perlu verifikasi email.</p>
+
+                {errorAlert}
+
+                <div className="auth-field grid grid-cols-[auto_1fr] gap-2">
+                  <button type="button" onClick={() => goToStep(1)} disabled={submitting} className={SECONDARY_BUTTON}>
+                    Kembali
+                  </button>
+                  <button type="submit" disabled={submitting || registerBlocked} className={PRIMARY_BUTTON}>
+                    {submitting ? (
+                      <>
+                        <InlineSpinner />
+                        Mendaftarkan...
+                      </>
+                    ) : (
+                      "Buat Akun Analis"
+                    )}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            <p className="text-center text-xs text-stone">
+              Sudah memiliki akun?{" "}
+              <button type="button" onClick={() => switchMode("login")} disabled={submitting} className={INLINE_LINK}>
+                Masuk di sini
+              </button>
+            </p>
+          </div>
+        )}
+      </div>
+
+      {simulationAllowed && activeMode === "login" ? (
         <div className="border-t border-hairline pt-4">
           <p className="font-mono-data text-[11px] font-semibold tracking-[0.16em] text-terracotta uppercase">
             Pratinjau Pengembangan Lokal (Non-Produksi)

@@ -12,15 +12,15 @@ export interface AssistantFeature { id: string; title: string; href: string; des
 
 export const ASSISTANT_PAGES: AssistantPage[] = [
   { id: "landing-hero", title: "Beranda: Pertahanan Siber Instansi", href: "/#act-hero", description: "Ringkasan GUARDIAN Lab: pertahanan siber instansi dengan kendali model AI lokal.", keywords: ["beranda", "home", "awal", "tentang", "guardian"] },
-  { id: "landing-manifesto", title: "Kedaulatan Data, Tanpa Kompromi", href: "/#act-manifesto", description: "Prinsip kedaulatan data: data sensitif diproses model lokal, cloud hanya untuk IOC publik.", keywords: ["kedaulatan", "data", "privasi", "lokal", "ollama", "manifesto"] },
-  { id: "landing-modules", title: "4 Modul Keamanan Utama", href: "/#act-modules", description: "Daftar modul keamanan: OSINT & phishing, malware, web security, OS hardening.", keywords: ["modul", "fitur", "layanan", "daftar"] },
-  { id: "landing-command", title: "Masuk ke Ruang Komando", href: "/#act-command", description: "Ajakan masuk ke dashboard SOC.", keywords: ["komando", "mulai", "masuk"] },
+  { id: "landing-modules", title: "8 Modul Keamanan Utama", href: "/#act-modules", description: "Daftar 8 modul keamanan: OSINT identitas, phishing, QR phishing, malware, web security, OS hardening, data breach, dan SS7.", keywords: ["modul", "fitur", "layanan", "daftar"] },
   { id: "dashboard", title: "Ringkasan SOC", href: "/dashboard", description: "Dashboard ringkasan pemindaian, log audit, dan status sistem.", keywords: ["dashboard", "ringkasan", "soc", "statistik", "status"] },
-  { id: "riwayat", title: "Riwayat Scan", href: "/dashboard/riwayat", description: "Semua hasil scan dari semua modul, bisa difilter per modul dan severity lalu diunduh sebagai CSV.", keywords: ["riwayat", "histori", "history", "hasil scan", "semua scan"] },
+  { id: "riwayat", title: "Riwayat Scan", href: "/dashboard/riwayat", description: "Semua hasil scan dari semua modul, dipisah rapi per fitur dan bisa difilter lalu diunduh sebagai CSV.", keywords: ["riwayat", "histori", "history", "hasil scan", "semua scan"] },
   { id: "kasus", title: "Kasus", href: "/dashboard/kasus", description: "Temuan berbahaya yang dikelompokkan per domain, IP, hash, atau host, lengkap dengan timeline dan status penanganan.", keywords: ["kasus", "temuan", "insiden", "case", "investigasi"] },
+  { id: "qr-phishing", title: "Pemindai QR Phising", href: "/dashboard/qr-phising", spoken: "pemindai QR phishing", description: "Pindai kode QR dan QRIS dari kamera, gambar, atau PDF serta periksa reputasi tautannya.", keywords: ["qr", "qris", "qr phishing", "qr phising", "kode qr", "barcode"] },
   { id: "audit-logs", title: "Log Audit", href: "/dashboard/audit-logs", description: "Jejak aktivitas analis, pemindaian, dan penggunaan model AI.", keywords: ["audit", "log", "jejak", "aktivitas"] },
+  { id: "users", title: "Manajemen User", href: "/dashboard/users", spoken: "manajemen user", description: "Kelola peran, status akun analis, dan reset kata sandi (khusus Admin SOC).", keywords: ["manajemen user", "kelola user", "daftar user", "pengguna", "akun analis"] },
+  { id: "mcp", title: "Akses MCP", href: "/dashboard/mcp", spoken: "akses MCP", description: "Kelola token akses Model Context Protocol (MCP) untuk integrasi alat eksternal.", keywords: ["mcp", "akses mcp", "token mcp", "integrasi mcp"] },
   { id: "telegram", title: "Telegram Bot", href: "/dashboard/telegram", description: "Menghubungkan akun Telegram ke GuardianLabBot dengan kode login.", keywords: ["telegram", "bot", "chatbot", "hubungkan", "kode login"] },
-  { id: "mcp-access", title: "Akses MCP", href: "/dashboard/mcp", description: "Token akses MCP server GUARDIAN untuk klien seperti Claude Code.", keywords: ["mcp", "token", "akses", "klien", "integrasi"] },
   { id: "network-anomaly", title: "Network Anomaly", href: "/dashboard/modules/network-anomaly", spoken: "anomali jaringan", description: "Pemantauan anomali jaringan dari SIEM (Wazuh/OpenSearch).", keywords: ["jaringan", "network", "anomali", "siem", "wazuh"] },
 ];
 

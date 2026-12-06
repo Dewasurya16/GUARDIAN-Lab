@@ -24,6 +24,48 @@ export const LoginRequestSchema = z.discriminatedUnion("mode", [
 
 export type LoginRequestPayload = z.infer<typeof LoginRequestSchema>;
 
+export const RegisterRequestSchema = z
+  .object({
+    fullName: z
+      .string()
+      .trim()
+      .min(2, "Nama lengkap minimal 2 karakter.")
+      .max(100, "Nama lengkap maksimal 100 karakter."),
+    department: z.preprocess(
+      (value) => {
+        if (typeof value !== "string") {
+          return "SOC";
+        }
+        const trimmed = value.trim();
+        return trimmed.length > 0 ? trimmed : "SOC";
+      },
+      z
+        .string()
+        .min(1, "Unit/departemen wajib diisi.")
+        .max(80, "Unit/departemen maksimal 80 karakter."),
+    ),
+    email: z
+      .string()
+      .trim()
+      .email("Format email belum lengkap, contoh: analis@instansi.go.id")
+      .transform((value) => value.toLowerCase()),
+    password: z
+      .string()
+      .min(8, "Kata sandi minimal 8 karakter.")
+      .max(72, "Kata sandi maksimal 72 karakter.")
+      .refine(
+        (value) => /[A-Za-z]/.test(value) && /\d/.test(value),
+        "Kata sandi wajib memuat kombinasi huruf dan angka.",
+      ),
+    confirmPassword: z.string().min(1, "Konfirmasi kata sandi wajib diisi."),
+  })
+  .refine((value) => value.password === value.confirmPassword, {
+    path: ["confirmPassword"],
+    message: "Konfirmasi kata sandi tidak sama dengan kata sandi.",
+  });
+
+export type RegisterRequestPayload = z.infer<typeof RegisterRequestSchema>;
+
 export interface SimulationSessionPayload {
   userId: string;
   email: string;
@@ -51,6 +93,9 @@ const SIM_USERS: Record<AnalystRole, SimulationSessionPayload> = {
     isSimulation: true,
   },
 };
+
+/** The two fixed simulation accounts, for read-only screens that list users. */
+export const SIMULATION_USERS: readonly SimulationSessionPayload[] = Object.values(SIM_USERS);
 
 export function createSimulationCookieValue(role: AnalystRole): string {
   if (process.env.NODE_ENV === "production") {

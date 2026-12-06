@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { CommandQuerySchema, loadCommandStats } from "@/features/command-center/load-stats";
+import { isAdmin } from "@/lib/auth/access";
 import { getCurrentAnalystSession } from "@/lib/auth/session";
 import { internalErrorResponse } from "@/lib/http/api-responses";
 
@@ -25,7 +26,8 @@ export async function GET(request: Request) {
   }
 
   try {
-    const data = await loadCommandStats(query.data.days);
+    const { session: analyst } = session;
+    const data = await loadCommandStats(query.data.days, "service", isAdmin(analyst) ? undefined : analyst.userId);
     return NextResponse.json({ requestId, data }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return internalErrorResponse(requestId, error, {

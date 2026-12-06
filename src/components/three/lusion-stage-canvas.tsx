@@ -16,6 +16,9 @@ interface LusionStageCanvasProps {
   paused: boolean;
   accentHex: string;
   pulseSignal: number;
+  /** 0 to 1: how "charged" the core looks (faster spin, stronger morph, wider rings). Defaults to 0. */
+  charge?: number;
+  onReactorClick?: () => void;
 }
 
 interface PacketTrack {
@@ -136,10 +139,21 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
   return t * t * (3 - 2 * t);
 }
 
+function isBlockedByUiElement(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  return Boolean(
+    target.closest(
+      'a, button, input, select, textarea, summary, [role="button"], [role="dialog"], [data-assistant-panel], header, footer, aside, .bg-surface',
+    ),
+  );
+}
+
 export function LusionStageCanvas({
   paused,
   accentHex,
   pulseSignal,
+  charge = 0,
+  onReactorClick,
 }: LusionStageCanvasProps) {
   const { theme } = useTheme();
   const hostRef = useRef<HTMLDivElement | null>(null);
@@ -148,7 +162,13 @@ export function LusionStageCanvas({
   const pausedRef = useRef(paused);
   const accentColorRef = useRef(new THREE.Color(accentHex));
   const triggerShockwaveRef = useRef<(() => void) | null>(null);
+  const chargeRef = useRef(charge);
+  const onReactorClickRef = useRef(onReactorClick);
   const [webglReady, setWebglReady] = useState(true);
+
+  useEffect(() => {
+    onReactorClickRef.current = onReactorClick;
+  }, [onReactorClick]);
 
   useEffect(() => {
     pausedRef.current = paused;
@@ -180,6 +200,10 @@ export function LusionStageCanvas({
       accentColorRef.current = new THREE.Color(theme === "dark" ? "#b24f3f" : "#1e4635");
     }
   }, [accentHex, theme]);
+
+  useEffect(() => {
+    chargeRef.current = Math.min(Math.max(charge, 0), 1);
+  }, [charge]);
 
   useEffect(() => {
     if (pulseSignal > 0) {
@@ -585,10 +609,37 @@ export function LusionStageCanvas({
     disposableGeometries.push(starsGeo);
     disposableMaterials.push(starsMat);
 
-    // Scroll & Pointer state
+    // Scroll, Pointer & Direct 3D Orb Raycasting state
     let scrollTarget = 0;
     let scrollSmooth = 0;
     let pointerTarget = { rotX: 0, rotY: 0 };
+    let clickImpulse = 0;
+    let isHoveringReactor = false;
+    let pointerDownX = 0;
+    let pointerDownY = 0;
+
+    const raycaster = new THREE.Raycaster();
+    const pointerNdc = new THREE.Vector2();
+    const hitWorldPos = new THREE.Vector3();
+    const hitSphere = new THREE.Sphere();
+
+    const hitsReactorOrb = (clientX: number, clientY: number): boolean => {
+      const w = Math.max(window.innerWidth, 1);
+      const h = Math.max(window.innerHeight, 1);
+      pointerNdc.set((clientX / w) * 2 - 1, -(clientY / h) * 2 + 1);
+      raycaster.setFromCamera(pointerNdc, camera);
+      reactorRig.getWorldPosition(hitWorldPos);
+      // Cover the central mineral core and surrounding gyroscopic rings cleanly.
+      const hitRadius = 2.35 * Math.max(1, cageMesh.scale.x);
+      hitSphere.set(hitWorldPos, hitRadius);
+      return raycaster.ray.intersectsSphere(hitSphere);
+    };
+
+    const setReactorCursor = (hovering: boolean) => {
+      if (isHoveringReactor === hovering) return;
+      isHoveringReactor = hovering;
+      document.body.style.cursor = hovering ? "pointer" : "";
+    };
 
     const updateScroll = () => {
       const maxScroll = Math.max(
@@ -602,6 +653,33 @@ export function LusionStageCanvas({
       const nx = (event.clientX / Math.max(window.innerWidth, 1)) * 2 - 1;
       const ny = (event.clientY / Math.max(window.innerHeight, 1)) * 2 - 1;
       pointerTarget = clampPointerParallax(nx, ny, 0.36);
+
+      if (isBlockedByUiElement(event.target)) {
+        setReactorCursor(false);
+        return;
+      }
+      setReactorCursor(hitsReactorOrb(event.clientX, event.clientY));
+    };
+
+    const handlePointerDown = (event: PointerEvent) => {
+      pointerDownX = event.clientX;
+      pointerDownY = event.clientY;
+    };
+
+    const handleWindowClick = (event: MouseEvent) => {
+      if (event.button !== 0) return;
+      if (isBlockedByUiElement(event.target)) return;
+      const dragDist = Math.hypot(event.clientX - pointerDownX, event.clientY - pointerDownY);
+      if (dragDist > 8) return;
+      if ((window.getSelection()?.toString().trim().length ?? 0) > 0) return;
+
+      if (hitsReactorOrb(event.clientX, event.clientY)) {
+        pausedRef.current = false;
+        accentColorRef.current.copy(specs[themeRef.current].terracotta);
+        clickImpulse = 1;
+        fireShockwave();
+        onReactorClickRef.current?.();
+      }
     };
 
     const handleResize = () => {
@@ -616,6 +694,8 @@ export function LusionStageCanvas({
     updateScroll();
     window.addEventListener("scroll", updateScroll, { passive: true });
     window.addEventListener("mousemove", handlePointerMove, { passive: true });
+    window.addEventListener("pointerdown", handlePointerDown, { passive: true });
+    window.addEventListener("click", handleWindowClick);
     window.addEventListener("resize", handleResize);
 
     fireShockwave();
@@ -733,6 +813,7 @@ export function LusionStageCanvas({
     let frameId = 0;
     let elapsed = 0;
     let autoPulseTimer = 0;
+    let chargeSmooth = 0;
     let lastFrameTime = 0;
     // ~50 fps ceiling keeps motion smooth while freeing GPU time for the UI thread.
     const MIN_FRAME_INTERVAL_MS = 20;
@@ -765,7 +846,9 @@ export function LusionStageCanvas({
         return;
       }
 
-      elapsed += 0.014;
+      // Eased toward the target so a jump in charge (a whole field filled at once) still reads as a smooth spin-up.
+      chargeSmooth += (chargeRef.current - chargeSmooth) * 0.05;
+      elapsed += 0.014 * (1 + chargeSmooth * 0.9);
       autoPulseTimer += 0.014;
       if (autoPulseTimer > 4.2) {
         autoPulseTimer = 0;
@@ -791,7 +874,7 @@ export function LusionStageCanvas({
       const act4Finale = smoothstep(0.78, 0.98, scrollSmooth);
 
       // 1. Real-time Ferrofluid Vertex Displacement (intensifies when scrolling!)
-      const morphAmp = 0.12 + absVelocity * 0.08 + act2Explode * 0.05;
+      const morphAmp = 0.12 + absVelocity * 0.08 + act2Explode * 0.05 + chargeSmooth * 0.1;
       const arr = posAttr.array as Float32Array;
       for (let i = 0; i < arr.length; i += 3) {
         const bx = baseFluidPositions[i] ?? 0;
@@ -809,13 +892,19 @@ export function LusionStageCanvas({
       posAttr.needsUpdate = true;
       fluidGeo.computeVertexNormals();
 
-      // 2. Act 2 Exploded-View Reactor Expansion (rings physically expand apart!)
-      const explodeScale = 1 + act2Explode * 0.42;
-      cageMesh.scale.setScalar(1 + act2Explode * 0.35);
+      // 2. Act 2 Exploded-View Reactor Expansion + subtle tactile bounce on direct orb click
+      clickImpulse *= 0.88;
+      if (clickImpulse < 0.004) clickImpulse = 0;
+      const clickBounce = 1 + clickImpulse * 0.08;
+      const explodeScale = (1 + act2Explode * 0.42) * clickBounce;
+      fluidMesh.scale.setScalar(1 + clickImpulse * 0.07);
+      cageMesh.scale.setScalar((1 + act2Explode * 0.35) * clickBounce);
       gyroRing1.scale.setScalar(explodeScale);
-      gyroRing2.scale.setScalar(1 + act2Explode * 0.52);
-      gyroRing3.scale.setScalar(1 + act2Explode * 0.62);
-      orbitalGroup.scale.setScalar(1 + act2Explode * 0.35);
+      gyroRing2.scale.setScalar((1 + act2Explode * 0.52) * clickBounce);
+      gyroRing3.scale.setScalar((1 + act2Explode * 0.62) * clickBounce);
+      orbitalGroup.scale.setScalar((1 + act2Explode * 0.35 + chargeSmooth * 0.14) * clickBounce);
+      gyroRing1.scale.multiplyScalar(1 + chargeSmooth * 0.12);
+      gyroRing3.scale.multiplyScalar(1 + chargeSmooth * 0.18);
 
       // Gyroscopic rotations driven by BOTH time and scroll!
       const scrollSpin = scrollSmooth * Math.PI * 3.2;
@@ -940,8 +1029,11 @@ export function LusionStageCanvas({
 
     return () => {
       window.cancelAnimationFrame(frameId);
+      setReactorCursor(false);
       window.removeEventListener("scroll", updateScroll);
       window.removeEventListener("mousemove", handlePointerMove);
+      window.removeEventListener("pointerdown", handlePointerDown);
+      window.removeEventListener("click", handleWindowClick);
       window.removeEventListener("resize", handleResize);
       window.removeEventListener(THEME_SNAP_EVENT, handleThemeSnap);
       triggerShockwaveRef.current = null;

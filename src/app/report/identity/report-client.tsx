@@ -2,10 +2,10 @@
 
 import "./report.css";
 import Link from "next/link";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { EmailReportButton, htmlSource } from "@/components/reports/email-report-button";
 import { REASON_LABELS } from "@/features/identity-osint/instagram-bot-labels";
 import { KIND_LABEL, PROFILE_REPORT_STORAGE_KEY, STRENGTH_LABEL, buildIdentityProfile, type AccountStrength, type ProfileTally } from "@/features/identity-osint/profile";
-import { hasBotRiskEvidence } from "@/features/identity-osint/trust-score";
 import { isCorroborated, isValidAccount, type TrustAssessment, type TrustVerdict } from "@/features/identity-osint/trust-score";
 import type { IdentityAiReport, IdentityNode, IdentityReport, InstagramBotDetection } from "@/features/identity-osint/types";
 import { prepareIdentityReportForPrint, publicProfileRegions, trustForPrint } from "./report-data";
@@ -404,6 +404,7 @@ function isReport(value: unknown): value is IdentityReport {
 /** Reads the report handed over by the OSINT workspace (sessionStorage, same tab group) and renders the printable profile. */
 export function IdentityReportClient({ analyst }: { analyst: string }) {
   const [state, setState] = useState<{ status: "loading" } | { status: "missing" } | { status: "ready"; report: IdentityReport }>({ status: "loading" });
+  const screenRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     try {
       let raw = window.sessionStorage.getItem(PROFILE_REPORT_STORAGE_KEY);
@@ -427,10 +428,11 @@ export function IdentityReportClient({ analyst }: { analyst: string }) {
   const { report } = state;
   // Reports assessed under older rules are scored again, so removed factors never reappear in print.
   const trust = trustForPrint(report);
-  return <div className="pr-screen">
+  return <div ref={screenRef} className="pr-screen">
     <div className="pr-toolbar no-print">
       <p>Pratinjau laporan A4. Pilih <b>Simpan sebagai PDF</b>, lalu pada dialog cetak pilih tujuan &quot;Save as PDF / Simpan sebagai PDF&quot; dan aktifkan &quot;Grafik latar belakang&quot;.</p>
       <button type="button" className="pr-btn pr-btn-primary" onClick={() => window.print()}>Simpan sebagai PDF</button>
+      <EmailReportButton kind="identity" variant="paper" className="pr-btn" source={htmlSource(() => screenRef.current, () => document.title)} />
       <button type="button" className="pr-btn" onClick={() => window.close()}>Tutup</button>
     </div>
     <IdentityReportDocument report={report} trust={trust} analyst={analyst} />

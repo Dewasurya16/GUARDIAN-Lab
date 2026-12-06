@@ -7,7 +7,8 @@ import { CARD, PRIMARY_BUTTON, SECONDARY_BUTTON, VERDICT_STYLE } from "@/app/das
 import { ButtonSpinner } from "@/components/ui/state-views";
 import { SOURCE_STATUS_TEXT, VERDICT_TEXT } from "@/features/qr-phishing/labels";
 import type { QrLinkReport, QrSourceResult } from "@/features/qr-phishing/types";
-import { downloadQrOfficialPdf } from "@/lib/reports/official-pdf";
+import { EmailReportButton, pdfSource } from "@/components/reports/email-report-button";
+import { buildQrOfficialPdf, downloadQrOfficialPdf } from "@/lib/reports/official-pdf";
 
 const SOURCE_STYLE: Record<QrSourceResult["status"], string> = {
   flagged: "border-rose-500/50 text-rose-300",
@@ -119,7 +120,7 @@ export function QrReport({ report, savedNotice }: { report: QrLinkReport; savedN
             </p>
           </div>
         </div>
-        <div className="mt-5 flex flex-wrap gap-2">
+        <div className="mt-5 flex flex-wrap items-start gap-2">
           <button type="button" onClick={() => void exportPdf()} disabled={exporting} className={PRIMARY_BUTTON}>
             {exporting ? <ButtonSpinner /> : null}
             {exporting ? "Membuat PDF..." : "Unduh Laporan PDF"}
@@ -133,6 +134,7 @@ export function QrReport({ report, savedNotice }: { report: QrLinkReport; savedN
           >
             Scan Keamanan Situs Tujuan
           </Link>
+          <EmailReportButton kind="qr" label="Kirim PDF ke Email Saya" source={pdfSource(() => buildQrOfficialPdf(report))} className={SECONDARY_BUTTON} />
         </div>
         <p aria-live="polite" className="mt-2 text-xs text-slate-400">
           {notice ?? savedNotice}

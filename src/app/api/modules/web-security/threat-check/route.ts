@@ -4,7 +4,6 @@ import { getSocWorkspaceRepository } from "@/features/soc-workspace/repository";
 import { recordCompletedScanJob } from "@/features/soc-workspace/scan-history";
 import type { UnifiedWebSecurityScanBundle } from "@/features/web-security/types";
 import { getCurrentAnalystSession } from "@/lib/auth/session";
-import { logger } from "@/lib/logger";
 import { MAX_WEB_SCAN_TIMEOUT_MS } from "@/lib/tools/ssrf-guard";
 import { webSecurityRateLimiter } from "@/lib/tools/web-rate-limiter";
 import {
@@ -94,6 +93,13 @@ export async function POST(request: Request) {
       timeoutMs: MAX_WEB_SCAN_TIMEOUT_MS,
     });
 
+    const bundle: UnifiedWebSecurityScanBundle = {
+      scanType: "threat",
+      targetLabel: threatIntel.normalizedTarget,
+      scannedAt: threatIntel.scannedAt,
+      threatIntel,
+    };
+
     await recordCompletedScanJob({
       module: "web_security",
       queueName: "guardians-web-security",
@@ -108,6 +114,7 @@ export async function POST(request: Request) {
           reputationStatus: threatIntel.reputationStatus,
           riskScore: threatIntel.riskScore,
         },
+        bundle,
       },
     });
 
@@ -133,13 +140,6 @@ export async function POST(request: Request) {
     } catch {
       // Keep completed threat check response successful even if audit log fails.
     }
-
-    const bundle: UnifiedWebSecurityScanBundle = {
-      scanType: "threat",
-      targetLabel: threatIntel.normalizedTarget,
-      scannedAt: threatIntel.scannedAt,
-      threatIntel,
-    };
 
     return NextResponse.json({ requestId, data: bundle }, { status: 200 });
   } catch (error) {

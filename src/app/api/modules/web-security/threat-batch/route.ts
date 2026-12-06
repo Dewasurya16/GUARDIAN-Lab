@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { getSocWorkspaceRepository } from "@/features/soc-workspace/repository";
+import { recordCompletedScanJob } from "@/features/soc-workspace/scan-history";
 import type { UnifiedWebSecurityScanBundle } from "@/features/web-security/types";
 import { getCurrentAnalystSession } from "@/lib/auth/session";
 import { logger } from "@/lib/logger";
@@ -117,6 +118,47 @@ export async function POST(request: Request) {
       timeoutMs: MAX_WEB_SCAN_TIMEOUT_MS,
     });
 
+    const firstOk = threatBatch.items.find((item) => item.status === "ok" && item.report);
+    const bundle: UnifiedWebSecurityScanBundle = {
+      scanType: "threat",
+      targetLabel: `Cek Massal (${threatBatch.summary.total} indikator)`,
+      scannedAt: threatBatch.scannedAt,
+      threatIntel: firstOk?.report,
+      threatBatch,
+    };
+
+    const highestRiskScore = threatBatch.items.reduce<number>(
+      (max, item) => Math.max(max, item.report?.riskScore ?? 0),
+      0,
+    );
+    const reputationStatus =
+      threatBatch.summary.berbahaya > 0
+        ? "Berbahaya"
+        : threatBatch.summary.mencurigakan > 0
+          ? "Mencurigakan"
+          : "Aman";
+
+    await recordCompletedScanJob({
+      module: "web_security",
+      queueName: "guardians-web-security",
+      jobId: requestId,
+      requestedBy: sessionCheck.session.userId,
+      payload: { scanType: "threat_batch", total: threatBatch.summary.total },
+      result: {
+        module: "web_security",
+        threatBatchSummary: {
+          total: threatBatch.summary.total,
+          malicious: threatBatch.summary.berbahaya,
+          suspicious: threatBatch.summary.mencurigakan,
+          clean: threatBatch.summary.aman,
+          highestRiskScore,
+          reputationStatus,
+        },
+        bundle,
+      },
+      autoFile: false,
+    });
+
     try {
       const repo = getSocWorkspaceRepository();
       await repo.appendAuditLog({
@@ -134,15 +176,6 @@ export async function POST(request: Request) {
     } catch {
       // Do not fail completed batch check if audit log write encounters an error.
     }
-
-    const firstOk = threatBatch.items.find((item) => item.status === "ok" && item.report);
-    const bundle: UnifiedWebSecurityScanBundle = {
-      scanType: "threat",
-      targetLabel: `Cek Massal (${threatBatch.summary.total} indikator)`,
-      scannedAt: threatBatch.scannedAt,
-      threatIntel: firstOk?.report,
-      threatBatch,
-    };
 
     return NextResponse.json({ requestId, data: bundle }, { status: 200 });
   } catch (error) {

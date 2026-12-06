@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { getCurrentAnalystSession } from "@/lib/auth/session";
 import { getSocWorkspaceRepository } from "@/features/soc-workspace/repository";
+import { recordCompletedScanJob } from "@/features/soc-workspace/scan-history";
 import { IdentityRequestSchema } from "@/lib/tools/identity-osint";
 import { runIdentityAnalysis } from "@/lib/tools/identity-analysis";
 
@@ -43,6 +44,15 @@ export async function POST(request: Request) {
     active.add(key);
     activeUser = key;
     const data = await runIdentityAnalysis(parsed.data, { signal, budgetMs: LOOKUP_BUDGET_MS });
+    await recordCompletedScanJob({
+      module: "osint_phishing",
+      queueName: "guardians-identity",
+      jobId: requestId,
+      requestedBy: session.session.userId,
+      payload: { scanType: "identity_osint", kind: data.kind, target: data.target },
+      result: { module: "osint_phishing", identityReport: data },
+      autoFile: false,
+    });
     // Retain an activity record, never the queried name, email, phone or returned contacts.
     await getSocWorkspaceRepository().appendAuditLog({
       actorId: session.session.userId, actorType: "user", action: "identity_osint_lookup",

@@ -1,9 +1,11 @@
+import crypto from "node:crypto";
 import { DEMO_DOMAIN, demoRows } from "@/features/data-breach/demo";
 import { isAllowedDomain, isOrganisationDomain, normalizeDomainInput, parseAllowedDomains } from "@/features/data-breach/domain";
 import { readBreachRows, readStealerRows } from "@/features/data-breach/normalize";
 import { buildBreachReport } from "@/features/data-breach/report";
 import type { BreachReport, BreachSearchMode, SourceResult } from "@/features/data-breach/types";
 import { getSocWorkspaceRepository } from "@/features/soc-workspace/repository";
+import { recordCompletedScanJob } from "@/features/soc-workspace/scan-history";
 import type { AnalystRole } from "@/lib/db/database.types";
 import { createChildLogger } from "@/lib/logger";
 import { fetchInfostealerExposure } from "@/lib/tools/lunar-infostealer";
@@ -31,6 +33,8 @@ export interface BreachSearchInput {
   userId: string;
   role: AnalystRole;
   channel?: "web" | "telegram";
+  /** Scan history job id; the web route passes its request id. */
+  requestId?: string;
 }
 
 export type BreachSearchResult =
@@ -87,6 +91,16 @@ export async function searchDataBreach(input: BreachSearchInput): Promise<Breach
       report = reportFrom(domain, false, leaks.sources, leaks.breachRows, leaks.stealerRows, leaks.capped);
     }
   }
+
+  await recordCompletedScanJob({
+    module: "osint_phishing",
+    queueName: "guardians-data-breach",
+    jobId: input.requestId ?? `${input.channel ?? "web"}_${crypto.randomUUID()}`,
+    requestedBy: input.userId,
+    payload: { scanType: "data_breach", domain: report.domain, mode: input.mode, demo: report.demo },
+    result: { module: "osint_phishing", breachReport: report },
+    autoFile: false,
+  });
 
   try {
     await getSocWorkspaceRepository().appendAuditLog({

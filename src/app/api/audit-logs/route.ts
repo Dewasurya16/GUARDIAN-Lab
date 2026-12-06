@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { getSocWorkspaceRepository } from "@/features/soc-workspace/repository";
+import { accessScope } from "@/lib/auth/access";
 import { getCurrentAnalystSession } from "@/lib/auth/session";
 import {
   AuditActorTypeSchema,
@@ -40,15 +41,17 @@ export async function GET(request: Request) {
       ? AuditActorTypeSchema.safeParse(rawActorType)
       : null;
 
+    const scope = accessScope(sessionCheck.session, url.searchParams.get("user"));
     const repo = getSocWorkspaceRepository();
     const logs = await repo.listAuditLogs({
       classification: classParsed?.success ? classParsed.data : undefined,
       actorType: actorParsed?.success ? actorParsed.data : undefined,
       search,
+      actorId: scope.kind === "own" ? scope.userId : undefined,
     });
 
     return NextResponse.json(
-      { requestId, isSimulationMode: repo.isSimulationMode, data: logs },
+      { requestId, isSimulationMode: repo.isSimulationMode, scope: scope.kind, data: logs },
       { status: 200 },
     );
   } catch (error) {

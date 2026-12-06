@@ -46,6 +46,11 @@ function appendCaseAudit(
   });
 }
 
+function visibleIn(state: SimulationPersistedState, record: CaseRecord, userId: string): boolean {
+  if (record.createdBy === userId) return true;
+  return (state.scanJobs ?? []).some((job) => job.incident_id === record.id && job.requested_by === userId);
+}
+
 export function createSimulationCasesRepository(
   storeFilePath?: string,
   now: () => Date = () => new Date(),
@@ -77,6 +82,7 @@ export function createSimulationCasesRepository(
           createdAt: at,
           updatedAt: at,
           resolvedAt: null,
+          createdBy: input.actorId,
         };
         state.cases = [record, ...cases].slice(0, MAX_SIM_CASES);
         appendCaseAudit(state, at, record.id, CASE_AUDIT.created, input.actorId, { code: record.code, indicator: record.indicator, severity: record.severity });
@@ -104,11 +110,19 @@ export function createSimulationCasesRepository(
       });
     },
 
-    async list({ status, limit }) {
-      return (read().cases ?? [])
+    async list({ status, limit, visibleTo }) {
+      const state = read();
+      return (state.cases ?? [])
         .filter((record) => !status || record.status === status)
+        .filter((record) => !visibleTo || visibleIn(state, record, visibleTo))
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
         .slice(0, limit);
+    },
+
+    async isVisibleTo(caseId, userId) {
+      const state = read();
+      const record = (state.cases ?? []).find((item) => item.id === caseId);
+      return record ? visibleIn(state, record, userId) : false;
     },
 
     async get(id) {
@@ -143,6 +157,7 @@ export function createSimulationCasesRepository(
       return {
         id: scan.id,
         caseId: scan.incident_id ?? null,
+        requestedBy: scan.requested_by ?? null,
         summary: summarizeScanJob({ module: scan.module, payload: scan.payload ?? null, result: scan.result }),
       };
     },

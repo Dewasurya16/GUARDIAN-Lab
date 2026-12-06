@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import Link from "next/link";
+import { GuardiansLogo } from "@/components/brand/guardians-logo";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { LusionStageCanvas } from "@/components/three/lusion-stage-canvas";
+import { LoginStageContext, type LoginStageControls } from "@/app/login/login-stage-context";
 
 const SECURITY_GUARANTEES = [
   {
@@ -23,9 +25,24 @@ const SECURITY_GUARANTEES = [
   },
 ] as const;
 
-export function Login3DShell({ children }: { children: ReactNode }) {
+export function Login3DShell({
+  children,
+  kicker = "Verifikasi Sesi SOC",
+  heading = "Autentikasi Analis",
+  description = "Masuk atau daftarkan akun analis instansi untuk mengakses modul pemindaian, riwayat, dan log audit.",
+}: {
+  children: ReactNode;
+  kicker?: string;
+  heading?: string;
+  description?: string;
+}) {
   const [paused3D, setPaused3D] = useState(false);
   const [pulseSignal, setPulseSignal] = useState(0);
+  const [charge, setCharge] = useState(0);
+  const stage = useMemo<LoginStageControls>(
+    () => ({ pulse: () => setPulseSignal((p) => p + 1), setCharge }),
+    [],
+  );
 
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -39,6 +56,7 @@ export function Login3DShell({ children }: { children: ReactNode }) {
         paused={paused3D}
         accentHex="#9e3d2f"
         pulseSignal={pulseSignal}
+        charge={charge}
       />
 
       {/* Matte readability overlay */}
@@ -52,12 +70,10 @@ export function Login3DShell({ children }: { children: ReactNode }) {
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-8">
           <Link
             href="/"
-            className="inline-flex min-h-11 items-center gap-3 text-sm font-bold tracking-[0.22em] text-ink uppercase"
+            aria-label="Beranda GUARDIANS"
+            className="inline-flex min-h-11 items-center"
           >
-            <span className="font-mono-data inline-flex h-7 w-7 items-center justify-center rounded-md border border-terracotta bg-terracotta text-xs font-bold text-terracotta-fg">
-              G
-            </span>
-            <span>GUARDIANS</span>
+            <GuardiansLogo size="md" />
           </Link>
 
           <div className="flex items-center gap-2">
@@ -87,8 +103,8 @@ export function Login3DShell({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <main className="relative z-10 mx-auto flex min-h-[calc(100vh-73px)] max-w-6xl items-center px-4 py-10 sm:px-8">
-        <div className="grid w-full items-center gap-10 lg:grid-cols-12">
+      <main className="relative z-10 mx-auto flex min-h-[calc(100vh-73px)] max-w-6xl items-center px-4 py-6 sm:px-8 sm:py-8">
+        <div className="grid w-full items-start gap-8 lg:grid-cols-12 lg:items-center lg:gap-10">
           {/* Left Column: Architectural Context & Guarantees */}
           <section className="order-2 space-y-6 lg:order-1 lg:col-span-7">
             <div>
@@ -124,23 +140,20 @@ export function Login3DShell({ children }: { children: ReactNode }) {
 
           {/* Right Column: Matte Editorial Auth Card */}
           <section className="order-1 lg:order-2 lg:col-span-5">
-            <div className="rounded-lg border border-hairline bg-surface p-6 sm:p-8">
-              <div className="mb-6 border-b border-hairline pb-5">
+            <TiltCard>
+              <div className="mb-5 border-b border-hairline pb-4">
                 <span className="font-mono-data inline-block rounded border border-[var(--accent-tint-border)] bg-[var(--accent-tint-bg)] px-2.5 py-0.5 text-[11px] font-bold tracking-[0.14em] text-[var(--accent-tint-text)] uppercase">
-                  Verifikasi Sesi SOC
+                  {kicker}
                 </span>
                 <h2 className="mt-2.5 text-2xl font-bold tracking-tight text-ink">
-                  Autentikasi Analis
+                  {heading}
                 </h2>
-                <p className="mt-1.5 text-sm text-stone">
-                  Masuk dengan kredensial instansi untuk mengakses modul pemindaian, riwayat, dan
-                  log audit.
-                </p>
+                <p className="mt-1.5 text-sm text-stone">{description}</p>
               </div>
 
-              {children}
+              <LoginStageContext.Provider value={stage}>{children}</LoginStageContext.Provider>
 
-              <div className="mt-6 border-t border-hairline pt-4 text-center">
+              <div className="mt-4 border-t border-hairline pt-2 text-center">
                 <Link
                   href="/"
                   className="inline-flex min-h-11 items-center text-sm font-medium text-stone underline-offset-4 transition hover:text-terracotta hover:underline"
@@ -148,10 +161,56 @@ export function Login3DShell({ children }: { children: ReactNode }) {
                   &larr; Kembali ke Beranda Utama
                 </Link>
               </div>
-            </div>
+            </TiltCard>
           </section>
         </div>
       </main>
+    </div>
+  );
+}
+
+const MAX_TILT_DEG = 5;
+
+/**
+ * The auth card leans toward the pointer like a physical panel. Only for mouse and pen users who allow motion;
+ * touch and reduced-motion visitors get a still card.
+ */
+function TiltCard({ children }: { children: ReactNode }) {
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const enabledRef = useRef(false);
+
+  useEffect(() => {
+    const query = window.matchMedia("(pointer: fine) and (prefers-reduced-motion: no-preference)");
+    const update = () => {
+      enabledRef.current = query.matches;
+      if (!query.matches) cardRef.current?.style.setProperty("transform", "none");
+    };
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+
+  function handleMove(event: PointerEvent<HTMLDivElement>) {
+    const card = cardRef.current;
+    if (!card || !enabledRef.current) return;
+    const rect = card.getBoundingClientRect();
+    const x = (event.clientX - rect.left) / rect.width - 0.5;
+    const y = (event.clientY - rect.top) / rect.height - 0.5;
+    card.style.transform = `perspective(1400px) rotateX(${(-y * MAX_TILT_DEG).toFixed(2)}deg) rotateY(${(x * MAX_TILT_DEG).toFixed(2)}deg)`;
+  }
+
+  function handleLeave() {
+    if (cardRef.current && enabledRef.current) cardRef.current.style.transform = "perspective(1400px) rotateX(0deg) rotateY(0deg)";
+  }
+
+  return (
+    <div
+      ref={cardRef}
+      onPointerMove={handleMove}
+      onPointerLeave={handleLeave}
+      className="auth-tilt-card rounded-lg border border-hairline bg-surface p-5 sm:px-8 sm:py-6"
+    >
+      {children}
     </div>
   );
 }

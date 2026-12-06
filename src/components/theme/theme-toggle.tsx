@@ -105,7 +105,18 @@ function ChevronGlyph({ open }: { open: boolean }) {
   );
 }
 
-export function ThemeToggle({ compact = false }: { compact?: boolean }) {
+export interface ThemeToggle3DControl {
+  paused: boolean;
+  onToggle: () => void;
+}
+
+export function ThemeToggle({
+  compact = false,
+  scene3D,
+}: {
+  compact?: boolean;
+  scene3D?: ThemeToggle3DControl;
+}) {
   const {
     theme,
     preference,
@@ -375,6 +386,32 @@ export function ThemeToggle({ compact = false }: { compact?: boolean }) {
                 {activeTexture === "on" ? "Aktif" : "Mati"}
               </button>
             </div>
+
+            {scene3D ? (
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-ink">Animasi 3D</p>
+                  <p className="text-[11px] text-stone">
+                    {scene3D.paused
+                      ? "Panggung 3D dijeda"
+                      : "Panggung 3D aktif berputar"}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={!scene3D.paused}
+                  onClick={scene3D.onToggle}
+                  className={`font-mono-data inline-flex min-h-11 shrink-0 items-center rounded-md border px-3 text-[11px] font-bold tracking-[0.1em] uppercase transition ${
+                    !scene3D.paused
+                      ? "btn-editorial-primary"
+                      : "border-hairline bg-canvas text-ink hover:border-terracotta hover:bg-tag"
+                  }`}
+                >
+                  {scene3D.paused ? "Jeda" : "Aktif"}
+                </button>
+              </div>
+            ) : null}
           </div>
         </div>
       ) : null}

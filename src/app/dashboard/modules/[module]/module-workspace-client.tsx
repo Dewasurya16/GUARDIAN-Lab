@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { PrefillNotice, useAssistantPrefill } from "@/features/assistant/use-prefill";
-import { useCallback, useEffect, useState, type ChangeEvent, type DragEvent, type FormEvent } from "react";
+import { useState, type ChangeEvent, type DragEvent, type FormEvent } from "react";
 import { MalwareWorkspace } from "@/app/dashboard/modules/[module]/malware-workspace";
 import { IdentityWorkspace } from "@/app/dashboard/modules/[module]/identity-workspace";
 import { OsHardeningWorkspace } from "@/app/dashboard/modules/[module]/os-hardening-workspace";
@@ -12,7 +13,6 @@ import { ModuleScanResultCards } from "@/app/dashboard/modules/[module]/scan-res
 import {
   ButtonSpinner,
   ErrorStatePanel,
-  LoadingSkeletonRows,
 } from "@/components/ui/state-views";
 import type { AiScanSummary } from "@/lib/ai/scan-summarizer";
 import type { DataClassification } from "@/lib/schemas/security";
@@ -91,17 +91,6 @@ function QueueDispatchWorkspace({
   const [hashingFile, setHashingFile] = useState(false);
   const [dragActive, setDragActive] = useState(false);
 
-  const [historyJobs, setHistoryJobs] = useState<
-    Array<{
-      id: string;
-      bullmq_job_id: string | null;
-      module: string;
-      status: string;
-      created_at: string;
-    }>
-  >([]);
-  const [loadingHistory, setLoadingHistory] = useState(true);
-
   const [targetUrl, setTargetUrl] = useState("https://portal.example.org");
 
   const [siemProvider, setSiemProvider] = useState<"wazuh" | "opensearch">("wazuh");
@@ -159,41 +148,6 @@ function QueueDispatchWorkspace({
 
   const info =
     META[moduleSlug as Exclude<ModuleSlug, "osint" | "phishing" | "osint-phishing" | "ss7">];
-
-  const moduleDbName =
-    moduleSlug === "malware-scan"
-      ? "malware_scan"
-      : moduleSlug === "web-security"
-        ? "web_security"
-        : moduleSlug === "os-hardening"
-          ? "os_hardening"
-          : "network_anomaly";
-
-  const fetchHistory = useCallback(async () => {
-    setLoadingHistory(true);
-    try {
-      const res = await fetch(`/api/modules/jobs?module=${moduleDbName}`, {
-        cache: "no-store",
-      });
-      if (!res.ok) return;
-      const body = (await res.json()) as {
-        data?: Array<{
-          id: string;
-          bullmq_job_id: string | null;
-          module: string;
-          status: string;
-          created_at: string;
-        }>;
-      };
-      setHistoryJobs(body.data ?? []);
-    } finally {
-      setLoadingHistory(false);
-    }
-  }, [moduleDbName]);
-
-  useEffect(() => {
-    void fetchHistory();
-  }, [fetchHistory]);
 
   async function hashDroppedFile(file: File) {
     const MAX_CLIENT_BYTES = 50 * 1024 * 1024;
@@ -318,7 +272,6 @@ function QueueDispatchWorkspace({
       }
 
       setDispatched(body.data);
-      void fetchHistory();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal mengirim job ke antrean.");
     } finally {
@@ -589,49 +542,15 @@ function QueueDispatchWorkspace({
         </div>
       ) : null}
 
-      <section className="rounded-xl border border-slate-800 bg-[#0b1220]/90 p-5 backdrop-blur-md">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-bold text-white">
-            Riwayat Eksekusi Modul ({historyJobs.length})
-          </h2>
-          <button
-            type="button"
-            onClick={() => void fetchHistory()}
-            className="font-mono-data inline-flex min-h-11 items-center rounded-md border border-slate-700 px-3 text-xs font-semibold text-slate-300 hover:border-teal-400 hover:text-white"
-          >
-            Muat Ulang
-          </button>
-        </div>
-
-        {loadingHistory ? (
-          <div className="mt-3">
-            <LoadingSkeletonRows rows={2} />
-          </div>
-        ) : historyJobs.length === 0 ? (
-          <p className="mt-3 text-xs text-slate-400">
-            Belum ada riwayat scan tersimpan di tabel scan_jobs untuk modul ini.
-          </p>
-        ) : (
-          <div className="mt-3 divide-y divide-slate-800/80 text-xs">
-            {historyJobs.slice(0, 8).map((job) => (
-              <div
-                key={job.id}
-                className="flex flex-wrap items-center justify-between gap-2 py-2.5"
-              >
-                <span className="font-mono-data font-semibold text-teal-300">
-                  {job.bullmq_job_id ?? job.id.slice(0, 8)}
-                </span>
-                <span className="font-mono-data rounded bg-emerald-950 px-2 py-0.5 text-[10px] font-bold text-emerald-300 uppercase">
-                  {job.status}
-                </span>
-                <span className="font-mono-data text-slate-400">
-                  {new Date(job.created_at).toLocaleString("id-ID")}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+      <div className="flex items-center justify-end">
+        <Link
+          href="/dashboard/riwayat"
+          className="btn-editorial-secondary inline-flex min-h-11 items-center gap-1.5 rounded-md px-3.5 text-xs font-semibold transition"
+        >
+          <span>Lihat Semua Riwayat Scan</span>
+          <span aria-hidden="true">&rarr;</span>
+        </Link>
+      </div>
     </div>
   );
 }

@@ -56,7 +56,14 @@ export function QrAction({
         </div>
       ) : null}
       {canCheck ? (
-        <button type="button" disabled={checking} onClick={onCheck} className={`${PRIMARY_BUTTON} w-full`}>
+        <button
+          type="button"
+          data-assistant-action="run"
+          data-assistant-label="Periksa reputasi tautan QR"
+          disabled={checking}
+          onClick={onCheck}
+          className={`${PRIMARY_BUTTON} w-full`}
+        >
           {checking ? <ButtonSpinner /> : null}
           {checking ? "Menelusuri pengalihan dan reputasi..." : checked ? "Periksa Ulang" : "Periksa Tautan"}
         </button>

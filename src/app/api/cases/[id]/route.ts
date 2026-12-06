@@ -10,6 +10,11 @@ type RouteContext = { params: Promise<{ id: string }> };
 
 const notFound = (requestId: string) => errorResponse(requestId, 404, "CASE_NOT_FOUND", "Kasus tidak ditemukan.");
 
+/** A case outside the analyst's scope answers exactly like a missing one, so ids cannot be probed. */
+async function canSee(visibleTo: string | undefined, caseId: string): Promise<boolean> {
+  return !visibleTo || getCasesRepository().isVisibleTo(caseId, visibleTo);
+}
+
 export async function GET(request: Request, context: RouteContext) {
   const guard = await guardCasesRequest(request, { write: false });
   if (guard.error) return guard.error;
@@ -18,6 +23,7 @@ export async function GET(request: Request, context: RouteContext) {
   if (!id.success) return notFound(guard.requestId);
 
   try {
+    if (!(await canSee(guard.visibleTo, id.data))) return notFound(guard.requestId);
     const detail = await getCasesRepository().get(id.data);
     if (!detail) return notFound(guard.requestId);
     return NextResponse.json(
@@ -42,6 +48,7 @@ export async function PATCH(request: Request, context: RouteContext) {
   }
 
   try {
+    if (!(await canSee(guard.visibleTo, id.data))) return notFound(guard.requestId);
     const updated = await getCasesRepository().updateStatus(id.data, body.data.status, body.data.note || null, guard.userId);
     return NextResponse.json({ requestId: guard.requestId, data: updated });
   } catch (error) {

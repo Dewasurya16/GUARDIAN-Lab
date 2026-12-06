@@ -72,7 +72,7 @@ Panduan sistem desain resmi GUARDIANS Super App dengan pendekatan **Editorial-Ar
 Disetujui pemilik produk (2026-12-05) agar peta alur ancaman 3D terasa seperti layar taktis. Pengecualian ini **hanya berlaku di dalam viewport kanvas** `ThreatOrbitCanvas`. Kartu, tombol, teks, dan grafik di luarnya tetap mengikuti bagian 1 sampai 3.
 
 - **Dials viewport**: `ENERGY 3 / MOTION 3`. Partikel, sapuan radar, dan gelombang kejut dari inti diperbolehkan.
-- **Ikut tema**: palet viewport ada di `ORBIT_THEMES` (`src/components/command-center/flow-math.ts`). Mode gelap memakai latar `#0B0A09` dengan blending aditif dan bloom (`UnrealBloomPass`), terang naik sesuai severity sehingga glow paling kuat jatuh ke kasus kritis. Mode terang memakai latar `#F5F6F4`, tanpa bloom dan tanpa blending aditif (keduanya memudar di latar terang), severity makin gelap makin parah seperti token grafik.
+- **Ikut tema**: palet viewport ada di `ORBIT_THEMES` (`src/components/command-center/flow-math.ts`). Kedua tema menampilkan layar taktis bercahaya dengan blending aditif dan bloom (`UnrealBloomPass`), terang naik sesuai severity sehingga glow paling kuat jatuh ke kasus kritis: mode gelap memakai latar `#0B0A09` dengan aksen Terracotta, sedangkan mode terang memakai layar konsol obsidian-zamrud `#07140F` dengan aksen hijau Emerald yang selaras dengan Deep Forest.
 - **3D harus bermakna, alurnya 3 tahap, dibaca dari belakang ke depan**: (1) satu baris menara modul di belakang orbit, tinggi = jumlah scan, tutup = porsi scan tinggi dan kritis, sinar uplink di atasnya; (2) aliran partikel berekor ke inti hologram (fresnel + cincin giroskop), kepadatan dan warna dari data nyata; (3) kasus aktif mengorbit inti, cincin = modul sumber, tinggi titik = severity, busur = indikator sama. Label tahap 3D hanya di layar lebar; di HP KPI header yang menyebut tiga tahap.
 - **Satu layar, tanpa scroll halaman di desktop**: header ringkas (judul, KPI alur 1 sampai 3, rentang, menu Mulai Scan), lalu viewport 3D dan panel grafik bertab (Status, Per Hari, Per Alat; tidak menduplikasi halaman Kasus dan Riwayat Scan yang sudah ada di navbar; klik titik kasus di peta mengganti panel dengan detail kasus) yang menggulir di dalam panelnya sendiri. Di HP keduanya bertumpuk.
 - **Bahasa awam di dashboard**: tab Status terbuka lebih dulu, berisi kartu status (Aman, Perlu Perhatian, Bahaya) dan grafik yang masing-masing punya baris "Artinya:" dari data nyata (`plainSummary`). Pakai "pemeriksaan" untuk scan dan "tingkat bahaya" untuk severity di teks yang dibaca orang awam.
@@ -81,3 +81,17 @@ Disetujui pemilik produk (2026-12-05) agar peta alur ancaman 3D terasa seperti l
 - **Aksi ringkasan** di bawah kartu status: Unduh PDF (laporan resmi untuk pimpinan), Ke Telegram (hanya ke chat milik analis yang login), Dengarkan (Dian membacakan status lalu mendengarkan pertanyaan).
 - **Overlay HUD**: permukaan `--bg-surface` 86% dengan teks `text-ink` dan `text-stone` (kontras mengikuti token tema), tombol `min-h-11`.
 - **Gerak & aksesibilitas**: `prefers-reduced-motion` melewati intro dan memulai dalam keadaan dijeda. Kamera bisa diputar lewat keyboard (panah) dan `Escape` keluar dari fokus. Setiap kasus tetap bisa dicapai lewat daftar di samping viewport. Render berhenti saat viewport tidak terlihat atau tab tersembunyi.
+
+---
+
+## 5. Pengecualian: Kartu Autentikasi (`/login`)
+
+Disetujui pemilik produk (2026-12-06): pendaftaran akun harus terasa lebih hidup dan tiga dimensi. Pengecualian ini **hanya berlaku di kartu autentikasi dan kanvas 3D latarnya**; halaman lain tetap mengikuti bagian 1 sampai 3.
+
+- **Dials kartu**: `MOTION 3`. Warna, radius, garis hairline, dan larangan glow serta bayangan tebal tetap berlaku.
+- **Kartu miring mengikuti pointer** (maksimal 5 derajat), hanya untuk mouse dan pena.
+- **Tab Masuk/Daftar** memakai satu pelat aksen yang bergeser; panel masuk dengan putaran perspektif.
+- **Daftar dua langkah** (Identitas, Data Akun) dengan indikator progres, supaya kartu muat di satu layar. Pindah langkah bergeser masuk dan memicu satu gelombang sonar dari inti 3D; fokus pindah ke judul langkah.
+- **Inti 3D bereaksi pada form**: makin lengkap isian, makin cepat putaran dan makin lebar cincin (`charge` di `LusionStageCanvas`). Akun berhasil dibuat memicu tiga gelombang sonar dan centang yang tergambar.
+- **Syarat kata sandi** ditampilkan sebagai daftar yang tercentang langsung saat diketik, bukan hanya pesan error saat kirim.
+- **Gerak & aksesibilitas**: `prefers-reduced-motion` mematikan semua animasi kartu, kemiringan, dan jeda pengalihan; centang tetap tampil utuh. Panel simulasi lokal hanya tampil di tab Masuk.

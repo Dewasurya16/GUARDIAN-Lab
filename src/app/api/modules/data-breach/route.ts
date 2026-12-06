@@ -30,7 +30,7 @@ export async function POST(request: Request) {
     const parsed = RequestSchema.safeParse(raw);
     if (!parsed.success) return errorResponse(422, "VALIDATION_ERROR", "Input pencarian tidak valid.", requestId);
 
-    const result = await searchDataBreach({ ...parsed.data, userId: session.userId, role: session.role });
+    const result = await searchDataBreach({ ...parsed.data, userId: session.userId, role: session.role, requestId });
     if (result.status === "invalid_domain") {
       return errorResponse(422, "VALIDATION_ERROR", "Masukkan domain instansi yang valid, misalnya instansi.go.id (bukan akhiran umum seperti go.id).", requestId);
     }

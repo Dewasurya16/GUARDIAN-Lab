@@ -18,6 +18,9 @@ export interface QrHistoryEntry {
   id: string;
   createdAt: string;
   report: QrLinkReport;
+  /** Set when the scan was filed into a case; such scans cannot be deleted from history. */
+  caseId: string | null;
+  caseCode: string | null;
 }
 
 /**
@@ -55,7 +58,7 @@ export function useQrScan() {
         cache: "no-store",
       });
       const body = (await response.json().catch(() => null)) as {
-        data?: Array<{ id: string; created_at: string; result?: { qrReport?: QrLinkReport } | null }>;
+        data?: Array<{ id: string; created_at: string; caseId?: string | null; caseCode?: string | null; result?: { qrReport?: QrLinkReport } | null }>;
         error?: { message?: string };
       } | null;
       if (sequence !== historySequence.current) return;
@@ -66,7 +69,7 @@ export function useQrScan() {
       setHistory(
         (body?.data ?? []).flatMap((row) =>
           row.result?.qrReport
-            ? [{ id: row.id, createdAt: row.created_at, report: row.result.qrReport }]
+            ? [{ id: row.id, createdAt: row.created_at, report: row.result.qrReport, caseId: row.caseId ?? null, caseCode: row.caseCode ?? null }]
             : [],
         ),
       );
@@ -257,6 +260,10 @@ export function useQrScan() {
     [reset],
   );
 
+  const removeHistory = useCallback((id: string) => {
+    setHistory((current) => current.filter((entry) => entry.id !== id));
+  }, []);
+
   return {
     sourceLabel,
     content,
@@ -279,5 +286,6 @@ export function useQrScan() {
     checkLink,
     loadHistory,
     openHistory,
+    removeHistory,
   };
 }

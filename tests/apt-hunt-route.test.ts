@@ -1,11 +1,15 @@
 import crypto from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ auth: vi.fn(), audit: vi.fn(), analyze: vi.fn(), sources: vi.fn(), ai: vi.fn() }));
+const mocks = vi.hoisted(() => ({ auth: vi.fn(), audit: vi.fn(), analyze: vi.fn(), enrich: vi.fn(), sources: vi.fn(), ai: vi.fn() }));
 vi.mock("@/lib/auth/session", () => ({ getCurrentAnalystSession: mocks.auth }));
 vi.mock("@/features/soc-workspace/repository", () => ({ getSocWorkspaceRepository: () => ({ appendAuditLog: mocks.audit }) }));
 vi.mock("@/features/soc-workspace/scan-history", () => ({ recordCompletedScanJob: async () => ({ id: "history-1" }) }));
-vi.mock("@/lib/tools/osint-phishing", () => ({ analyzeOsintPhishing: mocks.analyze }));
+vi.mock("@/lib/tools/osint-phishing", () => ({
+  analyzeOsintPhishing: mocks.analyze,
+  applyExternalThreatIntelToAnalysis: (base: unknown) => base,
+}));
+vi.mock("@/lib/tools/threat-intel-enrichment", () => ({ enrichOsintWithThreatApis: mocks.enrich }));
 vi.mock("@/lib/ai/scan-summarizer", () => ({ summarizeScanReportWithAi: mocks.ai }));
 vi.mock("@/lib/tools/hunt-sources", async importOriginal => ({ ...await importOriginal<typeof import("@/lib/tools/hunt-sources")>(), queryHuntSources: mocks.sources }));
 import { GET, POST } from "@/app/api/modules/osint/route";
@@ -16,6 +20,12 @@ const analysis = { target: "103.159.133.205", normalizedDomain: "103.159.133.205
 beforeEach(() => {
   mocks.auth.mockResolvedValue({ status: "authenticated", session: { userId: crypto.randomUUID(), role: "soc_analyst" } });
   mocks.audit.mockResolvedValue(undefined); mocks.analyze.mockResolvedValue(structuredClone(analysis));
+  mocks.enrich.mockResolvedValue({
+    virusTotal: { queried: false, found: false, malicious: 0, suspicious: 0, harmless: 0 },
+    urlhaus: { queried: false, found: false, threat: null, urlStatus: null, tags: [] },
+    sourcesUsed: [],
+    sourcesSkipped: [],
+  });
   mocks.sources.mockResolvedValue([{ status: { id: "urlhaus", name: "URLhaus", state: "error", checkedAt: new Date().toISOString(), message: "Timeout" }, evidence: [], malicious: false, concerning: false }]);
 });
 describe("APT hunt route", () => {
@@ -69,6 +79,18 @@ describe("APT hunt route", () => {
     }
     expect((await POST(new Request("http://localhost", { method: "POST", body: "{" }))).status).toBe(422);
     expect(mocks.sources).not.toHaveBeenCalled();
+  });
+  it.each([
+    "hr.winglobal.logistics@gmail.com",
+    '"HRD PT WinGlobal" <hr.winglobal.logistics@gmail.com>',
+    "mailto:hr.winglobal.logistics@gmail.com",
+  ])("accepts direct email sender %s in phishing mode while rejecting credentialed URLs", async (emailTarget) => {
+    const response = await POST(request({ target: emailTarget, includeAi: false }));
+    expect(response.status).toBe(200);
+    expect(mocks.analyze).toHaveBeenCalledWith(
+      expect.objectContaining({ target: emailTarget }),
+      expect.any(Object),
+    );
   });
   it("limits each authenticated user independently and returns retry timing", async () => {
     const session = { status: "authenticated", session: { userId: crypto.randomUUID(), role: "soc_analyst" } };
