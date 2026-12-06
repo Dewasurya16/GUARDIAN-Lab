@@ -33,7 +33,7 @@ describe("abuse report check", () => {
   });
   it("does not treat a failed lookup as a clean result", async () => {
     const result = await checkAbuseReports(report("username", "person"), { fetchImpl: vi.fn(async () => new Response("", { status: 503 })), env: {} });
-    expect(result.abuse).toEqual({ checked: 0, hits: [] });
+    expect(result.abuse).toEqual({ checked: 0, hits: [], incomplete: true });
     expect(result.sources.find(s => s.name === "StopForumSpam")?.status).toBe("unavailable");
     expect(result.nodes.some(n => n.kind === "report")).toBe(false);
   });

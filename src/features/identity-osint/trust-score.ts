@@ -153,8 +153,10 @@ export function assessIdentityTrust(report: IdentityReport): TrustAssessment {
       score: footprintChecks ? clamp(registeredPlatforms * 15) : null,
       detail: footprintChecks ? `${registeredPlatforms} platform melaporkan email/nomor di graph terdaftar (${footprintChecks} pemeriksaan holehe/ignorant/user-scanner). Jejak nol dapat berarti email/nomor baru, sekali pakai, atau jarang dipakai.` : "Belum ada pemeriksaan registrasi email/nomor." },
     { key: "abuse_reports", label: "Laporan penyalahgunaan", weight: 25, rule: "100 tanpa laporan; 60 jika hanya kecocokan username; 0 jika email/domain dilaporkan",
-      score: report.abuse?.checked ? (strong ? 0 : weak ? 60 : 100) : null,
-      detail: !report.abuse?.checked ? "Belum ada basis data laporan yang dapat diperiksa." : hits.length ? `${strong} laporan kuat (email/domain) dan ${weak} kecocokan username.` : `Tidak ada laporan pada ${report.abuse.checked} pemeriksaan. Ini bukan pemeriksaan catatan kriminal.` },
+      // A strong report counts even when another source failed; "no reports" needs the username/email check itself.
+      score: strong ? 0 : report.abuse?.checked && !report.abuse.incomplete ? (weak ? 60 : 100) : null,
+      detail: !report.abuse?.checked && !strong ? "Belum ada basis data laporan yang dapat diperiksa."
+        : report.abuse?.incomplete && !strong ? "Pemeriksaan username/email (StopForumSpam) gagal; hasil domain saja tidak cukup untuk menyatakan tanpa laporan." : hits.length ? `${strong} laporan kuat (email/domain) dan ${weak} kecocokan username.` : `Tidak ada laporan pada ${report.abuse?.checked ?? 0} pemeriksaan. Ini bukan pemeriksaan catatan kriminal.` },
     { key: "bot_activity", label: "Pola aktivitas manusia", weight: 5, rule: "100 − rata-rata skor otomatisasi akun yang dapat dinilai",
       score: avgBot === null ? null : clamp(100 - avgBot),
       detail: scored.length ? `${scored.length} akun memiliki skor otomatisasi; ${scored.filter(p => p.botAssessment!.score! >= 70).length} di atas 70.` : "Belum ada akun dengan metrik posting yang cukup." },

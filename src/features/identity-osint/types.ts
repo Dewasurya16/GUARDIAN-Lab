@@ -142,6 +142,8 @@ export interface AbuseCheck {
   /** Number of subjects (username/email/domain) a source could actually check. */
   checked: number;
   hits: AbuseHit[];
+  /** True when the username/email check itself (StopForumSpam) failed; only domain sources answered. */
+  incomplete?: boolean;
 }
 
 /** user-scanner cross-scan rating: confirmed = the target's own profile pointed here (verified link/handle). */
