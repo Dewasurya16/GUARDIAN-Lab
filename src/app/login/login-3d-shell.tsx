@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { GuardiansLogo } from "@/components/brand/guardians-logo";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { LusionStageCanvas } from "@/components/three/lusion-stage-canvas";
 
@@ -52,12 +53,10 @@ export function Login3DShell({ children }: { children: ReactNode }) {
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-8">
           <Link
             href="/"
-            className="inline-flex min-h-11 items-center gap-3 text-sm font-bold tracking-[0.22em] text-ink uppercase"
+            aria-label="Beranda GUARDIANS"
+            className="inline-flex min-h-11 items-center"
           >
-            <span className="font-mono-data inline-flex h-7 w-7 items-center justify-center rounded-md border border-terracotta bg-terracotta text-xs font-bold text-terracotta-fg">
-              G
-            </span>
-            <span>GUARDIANS</span>
+            <GuardiansLogo size="md" />
           </Link>
 
           <div className="flex items-center gap-2">

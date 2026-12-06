@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { GuardiansLogo, GuardiansLogoMark } from "@/components/brand/guardians-logo";
 import { startGuardianPageLoader } from "@/components/theme/guardian-loader-script";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { DashboardAmbientCanvas } from "@/components/three/dashboard-ambient-canvas";
@@ -92,18 +93,8 @@ export function SocShell({ session, children }: SocShellProps) {
   const sidebarContent = (
     <div className="flex h-full flex-col border-r border-hairline bg-surface text-ink">
       <div className="border-b border-hairline px-5 py-5">
-        <Link href="/" className="inline-flex items-center gap-3">
-          <span className="font-mono-data inline-flex h-7 w-7 items-center justify-center rounded-md border border-terracotta bg-terracotta text-xs font-bold text-terracotta-fg">
-            G
-          </span>
-          <div>
-            <p className="text-xs font-bold tracking-[0.22em] text-ink uppercase">
-              GUARDIANS
-            </p>
-            <p className="font-mono-data text-[10px] tracking-[0.14em] text-stone uppercase">
-              Hybrid SOC Command
-            </p>
-          </div>
+        <Link href="/" className="inline-flex min-h-11 items-center">
+          <GuardiansLogo size="md" subtitle="Hybrid SOC Command" />
         </Link>
       </div>
 
@@ -262,10 +253,7 @@ export function SocShell({ session, children }: SocShellProps) {
               Menu SOC
             </button>
             <div className="hidden items-center gap-2.5 sm:flex">
-              <span
-                aria-hidden="true"
-                className="h-2 w-2 rounded-full bg-terracotta"
-              />
+              <GuardiansLogoMark size={18} decorative />
               <span className="font-mono-data text-xs font-semibold tracking-[0.16em] text-stone uppercase">
                 Perimeter Aktif // GUARDIANS SOC Engine
               </span>

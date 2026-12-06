@@ -5,7 +5,6 @@ import { getSocWorkspaceRepository } from "@/features/soc-workspace/repository";
 import { recordCompletedScanJob } from "@/features/soc-workspace/scan-history";
 import type { UnifiedWebSecurityScanBundle } from "@/features/web-security/types";
 import { getCurrentAnalystSession } from "@/lib/auth/session";
-import { logger } from "@/lib/logger";
 import {
   MAX_WEB_SCAN_TIMEOUT_MS,
   assertSafePublicUrl,

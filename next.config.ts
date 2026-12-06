@@ -81,11 +81,18 @@ const SECURITY_HEADERS = [
   },
 ];
 
+// Standalone output recreates pnpm symlinks under .next/standalone/node_modules,
+// which fails with EPERM on Windows unless Developer Mode or Admin is enabled.
+// Keep standalone active on Linux/Docker/macOS or when NEXT_OUTPUT_STANDALONE=true.
+const enableStandaloneOutput =
+  process.env.NEXT_OUTPUT_STANDALONE === "true" ||
+  (process.env.NEXT_OUTPUT_STANDALONE !== "false" && process.platform !== "win32");
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   ...(isDev ? { allowedDevOrigins: devOrigins } : {}),
-  output: "standalone",
+  ...(enableStandaloneOutput ? { output: "standalone" as const } : {}),
   // Lets verification builds write to a separate folder so they never clobber a running `next dev`.
   distDir: process.env.NEXT_DIST_DIR || ".next",
   // Keep Node-native logging, OpenTelemetry, and Redis queue drivers external from Next.js server bundles.

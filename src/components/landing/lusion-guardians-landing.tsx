@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { GuardiansLogo } from "@/components/brand/guardians-logo";
 import { ScrollReveal3D } from "@/components/landing/scroll-reveal";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { LusionStageCanvas } from "@/components/three/lusion-stage-canvas";
@@ -57,13 +58,13 @@ const FEATURED_MODULES: FeaturedModuleCard[] = [
     slug: "qr-phising",
     href: "/dashboard/qr-phising",
     code: "03",
-    tags: "KAMERA & PDF · QRIS · REDIRECT TRACE · LOOKALIKE",
-    title: "QR Phising Scanner",
+    tags: "QRIS EMV · KAMERA · GAMBAR & PDF · CEK REPUTASI",
+    title: "QR Phising & QRIS Inspector",
     subtitle:
-      "Pindai kode QR lewat kamera, gambar, atau dokumen PDF untuk membedah tujuan tautan, validasi QRIS, dan deteksi domain tiruan.",
+      "Pindai kode QR dan QRIS dari kamera, gambar, atau PDF di browser tanpa membuka tautan, verifikasi nama merchant, serta cek reputasi domain tujuan.",
     queueLabel: "guardians-qr-phising",
     accentHex: "#9e3d2f",
-    policyLabel: "KAMERA / GAMBAR / PDF + QRIS GUARD",
+    policyLabel: "QRIS MERCHANT + SAFE DECODE",
   },
   {
     slug: "malware-scan",
@@ -81,13 +82,13 @@ const FEATURED_MODULES: FeaturedModuleCard[] = [
     slug: "web-security",
     href: "/dashboard/modules/web-security",
     code: "05",
-    tags: "HTTP HEADERS · TLS & CAA · HTML/SRI · BULK IOC",
+    tags: "OWASP TOP 10 · HTTP HEADERS · TLS & CAA · HTML/SRI",
     title: "Web Security Scan",
     subtitle:
-      "Audit pasif keamanan HTTP header (Grade A-F), sertifikat SSL/TLS & CAA, isolasi browser COOP/CORP, dan reputasi ancaman.",
+      "Audit pasif berbasis OWASP & ASVS untuk HTTP header (Grade A-F), sertifikat SSL/TLS & cipher, isolasi COOP/CORP, dan reputasi ancaman.",
     queueKey: "web_security",
     accentHex: "#9e3d2f",
-    policyLabel: "PASSIVE AUDIT & THREAT INTEL",
+    policyLabel: "OWASP PASSIVE AUDIT & THREAT INTEL",
   },
   {
     slug: "os-hardening",
@@ -105,13 +106,13 @@ const FEATURED_MODULES: FeaturedModuleCard[] = [
     slug: "data-breach",
     href: "/dashboard/modules/data-breach",
     code: "07",
-    tags: "DATA BREACH · INFOSTEALER · MASKED CREDENTIAL · PDF",
-    title: "Data Breach",
+    tags: "OSINTCAT · LUNAR INFOSTEALER · MASKED CREDENTIAL · PDF",
+    title: "Data Breach Monitor",
     subtitle:
-      "Pantau indikasi kebocoran kredensial dan log infostealer pada domain instansi dengan penyamaran kata sandi otomatis serta laporan PDF.",
+      "Telusuri kebocoran kredensial dan eksposur infostealer pada domain instansi dengan penyamaran kata sandi otomatis serta ekspor laporan audit cetak.",
     queueLabel: "guardians-data-breach",
     accentHex: "#9e3d2f",
-    policyLabel: "LUNAR + OSINTCAT · MASKED REPORT",
+    policyLabel: "LEAK INTEL + LAPORAN PDF",
   },
   {
     slug: "ss7",
@@ -254,8 +255,14 @@ export function LusionGuardiansLanding({
   }
 
   function scrollToTop() {
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: 0, behavior: prefersReduced ? "auto" : "smooth" });
   }
+
+  const showBackToTop = scrollY > 360 && !menuOpen && scrollProgress < 0.96;
+  const scrollPercent = Math.round(scrollProgress * 100);
 
   const heroExitProgress = Math.min(1, scrollY / 560);
   const heroParallaxStyle = {
@@ -329,12 +336,9 @@ export function LusionGuardiansLanding({
           <Link
             href="/"
             aria-label="Beranda GUARDIANS"
-            className="inline-flex min-h-11 items-center gap-3 text-sm font-bold tracking-[0.22em] text-ink uppercase"
+            className="inline-flex min-h-11 items-center"
           >
-            <span className="font-mono-data inline-flex h-7 w-7 items-center justify-center rounded-md border border-terracotta bg-terracotta text-xs font-bold text-terracotta-fg">
-              G
-            </span>
-            <span>GUARDIANS</span>
+            <GuardiansLogo size="md" />
           </Link>
 
           <div className="flex items-center gap-2">
@@ -774,10 +778,8 @@ export function LusionGuardiansLanding({
         <div className="mx-auto max-w-6xl px-4 py-12 sm:px-8">
           <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
             <div>
-              <p className="text-sm font-bold tracking-[0.22em] text-ink uppercase">
-                GUARDIANS
-              </p>
-              <p className="mt-2 text-xs leading-relaxed text-stone">
+              <GuardiansLogo size="md" />
+              <p className="mt-2.5 text-xs leading-relaxed text-stone">
                 Super App Operasi Keamanan Siber Hybrid
               </p>
             </div>
@@ -834,26 +836,123 @@ export function LusionGuardiansLanding({
                 >
                   GET /api/health &rarr;
                 </a>
+                <p className="mt-2 text-xs leading-relaxed text-stone">
+                  Status gateway API, konektivitas basis data, dan kesiapan worker secara langsung.
+                </p>
               </div>
-
-              <button
-                type="button"
-                onClick={scrollToTop}
-                aria-label="Kembali ke atas halaman"
-                className="inline-flex min-h-11 w-fit items-center gap-2 rounded-full border border-hairline bg-canvas px-4 text-xs font-semibold tracking-[0.14em] text-ink uppercase transition hover:border-terracotta hover:bg-tag"
-              >
-                <span>Ke Atas</span>
-                <span aria-hidden="true">&uarr;</span>
-              </button>
             </div>
           </div>
 
-          <div className="mt-10 flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-6 text-xs text-stone">
-            <p>Hak Cipta &copy; 2026 Kejaksaan Republik Indonesia</p>
-            <p className="font-mono-data">&bull; Kelompok 1 IT Bootcamp 2026</p>
+          <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-hairline pt-6 text-xs text-stone">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <p>Hak Cipta &copy; 2026 Kejaksaan Republik Indonesia</p>
+              <span aria-hidden="true" className="text-hairline">|</span>
+              <p className="font-mono-data">Kelompok 1 IT Bootcamp 2026</p>
+            </div>
+
+            <button
+              type="button"
+              onClick={scrollToTop}
+              aria-label="Kembali ke puncak halaman"
+              className="group inline-flex min-h-11 items-center gap-2 rounded-md border border-hairline bg-canvas px-3.5 text-xs font-semibold tracking-[0.14em] text-ink uppercase transition hover:border-terracotta hover:bg-tag"
+            >
+              <span className="font-mono-data">Kembali ke Atas</span>
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width={14}
+                height={14}
+                viewBox="0 0 16 16"
+                fill="none"
+                aria-hidden="true"
+                className="text-terracotta transition-transform duration-200 group-hover:-translate-y-0.5"
+              >
+                <path
+                  d="M8 13V3.5M4 7.5L8 3.5L12 7.5"
+                  stroke="currentColor"
+                  strokeWidth="1.75"
+                  strokeLinecap="square"
+                  strokeLinejoin="miter"
+                />
+              </svg>
+            </button>
           </div>
         </div>
       </footer>
+
+      {/* Floating Architectural Back-to-Top Control (bottom-left to avoid AI assistant at bottom-right) */}
+      <button
+        type="button"
+        onClick={scrollToTop}
+        aria-label="Kembali ke atas halaman"
+        aria-hidden={!showBackToTop}
+        tabIndex={showBackToTop ? 0 : -1}
+        className={`group fixed bottom-4 left-4 z-40 inline-flex min-h-11 min-w-11 items-center justify-center gap-2.5 rounded-md border border-hairline bg-surface px-2 py-2 text-ink transition-all duration-200 hover:border-terracotta hover:bg-tag sm:bottom-6 sm:left-6 sm:px-3 ${
+          showBackToTop
+            ? "translate-y-0 opacity-100"
+            : "pointer-events-none translate-y-3 opacity-0"
+        }`}
+      >
+        <span className="relative inline-flex h-7 w-7 shrink-0 items-center justify-center">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width={28}
+            height={28}
+            viewBox="0 0 28 28"
+            fill="none"
+            aria-hidden="true"
+            className="absolute inset-0"
+          >
+            <rect
+              x="1.5"
+              y="1.5"
+              width="25"
+              height="25"
+              rx="4.5"
+              stroke="var(--border-hairline)"
+              strokeWidth="1.5"
+            />
+            <rect
+              x="1.5"
+              y="1.5"
+              width="25"
+              height="25"
+              rx="4.5"
+              stroke="var(--accent-primary)"
+              strokeWidth="1.75"
+              pathLength={100}
+              strokeDasharray={100}
+              strokeDashoffset={Math.max(0, 100 - scrollPercent)}
+              className="transition-[stroke-dashoffset] duration-150"
+            />
+          </svg>
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width={14}
+            height={14}
+            viewBox="0 0 16 16"
+            fill="none"
+            aria-hidden="true"
+            className="relative text-terracotta transition-transform duration-200 group-hover:-translate-y-0.5"
+          >
+            <path
+              d="M8 12.5V3.5M4.25 7.25L8 3.5L11.75 7.25"
+              stroke="currentColor"
+              strokeWidth="1.75"
+              strokeLinecap="square"
+              strokeLinejoin="miter"
+            />
+          </svg>
+        </span>
+
+        <span className="hidden flex-col items-start leading-none sm:flex">
+          <span className="font-mono-data text-[10px] font-bold tracking-[0.16em] text-ink uppercase">
+            Ke Atas
+          </span>
+          <span className="font-mono-data tabular-nums mt-0.5 text-[10px] text-stone">
+            {String(scrollPercent).padStart(2, "0")}%
+          </span>
+        </span>
+      </button>
     </div>
   );
 }
