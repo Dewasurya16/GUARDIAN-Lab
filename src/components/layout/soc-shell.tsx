@@ -207,7 +207,7 @@ export function SocShell({ session, children }: SocShellProps) {
   return (
     <div className="relative isolate min-h-screen bg-canvas text-ink lg:flex">
       {/* Subtle Architectural 3D Perspective Backdrop */}
-      <DashboardAmbientCanvas paused={paused3D} />
+      {pathname === "/dashboard" ? null : <DashboardAmbientCanvas paused={paused3D} />}
 
       {/* Desktop Fixed Rail */}
       <aside className="relative z-20 hidden w-64 shrink-0 lg:block">
@@ -257,7 +257,7 @@ export function SocShell({ session, children }: SocShellProps) {
             >
               Menu SOC
             </button>
-            <div className="hidden items-center gap-2.5 sm:flex">
+            <div className="hidden items-center gap-2.5 xl:flex">
               <span
                 aria-hidden="true"
                 className="h-2 w-2 rounded-full bg-terracotta"
@@ -268,13 +268,13 @@ export function SocShell({ session, children }: SocShellProps) {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-2">
             <ThemeToggle compact />
             <button
               type="button"
               onClick={() => setPaused3D((prev) => !prev)}
               aria-pressed={paused3D}
-              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-hairline bg-surface px-3.5 text-xs font-semibold tracking-[0.14em] text-ink uppercase transition hover:border-terracotta hover:bg-tag"
+              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-hairline bg-surface px-3.5 text-xs font-semibold tracking-[0.14em] whitespace-nowrap text-ink uppercase transition hover:border-terracotta hover:bg-tag"
             >
               <span
                 aria-hidden="true"
@@ -312,7 +312,7 @@ export function SocShell({ session, children }: SocShellProps) {
           </div>
         ) : null}
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-24 sm:px-6 lg:px-8">
           {children}
         </main>
       </div>

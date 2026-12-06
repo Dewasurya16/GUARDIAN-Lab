@@ -89,7 +89,7 @@ export function SeverityBadge({ severity }: { severity: IncidentSeverity }) {
   const style = SEVERITY_STYLES[severity];
   return (
     <span
-      className={`font-mono-data inline-flex items-center rounded border px-2 py-0.5 text-[11px] font-semibold tracking-wide ${style.className}`}
+      className={`font-mono-data inline-flex items-center whitespace-nowrap rounded border px-2 py-0.5 text-[11px] font-semibold tracking-wide ${style.className}`}
     >
       {style.label}
     </span>
@@ -104,7 +104,7 @@ export function ClassificationBadge({
   const style = CLASSIFICATION_STYLES[classification];
   return (
     <span
-      className={`font-mono-data inline-flex items-center rounded border px-2 py-0.5 text-[11px] font-semibold tracking-wide ${style.className}`}
+      className={`font-mono-data inline-flex items-center whitespace-nowrap rounded border px-2 py-0.5 text-[11px] font-semibold tracking-wide ${style.className}`}
     >
       {style.label}
     </span>
@@ -115,7 +115,7 @@ export function ApprovalStatusBadge({ status }: { status: ApprovalStatus }) {
   const style = APPROVAL_STYLES[status];
   return (
     <span
-      className={`font-mono-data inline-flex items-center rounded border px-2 py-0.5 text-[11px] font-semibold tracking-wide ${style.className}`}
+      className={`font-mono-data inline-flex items-center whitespace-nowrap rounded border px-2 py-0.5 text-[11px] font-semibold tracking-wide ${style.className}`}
     >
       {style.label}
     </span>
@@ -126,7 +126,7 @@ export function IncidentStatusBadge({ status }: { status: IncidentStatus }) {
   const style = INCIDENT_STATUS_STYLES[status];
   return (
     <span
-      className={`font-mono-data inline-flex items-center rounded border px-2 py-0.5 text-[11px] font-semibold tracking-wide ${style.className}`}
+      className={`font-mono-data inline-flex items-center whitespace-nowrap rounded border px-2 py-0.5 text-[11px] font-semibold tracking-wide ${style.className}`}
     >
       {style.label}
     </span>
