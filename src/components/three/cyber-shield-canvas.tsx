@@ -17,12 +17,14 @@ interface CyberShieldCanvasProps {
   heightClassName?: string;
   compact?: boolean;
   caption?: string;
+  className?: string;
 }
 
 export function CyberShieldCanvas({
   heightClassName = "h-[360px] sm:h-[430px]",
   compact = false,
   caption,
+  className = "",
 }: CyberShieldCanvasProps) {
   const { theme } = useTheme();
   const themeRef = useRef<GuardiansTheme>(theme);
@@ -85,6 +87,9 @@ export function CyberShieldCanvas({
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
     renderer.setSize(width, height);
     container.innerHTML = "";
+    // Absolute so the canvas pixel size never dictates the stretched grid row height.
+    renderer.domElement.style.position = "absolute";
+    renderer.domElement.style.inset = "0";
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
@@ -370,7 +375,7 @@ export function CyberShieldCanvas({
     <div
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      className="relative overflow-hidden rounded-lg border border-hairline bg-surface"
+      className={`relative flex flex-col overflow-hidden rounded-lg border border-hairline bg-surface ${className}`}
     >
       {/* Top HUD Bar */}
       <div className="flex items-center justify-between border-b border-hairline bg-surface px-3.5 py-2">
@@ -399,7 +404,7 @@ export function CyberShieldCanvas({
           ref={containerRef}
           aria-label="Visualisasi 3D arsitektur keamanan hybrid GUARDIANS"
           role="img"
-          className={`cyber-shield-stage w-full cursor-grab active:cursor-grabbing ${heightClassName}`}
+          className={`cyber-shield-stage relative w-full overflow-hidden cursor-grab active:cursor-grabbing ${heightClassName}`}
         />
       ) : (
         <div
@@ -410,7 +415,7 @@ export function CyberShieldCanvas({
       )}
 
       {/* Bottom Legend */}
-      <div className="border-t border-hairline bg-surface px-3.5 py-2 text-[11px] text-stone">
+      <div className="border-t border-hairline bg-surface px-3.5 py-2 text-[11px] leading-relaxed text-stone">
         {resolvedCaption}
       </div>
     </div>

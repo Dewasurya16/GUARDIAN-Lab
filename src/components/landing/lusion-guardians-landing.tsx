@@ -1,8 +1,13 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { GuardiansLogo } from "@/components/brand/guardians-logo";
+import {
+  FloatingMenuPopover,
+  type FloatingMenuLinkItem,
+} from "@/components/landing/floating-menu-popover";
 import { ScrollReveal3D } from "@/components/landing/scroll-reveal";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { LusionStageCanvas } from "@/components/three/lusion-stage-canvas";
@@ -129,13 +134,15 @@ const FEATURED_MODULES: FeaturedModuleCard[] = [
   },
 ];
 
-const FLOATING_MENU_LINKS = [
-  { href: "/", label: "Beranda" },
-  { href: "/dashboard", label: "Ruang Komando SOC" },
-  { href: "/dashboard/audit-logs", label: "Log Audit" },
-  { href: "/login", label: "Portal Autentikasi" },
-  { href: "/login?mode=register", label: "Daftar Akun" },
-] as const;
+const FLOATING_MENU_LINKS: ReadonlyArray<FloatingMenuLinkItem> = [
+  { href: "/", label: "Beranda", icon: "home" },
+  { href: "/dashboard", label: "Ruang Komando SOC", icon: "shield" },
+  { href: "/dashboard/kasus", label: "Manajemen Kasus", icon: "alert" },
+  { href: "/dashboard/riwayat", label: "Riwayat Pindai", icon: "check" },
+  { href: "/dashboard/audit-logs", label: "Log Audit", icon: "file" },
+  { href: "/login", label: "Portal Autentikasi", icon: "key" },
+  { href: "/login?mode=register", label: "Daftar Akun", icon: "key" },
+];
 
 const SCROLL_CHAPTERS = [
   { id: "act-hero", label: "01 PERIMETER" },
@@ -200,15 +207,20 @@ function ArchitecturalModuleCard({
 
 export function LusionGuardiansLanding({
   queueNames,
+  initialMenuOpen = false,
 }: {
   queueNames: LandingQueueNames;
+  initialMenuOpen?: boolean;
 }) {
-  const [menuOpen, setMenuOpen] = useState(false);
+  const pathname = usePathname() ?? "/";
+  const [menuOpen, setMenuOpen] = useState(initialMenuOpen);
   const [paused3D, setPaused3D] = useState(false);
   const [activeAccent, setActiveAccent] = useState("#9e3d2f");
   const [pulseSignal, setPulseSignal] = useState(0);
   const [scrollProgress, setScrollProgress] = useState(0);
   const [scrollY, setScrollY] = useState(0);
+  const menuWrapperRef = useRef<HTMLDivElement | null>(null);
+  const menuButtonRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -234,13 +246,26 @@ export function LusionGuardiansLanding({
 
   useEffect(() => {
     if (!menuOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+    const onPointerDown = (event: MouseEvent) => {
+      if (
+        menuWrapperRef.current &&
+        !menuWrapperRef.current.contains(event.target as Node)
+      ) {
         setMenuOpen(false);
       }
     };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+        menuButtonRef.current?.focus();
+      }
+    };
+    document.addEventListener("mousedown", onPointerDown);
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
   }, [menuOpen]);
 
   function triggerPulse(accent?: string) {
@@ -378,66 +403,35 @@ export function LusionGuardiansLanding({
               </span>
             </Link>
 
-            <button
-              type="button"
-              onClick={() => setMenuOpen((prev) => !prev)}
-              aria-expanded={menuOpen}
-              aria-controls="guardians-floating-menu"
-              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-hairline bg-surface px-4 text-xs font-bold tracking-[0.14em] text-ink uppercase transition hover:border-terracotta hover:bg-tag"
-            >
-              <span>{menuOpen ? "Tutup" : "Menu"}</span>
-              <span aria-hidden="true" className="flex items-center gap-1">
-                <span className="h-1.5 w-1.5 rounded-full bg-stone" />
-                <span className="h-1.5 w-1.5 rounded-full bg-terracotta" />
-              </span>
-            </button>
-          </div>
-        </div>
+            <div ref={menuWrapperRef} className="relative">
+              <button
+                ref={menuButtonRef}
+                type="button"
+                onClick={() => setMenuOpen((prev) => !prev)}
+                aria-expanded={menuOpen}
+                aria-controls="guardians-floating-menu"
+                className={`inline-flex min-h-11 items-center gap-2 rounded-full border border-hairline bg-surface px-4 text-xs font-bold tracking-[0.14em] text-ink uppercase transition hover:border-terracotta hover:bg-tag ${
+                  menuOpen ? "floating-menu-trigger-open" : ""
+                }`}
+              >
+                <span>{menuOpen ? "Tutup" : "Menu"}</span>
+                <span aria-hidden="true" className="flex items-center gap-1">
+                  <span className="h-1.5 w-1.5 rounded-full bg-stone" />
+                  <span className="h-1.5 w-1.5 rounded-full bg-terracotta" />
+                </span>
+              </button>
 
-        {/* Floating Architectural Menu Drawer */}
-        {menuOpen ? (
-          <div
-            id="guardians-floating-menu"
-            role="dialog"
-            aria-label="Menu navigasi GUARDIANS"
-            className="mx-auto max-w-6xl px-4 pb-4 sm:px-8"
-          >
-            <div className="ml-auto w-full max-w-sm rounded-lg border border-hairline bg-surface p-4">
-              <ul className="space-y-1">
-                {FLOATING_MENU_LINKS.map((item) => (
-                  <li key={item.href}>
-                    <Link
-                      href={item.href}
-                      onClick={() => setMenuOpen(false)}
-                      className="group flex min-h-11 items-center justify-between rounded-md px-3.5 py-2 text-sm font-semibold text-ink transition hover:bg-tag"
-                    >
-                      <span>{item.label}</span>
-                      <span aria-hidden="true" className="text-stone group-hover:text-ink">
-                        &rarr;
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-
-              <div className="mt-3 grid grid-cols-2 gap-2 border-t border-hairline pt-3">
-                <Link
-                  href="/dashboard/modules/osint"
-                  onClick={() => setMenuOpen(false)}
-                  className="btn-editorial-primary flex min-h-11 items-center justify-center rounded-md px-3 text-xs font-bold tracking-[0.12em] uppercase transition"
-                >
-                  OSINT Identitas
-                </Link>
-                <a
-                  href="/api/health"
-                  className="flex min-h-11 items-center justify-center rounded-md border border-hairline bg-canvas px-3 text-xs font-bold tracking-[0.12em] text-ink uppercase transition hover:border-terracotta hover:bg-tag"
-                >
-                  Health API
-                </a>
-              </div>
+              {menuOpen ? (
+                <FloatingMenuPopover
+                  id="guardians-floating-menu"
+                  links={FLOATING_MENU_LINKS}
+                  currentPath={pathname}
+                  onClose={() => setMenuOpen(false)}
+                />
+              ) : null}
             </div>
           </div>
-        ) : null}
+        </div>
       </header>
 
       <main className="relative z-10">
@@ -475,13 +469,6 @@ export function LusionGuardiansLanding({
                   <span aria-hidden="true" className="transition-transform group-hover:translate-x-1">
                     &rarr;
                   </span>
-                </Link>
-
-                <Link
-                  href="/login"
-                  className="inline-flex min-h-11 items-center rounded-full border border-hairline bg-surface px-6 py-3 text-xs font-semibold tracking-[0.14em] text-ink uppercase transition hover:border-terracotta hover:bg-tag"
-                >
-                  Autentikasi Analis
                 </Link>
               </div>
             </div>
@@ -554,22 +541,12 @@ export function LusionGuardiansLanding({
                   </h2>
                 </div>
 
-                <div className="space-y-5 lg:col-span-7">
+                <div className="lg:col-span-7">
                   <p className="max-w-[65ch] text-base leading-relaxed text-stone">
                     Setiap indikator jaringan privat RFC1918, log SIEM internal, dan artefak
                     sensitif terkunci di dalam perimeter lokal instansi melalui Ollama fail-closed
                     tanpa pernah keluar ke cloud publik.
                   </p>
-
-                  <div className="flex flex-wrap gap-3">
-                    <Link
-                      href="/dashboard/audit-logs"
-                      className="btn-editorial-primary inline-flex min-h-11 items-center gap-2 rounded-full px-5 py-2 text-xs font-bold tracking-[0.14em] uppercase transition"
-                    >
-                      <span>Inspeksi Jejak Audit</span>
-                      <span aria-hidden="true">&rarr;</span>
-                    </Link>
-                  </div>
                 </div>
               </div>
 
