@@ -90,6 +90,24 @@ function syncMetaThemeColor(theme: GuardiansTheme) {
   meta.content = color;
 }
 
+function syncThemeFavicon(theme: GuardiansTheme) {
+  const href =
+    theme === "dark"
+      ? "/brand/guardians-favicon-dark.svg"
+      : "/brand/guardians-favicon-light.svg";
+  let link = document.querySelector<HTMLLinkElement>('link[data-guardians-favicon="true"]');
+  if (!link) {
+    link = document.createElement("link");
+    link.rel = "icon";
+    link.type = "image/svg+xml";
+    link.setAttribute("data-guardians-favicon", "true");
+    document.head.appendChild(link);
+  }
+  if (link.getAttribute("href") !== href) {
+    link.setAttribute("href", href);
+  }
+}
+
 function writeDocumentAttributes(
   theme: GuardiansTheme,
   preference: ThemePreference,
@@ -103,6 +121,7 @@ function writeDocumentAttributes(
   root.dataset.texture = texture;
   root.style.colorScheme = theme;
   syncMetaThemeColor(theme);
+  syncThemeFavicon(theme);
 }
 
 function dispatchThemeSnap(theme: GuardiansTheme) {

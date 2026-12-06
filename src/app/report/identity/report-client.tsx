@@ -5,7 +5,6 @@ import Link from "next/link";
 import React, { useEffect, useState } from "react";
 import { REASON_LABELS } from "@/features/identity-osint/instagram-bot-labels";
 import { KIND_LABEL, PROFILE_REPORT_STORAGE_KEY, STRENGTH_LABEL, buildIdentityProfile, type AccountStrength, type ProfileTally } from "@/features/identity-osint/profile";
-import { hasBotRiskEvidence } from "@/features/identity-osint/trust-score";
 import { assessIdentityTrust, isCorroborated, isValidAccount, type TrustAssessment, type TrustVerdict } from "@/features/identity-osint/trust-score";
 import type { IdentityAiReport, IdentityNode, IdentityReport, InstagramBotDetection } from "@/features/identity-osint/types";
 import { prepareIdentityReportForPrint, publicProfileRegions } from "./report-data";

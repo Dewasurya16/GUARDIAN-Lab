@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { GuardiansLogo } from "@/components/brand/guardians-logo";
 import { ScrollReveal3D } from "@/components/landing/scroll-reveal";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { LusionStageCanvas } from "@/components/three/lusion-stage-canvas";
@@ -16,6 +17,7 @@ export interface LandingQueueNames {
 
 interface FeaturedModuleCard {
   slug: string;
+  href: string;
   code: string;
   tags: string;
   title: string;
@@ -30,6 +32,7 @@ interface FeaturedModuleCard {
 const FEATURED_MODULES: FeaturedModuleCard[] = [
   {
     slug: "osint",
+    href: "/dashboard/modules/osint",
     code: "01",
     tags: "AKUN · EMAIL · TELEPON · OSINT",
     title: "OSINT Identitas",
@@ -41,6 +44,7 @@ const FEATURED_MODULES: FeaturedModuleCard[] = [
   },
   {
     slug: "phishing",
+    href: "/dashboard/modules/phishing",
     code: "02",
     tags: "TYPOSQUATTING · SPF/DKIM/DMARC · REPLY-TO CHECK",
     title: "Phising & Email Detector",
@@ -51,8 +55,21 @@ const FEATURED_MODULES: FeaturedModuleCard[] = [
     policyLabel: "EMAIL AUTH + LOOKALIKE GUARD",
   },
   {
-    slug: "malware-scan",
+    slug: "qr-phising",
+    href: "/dashboard/qr-phising",
     code: "03",
+    tags: "QRIS EMV · KAMERA · GAMBAR & PDF · CEK REPUTASI",
+    title: "QR Phising & QRIS Inspector",
+    subtitle:
+      "Pindai kode QR dan QRIS dari kamera, gambar, atau PDF di browser tanpa membuka tautan, verifikasi nama merchant, serta cek reputasi domain tujuan.",
+    queueLabel: "guardians-qr-phising",
+    accentHex: "#9e3d2f",
+    policyLabel: "QRIS MERCHANT + SAFE DECODE",
+  },
+  {
+    slug: "malware-scan",
+    href: "/dashboard/modules/malware-scan",
+    code: "04",
     tags: "BINARY INSPECTOR · SHA-256 · MALWAREBAZAAR · VIRUSTOTAL",
     title: "Malware & File Scan",
     subtitle:
@@ -63,18 +80,20 @@ const FEATURED_MODULES: FeaturedModuleCard[] = [
   },
   {
     slug: "web-security",
-    code: "04",
-    tags: "HTTP HEADERS · TLS & CAA · HTML/SRI · BULK IOC",
+    href: "/dashboard/modules/web-security",
+    code: "05",
+    tags: "OWASP TOP 10 · HTTP HEADERS · TLS & CAA · HTML/SRI",
     title: "Web Security Scan",
     subtitle:
-      "Audit pasif keamanan HTTP header (Grade A-F), sertifikat SSL/TLS & CAA, isolasi browser COOP/CORP, dan reputasi ancaman.",
+      "Audit pasif berbasis OWASP & ASVS untuk HTTP header (Grade A-F), sertifikat SSL/TLS & cipher, isolasi COOP/CORP, dan reputasi ancaman.",
     queueKey: "web_security",
     accentHex: "#9e3d2f",
-    policyLabel: "PASSIVE AUDIT & THREAT INTEL",
+    policyLabel: "OWASP PASSIVE AUDIT & THREAT INTEL",
   },
   {
     slug: "os-hardening",
-    code: "05",
+    href: "/dashboard/modules/os-hardening",
+    code: "06",
     tags: "CIS BENCHMARK · LINUX/WIN · OSV.DEV CVE · SKRIP PERBAIKAN",
     title: "OS Hardening Audit",
     subtitle:
@@ -84,8 +103,21 @@ const FEATURED_MODULES: FeaturedModuleCard[] = [
     policyLabel: "CIS BENCHMARK + SKRIP PERBAIKAN",
   },
   {
+    slug: "data-breach",
+    href: "/dashboard/modules/data-breach",
+    code: "07",
+    tags: "OSINTCAT · LUNAR INFOSTEALER · MASKED CREDENTIAL · PDF",
+    title: "Data Breach Monitor",
+    subtitle:
+      "Telusuri kebocoran kredensial dan eksposur infostealer pada domain instansi dengan penyamaran kata sandi otomatis serta ekspor laporan audit cetak.",
+    queueLabel: "guardians-data-breach",
+    accentHex: "#9e3d2f",
+    policyLabel: "LEAK INTEL + LAPORAN PDF",
+  },
+  {
     slug: "ss7",
-    code: "06",
+    href: "/dashboard/modules/ss7",
+    code: "08",
     tags: "SS7 SIGNALING · MAP/CAP AUDIT · TELECOM DEFENSE",
     title: "SS7 Security Scan",
     subtitle:
@@ -107,7 +139,7 @@ const FLOATING_MENU_LINKS = [
 const SCROLL_CHAPTERS = [
   { id: "act-hero", label: "01 PERIMETER" },
   { id: "act-manifesto", label: "02 KEDAULATAN" },
-  { id: "act-modules", label: "03 6 MODUL" },
+  { id: "act-modules", label: "03 8 MODUL" },
   { id: "act-command", label: "04 SOC OPS" },
 ] as const;
 
@@ -223,8 +255,14 @@ export function LusionGuardiansLanding({
   }
 
   function scrollToTop() {
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: 0, behavior: prefersReduced ? "auto" : "smooth" });
   }
+
+  const showBackToTop = scrollY > 360 && !menuOpen && scrollProgress < 0.96;
+  const scrollPercent = Math.round(scrollProgress * 100);
 
   const heroExitProgress = Math.min(1, scrollY / 560);
   const heroParallaxStyle = {
@@ -298,12 +336,9 @@ export function LusionGuardiansLanding({
           <Link
             href="/"
             aria-label="Beranda GUARDIANS"
-            className="inline-flex min-h-11 items-center gap-3 text-sm font-bold tracking-[0.22em] text-ink uppercase"
+            className="inline-flex min-h-11 items-center"
           >
-            <span className="font-mono-data inline-flex h-7 w-7 items-center justify-center rounded-md border border-terracotta bg-terracotta text-xs font-bold text-terracotta-fg">
-              G
-            </span>
-            <span>GUARDIANS</span>
+            <GuardiansLogo size="md" />
           </Link>
 
           <div className="flex items-center gap-2">
@@ -603,20 +638,20 @@ export function LusionGuardiansLanding({
           </div>
         </div>
 
-        {/* ACT 3: 6 MODUL KEAMANAN UTAMA */}
+        {/* ACT 3: 8 MODUL KEAMANAN UTAMA */}
         <section id="act-modules" className="mx-auto max-w-6xl px-4 py-24 sm:px-8">
           <ScrollReveal3D direction="up">
             <div className="flex flex-col gap-3 border-b border-hairline pb-6 md:flex-row md:items-end md:justify-between">
               <div>
                 <p className="font-mono-data text-xs font-semibold tracking-[0.2em] text-terracotta uppercase">
-                  Act 03 // 6 Sensor Modules
+                  Act 03 // 8 Sensor Modules
                 </p>
                 <h2 className="mt-2 text-3xl font-bold tracking-tight text-ink sm:text-4xl">
-                  6 Modul Keamanan Utama
+                  8 Modul Keamanan Utama
                 </h2>
               </div>
               <p className="font-mono-data text-xs tracking-[0.14em] text-stone uppercase">
-                5 Aktif · 1 Terjadwal
+                7 Aktif · 1 Terjadwal
               </p>
             </div>
           </ScrollReveal3D>
@@ -632,7 +667,7 @@ export function LusionGuardiansLanding({
                   delayMs={idx * 70}
                 >
                   <ArchitecturalModuleCard
-                    href={`/dashboard/modules/${mod.slug}`}
+                    href={mod.href}
                     comingSoon={mod.comingSoon}
                     onActivateAccent={() => triggerPulse(mod.accentHex)}
                     onResetAccent={() => setActiveAccent("#9e3d2f")}
@@ -743,10 +778,8 @@ export function LusionGuardiansLanding({
         <div className="mx-auto max-w-6xl px-4 py-12 sm:px-8">
           <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
             <div>
-              <p className="text-sm font-bold tracking-[0.22em] text-ink uppercase">
-                GUARDIANS
-              </p>
-              <p className="mt-2 text-xs leading-relaxed text-stone">
+              <GuardiansLogo size="md" />
+              <p className="mt-2.5 text-xs leading-relaxed text-stone">
                 Super App Operasi Keamanan Siber Hybrid
               </p>
             </div>
@@ -771,13 +804,13 @@ export function LusionGuardiansLanding({
 
             <div>
               <p className="font-mono-data text-xs font-semibold tracking-[0.16em] text-ink uppercase">
-                6 Modul Sensor
+                8 Modul Sensor
               </p>
               <ul className="mt-3 space-y-2 text-sm text-stone">
                 {FEATURED_MODULES.map((mod) => (
                   <li key={mod.slug}>
                     <Link
-                      href={`/dashboard/modules/${mod.slug}`}
+                      href={mod.href}
                       className="inline-flex items-center gap-2 hover:text-terracotta"
                     >
                       <span>{mod.title}</span>
@@ -803,26 +836,123 @@ export function LusionGuardiansLanding({
                 >
                   GET /api/health &rarr;
                 </a>
+                <p className="mt-2 text-xs leading-relaxed text-stone">
+                  Status gateway API, konektivitas basis data, dan kesiapan worker secara langsung.
+                </p>
               </div>
-
-              <button
-                type="button"
-                onClick={scrollToTop}
-                aria-label="Kembali ke atas halaman"
-                className="inline-flex min-h-11 w-fit items-center gap-2 rounded-full border border-hairline bg-canvas px-4 text-xs font-semibold tracking-[0.14em] text-ink uppercase transition hover:border-terracotta hover:bg-tag"
-              >
-                <span>Ke Atas</span>
-                <span aria-hidden="true">&uarr;</span>
-              </button>
             </div>
           </div>
 
-          <div className="mt-10 flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-6 text-xs text-stone">
-            <p>Hak Cipta &copy; 2026 Kejaksaan Republik Indonesia</p>
-            <p className="font-mono-data">&bull; Kelompok 1 IT Bootcamp 2026</p>
+          <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-hairline pt-6 text-xs text-stone">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <p>Hak Cipta &copy; 2026 Kejaksaan Republik Indonesia</p>
+              <span aria-hidden="true" className="text-hairline">|</span>
+              <p className="font-mono-data">Kelompok 1 IT Bootcamp 2026</p>
+            </div>
+
+            <button
+              type="button"
+              onClick={scrollToTop}
+              aria-label="Kembali ke puncak halaman"
+              className="group inline-flex min-h-11 items-center gap-2 rounded-md border border-hairline bg-canvas px-3.5 text-xs font-semibold tracking-[0.14em] text-ink uppercase transition hover:border-terracotta hover:bg-tag"
+            >
+              <span className="font-mono-data">Kembali ke Atas</span>
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width={14}
+                height={14}
+                viewBox="0 0 16 16"
+                fill="none"
+                aria-hidden="true"
+                className="text-terracotta transition-transform duration-200 group-hover:-translate-y-0.5"
+              >
+                <path
+                  d="M8 13V3.5M4 7.5L8 3.5L12 7.5"
+                  stroke="currentColor"
+                  strokeWidth="1.75"
+                  strokeLinecap="square"
+                  strokeLinejoin="miter"
+                />
+              </svg>
+            </button>
           </div>
         </div>
       </footer>
+
+      {/* Floating Architectural Back-to-Top Control (bottom-left to avoid AI assistant at bottom-right) */}
+      <button
+        type="button"
+        onClick={scrollToTop}
+        aria-label="Kembali ke atas halaman"
+        aria-hidden={!showBackToTop}
+        tabIndex={showBackToTop ? 0 : -1}
+        className={`group fixed bottom-4 left-4 z-40 inline-flex min-h-11 min-w-11 items-center justify-center gap-2.5 rounded-md border border-hairline bg-surface px-2 py-2 text-ink transition-all duration-200 hover:border-terracotta hover:bg-tag sm:bottom-6 sm:left-6 sm:px-3 ${
+          showBackToTop
+            ? "translate-y-0 opacity-100"
+            : "pointer-events-none translate-y-3 opacity-0"
+        }`}
+      >
+        <span className="relative inline-flex h-7 w-7 shrink-0 items-center justify-center">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width={28}
+            height={28}
+            viewBox="0 0 28 28"
+            fill="none"
+            aria-hidden="true"
+            className="absolute inset-0"
+          >
+            <rect
+              x="1.5"
+              y="1.5"
+              width="25"
+              height="25"
+              rx="4.5"
+              stroke="var(--border-hairline)"
+              strokeWidth="1.5"
+            />
+            <rect
+              x="1.5"
+              y="1.5"
+              width="25"
+              height="25"
+              rx="4.5"
+              stroke="var(--accent-primary)"
+              strokeWidth="1.75"
+              pathLength={100}
+              strokeDasharray={100}
+              strokeDashoffset={Math.max(0, 100 - scrollPercent)}
+              className="transition-[stroke-dashoffset] duration-150"
+            />
+          </svg>
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width={14}
+            height={14}
+            viewBox="0 0 16 16"
+            fill="none"
+            aria-hidden="true"
+            className="relative text-terracotta transition-transform duration-200 group-hover:-translate-y-0.5"
+          >
+            <path
+              d="M8 12.5V3.5M4.25 7.25L8 3.5L11.75 7.25"
+              stroke="currentColor"
+              strokeWidth="1.75"
+              strokeLinecap="square"
+              strokeLinejoin="miter"
+            />
+          </svg>
+        </span>
+
+        <span className="hidden flex-col items-start leading-none sm:flex">
+          <span className="font-mono-data text-[10px] font-bold tracking-[0.16em] text-ink uppercase">
+            Ke Atas
+          </span>
+          <span className="font-mono-data tabular-nums mt-0.5 text-[10px] text-stone">
+            {String(scrollPercent).padStart(2, "0")}%
+          </span>
+        </span>
+      </button>
     </div>
   );
 }
