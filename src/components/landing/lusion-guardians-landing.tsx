@@ -676,8 +676,8 @@ export function LusionGuardiansLanding({
               </div>
             </div>
 
-            {/* Column 2: Workspace Navigation */}
-            <div className="lg:col-span-2">
+            {/* Column 2: Workspace Navigation & SOC Regulations */}
+            <div className="lg:col-span-4">
               <p className="font-mono-data text-[11px] font-semibold tracking-[0.16em] text-ink uppercase">
                 Navigasi
               </p>
@@ -718,7 +718,7 @@ export function LusionGuardiansLanding({
             </div>
 
             {/* Column 3: 8 Security Modules (balanced 2x4 grid) */}
-            <div className="lg:col-span-4">
+            <div className="lg:col-span-5">
               <p className="font-mono-data text-[11px] font-semibold tracking-[0.16em] text-ink uppercase">
                 8 Modul Keamanan
               </p>

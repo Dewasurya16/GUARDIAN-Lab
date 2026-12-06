@@ -36,22 +36,25 @@ describe("Landing Footer: Dasar Regulasi SOC Analyst", () => {
     }
   });
 
-  it("places Dasar Regulasi SOC Analyst directly beneath Log Audit Read-Only with safe external link attributes", () => {
+  it("places Dasar Regulasi SOC Analyst directly beneath workspace navigation links with safe external link attributes", () => {
     const source = fs.readFileSync(
       path.join(process.cwd(), "src/components/landing/lusion-guardians-landing.tsx"),
       "utf8",
     );
+    const footerStart = source.indexOf("<footer");
+    expect(footerStart).toBeGreaterThan(-1);
+    const footer = source.slice(footerStart);
 
-    const auditIdx = source.indexOf("Log Audit Read-Only");
-    const regHeadingIdx = source.indexOf("Dasar Regulasi SOC Analyst");
-    const modulesIdx = source.indexOf("8 Modul Sensor");
-    const copyrightIdx = source.indexOf("Hak Cipta");
+    const navLinksIdx = footer.indexOf("FOOTER_WORKSPACE_LINKS.map");
+    const regHeadingIdx = footer.indexOf("Dasar Regulasi SOC Analyst");
+    const modulesIdx = footer.indexOf("8 Modul Keamanan");
+    const footerCreditIdx = footer.indexOf("Kelompok 1 IT Bootcamp 2026");
 
-    expect(auditIdx).toBeGreaterThan(-1);
-    expect(regHeadingIdx).toBeGreaterThan(auditIdx);
+    expect(navLinksIdx).toBeGreaterThan(-1);
+    expect(regHeadingIdx).toBeGreaterThan(navLinksIdx);
     expect(modulesIdx).toBeGreaterThan(regHeadingIdx);
-    expect(copyrightIdx).toBeGreaterThan(modulesIdx);
-    expect(source).toContain('target="_blank"');
-    expect(source).toContain('rel="noopener noreferrer"');
+    expect(footerCreditIdx).toBeGreaterThan(modulesIdx);
+    expect(footer).toContain('target="_blank"');
+    expect(footer).toContain('rel="noopener noreferrer"');
   });
 });
