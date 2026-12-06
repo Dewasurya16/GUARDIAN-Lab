@@ -890,19 +890,22 @@ export function AiAssistant({ signedIn }: { signedIn: boolean }) {
     jobTimers.current.clear();
     setJobs([]);
   }, [signedIn]);
+  const invalidateSession = useCallback(() => {
+    session.current += 1;
+  }, []);
   useEffect(() => {
     mountedRef.current = true;
     const timers = jobTimers.current;
     return () => {
       mountedRef.current = false;
       active.current = false;
-      session.current++;
+      invalidateSession();
       for (const id of timers) window.clearTimeout(id);
       timers.clear();
       cancelListening();
       cancelSpeech.current?.();
     };
-  }, [cancelListening]);
+  }, [cancelListening, invalidateSession]);
 
   const on = status !== "off";
   const label = { off: "Ketuk untuk bicara", starting: "Menyiapkan asisten…", listening: dictation ? "Mendikte…" : "Mendengarkan…", thinking: "Memproses…", speaking: "Berbicara…" }[status];

@@ -15,7 +15,7 @@ describe("Telegram HTTP boundaries",()=>{
   it("bounds webhook payloads and accepts authenticated updates",async()=>{
     const secret="a".repeat(32);vi.stubEnv("TELEGRAM_WEBHOOK_SECRET",secret);
     const request=(body:string)=>new Request("https://app/api/telegram/webhook",{method:"POST",headers:{"x-telegram-bot-api-secret-token":secret},body});
-    expect((await webhook(request('x'.repeat(17000)))).status).toBe(413);
+    expect((await webhook(request('x'.repeat(66000)))).status).toBe(413);
     expect((await webhook(request('{'))).status).toBe(400);
     expect((await webhook(request('{"update_id":1}'))).status).toBe(200);expect(mocks.handle).toHaveBeenCalledWith({update_id:1});
   });

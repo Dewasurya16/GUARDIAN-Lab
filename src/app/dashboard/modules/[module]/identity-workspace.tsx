@@ -791,32 +791,6 @@ export function IdentityWorkspace() {
             expandedIds={new Set(result.expansions?.map((x) => x.nodeId))}
           />
 
-          {result.combined?.inputs.length ? (
-            <ResultDetails
-              title={`Input gabungan · ${result.combined.corroborated.length}/${result.combined.inputs.length} didukung sumber`}
-            >
-              <p className="text-xs text-stone">
-                Username, domain, atau platform yang sama tidak membuktikan pemilik yang sama.
-              </p>
-              <ul className="space-y-2 text-sm text-ink">
-                {result.combined.inputs.map((input) => (
-                  <li key={input.nodeId} className="break-words">
-                    {input.value} ·{" "}
-                    {result.combined?.corroborated.includes(input.nodeId) ? (
-                      <span className="font-semibold text-[var(--status-safe-text)]">
-                        terhubung melalui bukti publik
-                      </span>
-                    ) : (
-                      <span className="font-semibold text-[var(--status-warn-text)]">
-                        belum terhubung melalui bukti publik
-                      </span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </ResultDetails>
-          ) : null}
-
           {result.maps || result.nodes.some((node) => node.kind === "place") ? (
             <ResultDetails
               title={`Lokasi bisnis · Google Maps (${result.nodes.filter((node) => node.kind === "place").length})`}

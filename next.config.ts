@@ -65,8 +65,8 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   ...(isDev ? { allowedDevOrigins: devOrigins } : {}),
   ...(enableStandaloneOutput ? { output: "standalone" as const } : {}),
-  // Lets verification builds write to a separate folder so they never clobber a running `next dev`.
-  distDir: process.env.NEXT_DIST_DIR || ".next",
+  // Keep development's generated styles and webpack cache separate from production builds.
+  distDir: process.env.NEXT_DIST_DIR || (isDev ? ".next-dev" : ".next"),
   // Keep Node-native logging, OpenTelemetry, and Redis queue drivers external from Next.js server bundles.
   serverExternalPackages: ["pino", "bullmq", "ioredis", "@opentelemetry/api"],
   async headers() {

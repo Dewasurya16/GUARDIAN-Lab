@@ -8,9 +8,9 @@ import { EmailReportButton, pdfSource } from "@/components/reports/email-report-
 import { PdfDownloadButton } from "@/components/reports/pdf-download-button";
 import { REASON_LABELS } from "@/features/identity-osint/instagram-bot-labels";
 import { KIND_LABEL, PROFILE_REPORT_STORAGE_KEY, STRENGTH_LABEL, buildIdentityProfile, type AccountStrength, type ProfileTally } from "@/features/identity-osint/profile";
-import { assessIdentityTrust, isCorroborated, isValidAccount, type TrustAssessment, type TrustVerdict } from "@/features/identity-osint/trust-score";
+import { isCorroborated, isValidAccount, type TrustAssessment, type TrustVerdict } from "@/features/identity-osint/trust-score";
 import type { IdentityAiReport, IdentityNode, IdentityReport, InstagramBotDetection } from "@/features/identity-osint/types";
-import { prepareIdentityReportForPrint, publicProfileRegions } from "@/features/identity-osint/print-data";
+import { prepareIdentityReportForPrint, publicProfileRegions, trustForPrint } from "@/features/identity-osint/print-data";
 
 type Tone = "good" | "warning" | "serious" | "critical" | "neutral";
 /** Status colours never stand alone: every tone ships with a glyph and a text label. */
@@ -245,6 +245,7 @@ export function IdentityReportDocument({ report: original, trust, analyst }: { r
         <div className="pr-attr"><dt>Email</dt><dd>{profile.emails.length ? profile.emails.slice(0, 4).map(e => e.value).join(", ") : <span>Tidak ada</span>}{profile.emails.length > 4 ? <span> +{profile.emails.length - 4} lainnya</span> : null}</dd></div>
         <div className="pr-attr"><dt>Nomor telepon</dt><dd>{profile.phones.length ? profile.phones.slice(0, 4).map(p => p.value).join(", ") : <span>Tidak ada</span>}</dd></div>
         <div className="pr-attr"><dt>Lokasi umum pada profil</dt><dd>{regions.length ? regions.slice(0, 3).map(region => region.value).join(", ") : "Tidak ada"}</dd></div>
+        <div className="pr-attr"><dt>Lokasi estimasi</dt><dd>{profile.location?.candidate ? <b>{profile.location.candidate}</b> : "Tidak dapat disimpulkan"}{profile.location?.candidate ? <span className="pr-note"> · kepercayaan {profile.location.confidence} (inferensi, bukan fakta)</span> : null}</dd></div>
         <div className="pr-attr"><dt>Organisasi / bisnis</dt><TallyLine items={profile.organizations} empty="Tidak ada" max={3} /></div>
       </dl>
       {profile.bios.length ? <p className="pr-note">Bio: {profile.bios.slice(0, 2).map(b => `"${cut(b.text, 140)}" (${b.account})`).join(" · ")}</p> : null}
@@ -438,8 +439,8 @@ export function IdentityReportClient({ analyst }: { analyst: string }) {
   </div></div>;
 
   const { report } = state;
-  // Reports produced before trust-v5 have no risk indices: score them again with the current rules.
-  const trust = report.trust?.risks ? report.trust : report.abuse || report.trust ? assessIdentityTrust(report) : null;
+  // Reports assessed under older rules are scored again, so removed factors never reappear in print.
+  const trust = trustForPrint(report);
   return <div className="pr-screen">
     <div className="pr-toolbar no-print">
       <p>Pratinjau laporan. <b>Unduh PDF</b> menyimpan laporan resmi GUARDIANS, file yang sama dengan lampiran email.</p>

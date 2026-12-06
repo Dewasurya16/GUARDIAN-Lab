@@ -2,12 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { GuardiansLogo } from "@/components/brand/guardians-logo";
-import {
-  FloatingMenuPopover,
-  type FloatingMenuLinkItem,
-} from "@/components/landing/floating-menu-popover";
+import { GuardiansLogo, GuardiansLogoMark } from "@/components/brand/guardians-logo";
 import { ScrollReveal3D } from "@/components/landing/scroll-reveal";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { LusionStageCanvas } from "@/components/three/lusion-stage-canvas";
@@ -187,16 +182,6 @@ const FEATURED_MODULES: FeaturedModuleCard[] = [
   },
 ];
 
-const FLOATING_MENU_LINKS: ReadonlyArray<FloatingMenuLinkItem> = [
-  { href: "/", label: "Beranda", icon: "home" },
-  { href: "/dashboard", label: "Ruang Komando SOC", icon: "shield" },
-  { href: "/dashboard/kasus", label: "Manajemen Kasus", icon: "alert" },
-  { href: "/dashboard/riwayat", label: "Riwayat Pindai", icon: "check" },
-  { href: "/dashboard/audit-logs", label: "Log Audit", icon: "file" },
-  { href: "/login", label: "Portal Autentikasi", icon: "key" },
-  { href: "/login?mode=register", label: "Daftar Akun", icon: "key" },
-];
-
 const FOOTER_WORKSPACE_LINKS = [
   { href: "/dashboard", label: "Ringkasan SOC" },
   { href: "/dashboard/riwayat", label: "Riwayat Scan" },
@@ -241,23 +226,31 @@ const HERO_PARALLAX_INITIAL_STYLE = {
   willChange: "transform, opacity",
 } as const;
 
+function getUserInitials(fullName: string): string {
+  const primary = fullName.replace(/\([^)]*\)/g, "").trim() || fullName.trim();
+  const parts = primary.split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "AN";
+  if (parts.length === 1) return (parts[0] ?? "AN").slice(0, 2).toUpperCase();
+  return `${parts[0]?.[0] ?? ""}${parts[parts.length - 1]?.[0] ?? ""}`.toUpperCase();
+}
+
 export function LusionGuardiansLanding({
   queueNames,
-  initialMenuOpen = false,
+  signedInUserName = null,
 }: {
   queueNames: LandingQueueNames;
-  initialMenuOpen?: boolean;
+  signedInUserName?: string | null;
 }) {
-  const pathname = usePathname() ?? "/";
-  const [menuOpen, setMenuOpen] = useState(initialMenuOpen);
   const [paused3D, setPaused3D] = useState(false);
   const [activeAccent, setActiveAccent] = useState("#9e3d2f");
   const [pulseSignal, setPulseSignal] = useState(0);
   const heroRef = useRef<HTMLDivElement | null>(null);
   const progressRingRef = useRef<SVGRectElement | null>(null);
   const progressLabelRef = useRef<HTMLSpanElement | null>(null);
-  const menuWrapperRef = useRef<HTMLDivElement | null>(null);
-  const menuButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  const trimmedUserName = signedInUserName?.trim() || null;
+  const isSignedIn = Boolean(trimmedUserName);
+  const panelHref = isSignedIn ? "/dashboard" : "/login?next=/dashboard";
 
   useEffect(() => {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -315,29 +308,6 @@ export function LusionGuardiansLanding({
     };
   }, []);
 
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onPointerDown = (event: MouseEvent) => {
-      if (
-        menuWrapperRef.current &&
-        !menuWrapperRef.current.contains(event.target as Node)
-      ) {
-        setMenuOpen(false);
-      }
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setMenuOpen(false);
-        menuButtonRef.current?.focus();
-      }
-    };
-    document.addEventListener("mousedown", onPointerDown);
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", onPointerDown);
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [menuOpen]);
   function triggerPulse(accent?: string) {
     if (accent) setActiveAccent(accent);
     setPulseSignal((prev) => prev + 1);
@@ -378,22 +348,21 @@ export function LusionGuardiansLanding({
 
       {/* Architectural Hairline Header */}
       <header className="fixed inset-x-0 top-0 z-40 border-b border-hairline bg-surface">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-3 py-3 sm:px-8">
+        <div className="flex w-full items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
           <Link
             href="/"
             aria-label="Beranda GUARDIANS"
-            className="inline-flex min-h-11 items-center"
+            className="inline-flex min-h-11 shrink-0 items-center"
           >
-            {/* Smaller lockup on phones so the header row still fits a 320px screen. */}
-            <span className="sm:hidden">
-              <GuardiansLogo size="sm" />
-            </span>
-            <span className="hidden sm:block">
-              <GuardiansLogo size="md" />
+            <span className="inline-flex items-center gap-2.5">
+              <GuardiansLogoMark size={28} decorative />
+              <span className="hidden text-sm font-bold tracking-[0.22em] text-ink uppercase min-[460px]:inline">
+                GUARDIANS
+              </span>
             </span>
           </Link>
 
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="flex min-w-0 items-center justify-end gap-1.5 sm:gap-2.5">
             <ThemeToggle
               compact
               scene3D={{
@@ -402,10 +371,9 @@ export function LusionGuardiansLanding({
               }}
             />
 
-            {/* Hidden on phones: the row overflowed and pushed Menu off-screen; the menu links to /dashboard. */}
             <Link
-              href="/dashboard"
-              className="group hidden min-h-11 items-center gap-2 rounded-full border border-hairline bg-surface px-3.5 text-xs font-bold tracking-[0.12em] text-ink uppercase transition hover:border-terracotta hover:bg-tag sm:inline-flex md:px-4"
+              href={panelHref}
+              className="group inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-hairline bg-surface px-2.5 text-xs font-bold tracking-[0.12em] text-ink uppercase transition hover:border-terracotta hover:bg-tag focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta sm:gap-2 sm:px-3.5 md:px-4"
             >
               <span className="md:hidden">Panel Keamanan</span>
               <span className="hidden md:inline">Buka Panel Keamanan</span>
@@ -419,38 +387,40 @@ export function LusionGuardiansLanding({
 
             <Link
               href="/login"
-              className="btn-editorial-primary inline-flex min-h-11 items-center rounded-full px-3.5 text-xs font-bold tracking-[0.14em] uppercase transition sm:px-4"
+              className="btn-editorial-primary inline-flex min-h-11 shrink-0 items-center rounded-full px-3 text-xs font-bold tracking-[0.14em] uppercase transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta sm:px-4"
             >
               Login
             </Link>
 
-            <div ref={menuWrapperRef} className="relative">
-              <button
-                ref={menuButtonRef}
-                type="button"
-                onClick={() => setMenuOpen((prev) => !prev)}
-                aria-expanded={menuOpen}
-                aria-controls="guardians-floating-menu"
-                className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full border border-hairline bg-surface px-3 text-xs font-bold tracking-[0.14em] text-ink uppercase transition hover:border-terracotta hover:bg-tag sm:px-4 ${
-                  menuOpen ? "floating-menu-trigger-open" : ""
-                }`}
-              >
-                <span className="sr-only sm:not-sr-only">{menuOpen ? "Tutup" : "Menu"}</span>
-                <span aria-hidden="true" className="flex items-center gap-1">
-                  <span className="h-1.5 w-1.5 rounded-full bg-stone" />
-                  <span className="h-1.5 w-1.5 rounded-full bg-terracotta" />
-                </span>
-              </button>
-
-              {menuOpen ? (
-                <FloatingMenuPopover
-                  id="guardians-floating-menu"
-                  links={FLOATING_MENU_LINKS}
-                  currentPath={pathname}
-                  onClose={() => setMenuOpen(false)}
+            {trimmedUserName ? (
+              <>
+                <span
+                  aria-hidden="true"
+                  className="mx-0.5 hidden h-5 w-px shrink-0 bg-[var(--border-hairline)] sm:inline-block"
                 />
-              ) : null}
-            </div>
+                <Link
+                  href="/dashboard"
+                  title={trimmedUserName}
+                  aria-label={`Akun aktif ${trimmedUserName}, buka panel keamanan`}
+                  data-testid="header-user-name"
+                  className="group inline-flex min-h-11 min-w-0 max-w-[7.5rem] items-center gap-2.5 rounded-full border border-hairline bg-[var(--bg-base)] py-1 pr-3 pl-2.5 text-xs font-semibold text-ink transition hover:border-terracotta hover:bg-tag focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta sm:max-w-[14rem] sm:pr-4 sm:pl-1.5 lg:max-w-[18rem]"
+                >
+                  <span className="relative hidden h-8 w-8 shrink-0 items-center justify-center sm:inline-flex">
+                    <span
+                      aria-hidden="true"
+                      className="font-mono-data inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--accent-tint-border)] bg-[var(--accent-tint-bg)] text-[11px] font-bold text-[var(--accent-tint-text)] select-none"
+                    >
+                      {getUserInitials(trimmedUserName)}
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className="absolute right-0 bottom-0 h-2 w-2 rounded-full bg-[var(--status-safe-text)] ring-2 ring-[var(--bg-base)]"
+                    />
+                  </span>
+                  <span className="truncate">{trimmedUserName}</span>
+                </Link>
+              </>
+            ) : null}
           </div>
         </div>
       </header>
@@ -697,8 +667,8 @@ export function LusionGuardiansLanding({
 
       {/* EDITORIAL ARCHITECTURAL FOOTER (Public-Safe Institutional & Legal Information Only) */}
       <footer className="relative z-10 border-t border-hairline bg-surface">
-        <div className="mx-auto max-w-6xl px-4 py-12 sm:px-8">
-          <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-12">
+        <div className="mx-auto max-w-6xl px-4 py-12 sm:px-8 lg:py-14">
+          <div className="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-12">
             {/* Column 1: Brand & Authorized Use Governance Notice */}
             <div className="lg:col-span-3">
               <GuardiansLogo size="md" />
@@ -706,23 +676,23 @@ export function LusionGuardiansLanding({
                 Platform terpadu untuk deteksi ancaman, pemeriksaan keamanan pasif, dan dokumentasi
                 insiden siber secara terstruktur.
               </p>
-              <div className="mt-4 rounded-md border border-hairline bg-[var(--bg-base)] p-3">
+              <div className="mt-4 rounded-md border border-hairline bg-[var(--bg-base)] p-3.5">
                 <p className="font-mono-data text-[10px] font-semibold tracking-[0.14em] text-ink uppercase">
                   Akses &amp; Penggunaan Sah
                 </p>
-                <p className="mt-1 text-[11px] leading-relaxed text-stone">
+                <p className="mt-1.5 text-[11px] leading-relaxed text-stone">
                   Diperuntukkan bagi personel berwenang pada aset yang sah. Seluruh aktivitas
                   pemeriksaan dicatat dalam jejak audit.
                 </p>
               </div>
             </div>
 
-            {/* Column 2: Workspace Navigation & SOC Regulations */}
-            <div className="lg:col-span-4">
+            {/* Column 2: Workspace Navigation */}
+            <div className="lg:col-span-2">
               <p className="font-mono-data text-[11px] font-semibold tracking-[0.16em] text-ink uppercase">
                 Navigasi
               </p>
-              <ul className="mt-3.5 space-y-2.5 text-sm text-stone">
+              <ul className="mt-3.5 space-y-2.5 text-[13px] leading-snug text-stone">
                 {FOOTER_WORKSPACE_LINKS.map((item) => (
                   <li key={item.href}>
                     <Link href={item.href} className="transition hover:text-terracotta">
@@ -731,11 +701,14 @@ export function LusionGuardiansLanding({
                   </li>
                 ))}
               </ul>
+            </div>
 
-              <p className="font-mono-data mt-8 text-xs font-semibold tracking-[0.16em] text-ink uppercase">
+            {/* Column 3: SOC Analyst Regulations */}
+            <div className="lg:col-span-4">
+              <p className="font-mono-data text-[11px] font-semibold tracking-[0.16em] text-ink uppercase">
                 Dasar Regulasi SOC Analyst
               </p>
-              <ul className="mt-3 space-y-2 text-sm text-stone">
+              <ul className="mt-3.5 space-y-2.5 text-[13px] leading-snug text-stone">
                 {SOC_ANALYST_REGULATIONS.map((reg) => (
                   <li key={reg.id}>
                     <a
@@ -743,7 +716,7 @@ export function LusionGuardiansLanding({
                       target="_blank"
                       rel="noopener noreferrer"
                       title={reg.summary}
-                      className="group inline-flex items-baseline gap-1.5 leading-snug transition hover:text-terracotta focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta"
+                      className="group inline-flex items-baseline gap-1.5 transition hover:text-terracotta focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta"
                     >
                       <span>{reg.label}</span>
                       <span
@@ -758,12 +731,12 @@ export function LusionGuardiansLanding({
               </ul>
             </div>
 
-            {/* Column 3: 8 Security Modules (balanced 2x4 grid) */}
-            <div className="lg:col-span-5">
+            {/* Column 4: 8 Security Modules */}
+            <div className="lg:col-span-3">
               <p className="font-mono-data text-[11px] font-semibold tracking-[0.16em] text-ink uppercase">
                 8 Modul Keamanan
               </p>
-              <ul className="mt-3.5 grid gap-x-6 gap-y-2.5 text-sm text-stone sm:grid-cols-2">
+              <ul className="mt-3.5 space-y-2.5 text-[13px] leading-snug text-stone">
                 {FEATURED_MODULES.map((mod) => (
                   <li key={mod.slug}>
                     <Link

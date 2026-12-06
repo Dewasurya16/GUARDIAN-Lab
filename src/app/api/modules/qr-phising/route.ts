@@ -1,20 +1,13 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { inspectQrLink } from "@/features/qr-phishing/inspect-link";
-import { MAX_OFFICIAL_DOMAINS, normalizeDomain } from "@/features/qr-phishing/lookalike";
-import { QR_HISTORY_QUEUE } from "@/features/qr-phishing/types";
-import { getSocWorkspaceRepository } from "@/features/soc-workspace/repository";
-import { recordCompletedScanJob } from "@/features/soc-workspace/scan-history";
+import { MAX_OFFICIAL_DOMAINS } from "@/features/qr-phishing/lookalike";
 import { getCurrentAnalystSession } from "@/lib/auth/session";
 import { rateLimitedResponse, scanErrorResponse } from "@/lib/http/api-responses";
 import { readJsonBody } from "@/lib/http/read-json-body";
-import { createChildLogger } from "@/lib/logger";
-import { qrInspectRateLimiter } from "@/lib/tools/web-rate-limiter";
+import { checkQrLink } from "@/lib/tools/qr-link-check";
 
 export const runtime = "nodejs";
-
-const routeLogger = createChildLogger({ route: "/api/modules/qr-phising" });
 
 const QrInspectBodySchema = z.object({
   url: z
@@ -59,52 +52,16 @@ export async function POST(request: Request) {
   }
 
   const userId = sessionCheck.session.userId;
-  // VirusTotal free tier is small, so this is stricter than the generic scan limiters.
-  const rate = qrInspectRateLimiter.check(`qr:${userId}`, Date.now(), 1);
-  if (!rate.allowed) {
-    return rateLimitedResponse(requestId, rate);
-  }
-
   try {
-    const officialDomains = parsed.data.officialDomains.flatMap((entry) => normalizeDomain(entry) ?? []);
-    const report = await inspectQrLink(parsed.data.url, { officialDomains });
-    const jobId = `qr-${crypto.randomUUID()}`;
-    const savedHistory = await recordCompletedScanJob({
-      module: "web_security",
-      queueName: QR_HISTORY_QUEUE,
-      jobId,
-      requestedBy: userId,
-      payload: { scanType: "qr_link", url: report.inputUrl },
-      result: { module: "web_security", qrReport: report },
+    // Shared with the Telegram bot: the same per-user limit, scan history and audit entry.
+    const result = await checkQrLink({
+      url: parsed.data.url,
+      userId,
+      role: sessionCheck.session.role,
+      officialDomains: parsed.data.officialDomains,
     });
-    const persistedToHistory = savedHistory !== null;
-
-    try {
-      await getSocWorkspaceRepository().appendAuditLog({
-        actorId: userId,
-        actorType: "user",
-        action: "qr_phishing_link_inspected",
-        resourceType: "qr_link",
-        // Host only: query strings in QR links often carry personal tokens.
-        resourceId: new URL(report.finalUrl).hostname,
-        dataClassification: "public_ioc",
-        modelProvider: null,
-        modelName: null,
-        metadata: {
-          actorRole: sessionCheck.session.role,
-          jobId,
-          verdict: report.verdict,
-          riskScore: report.riskScore,
-          redirectCount: report.redirects.length,
-        },
-      });
-    } catch (auditError) {
-      routeLogger.warn(
-        { requestId, errorMessage: auditError instanceof Error ? auditError.message : String(auditError) },
-        "Audit log write failed after QR inspection",
-      );
-    }
-
+    if (result.status === "limited") return rateLimitedResponse(requestId, result.rate);
+    const { jobId, persistedToHistory, report } = result;
     return NextResponse.json({ requestId, data: { jobId, persistedToHistory, report } });
   } catch (error) {
     return scanErrorResponse(requestId, error, {

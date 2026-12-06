@@ -46,7 +46,10 @@ describe("Telegram Aivene chatbot",()=>{
     expect(await routeTelegramMessage("siapa saja yang login kemarin?")).toMatchObject({feature:"audit",ai:true});
   });
   it.each([["lihat log audit terbaru","audit"],
-    ["ringkasan SOC hari ini","overview"],["audit konfigurasi ssh server","hardening"],["periksa file malware","malware"]])("falls back to the %s menu by keyword",async(text,feature)=>{
+    ["ringkasan SOC hari ini","overview"],["audit konfigurasi ssh server","hardening"],["periksa file malware","malware"],
+    ["cek qris di warung ini","qr"],["scan kode QR parkir","qr"],["apakah domain instansi kami bocor?","breach"],["cek kebocoran data pegawai","breach"],
+    ["cek domain bca-login.xyz","phishing"],["email ini minta OTP, phising?","phishing"],["cari username johndoe","osint_identity"],["osint akun ini","osint_identity"],
+    ["scan ss7 operator","ss7"],["cek header situs kami","web"]])("falls back to the %s menu by keyword",async(text,feature)=>{
     fetchMock.mockResolvedValueOnce(Response.json({error:{message:"busy"}},{status:429}));
     expect(await routeTelegramMessage(text)).toMatchObject({feature,ai:false});
   });

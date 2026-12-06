@@ -9,14 +9,14 @@ Lihat juga [konfigurasi, cakupan dan pengujian Maigret](./maigret.md).
 |---|---|---|
 | Username | Maigret + Sherlock (maks. 100 situs per mesin), lalu pemeriksaan profil dan aktivitas | Setelah itu pivot kontak berjalan (lihat di bawah). |
 | Email | Gravatar (hash SHA-256 email), pencarian email publik GitHub, DNS MX domain | Email tidak diubah menjadi username. Domain internal (`INTERNAL_DOMAINS`) diblokir sebelum ada request keluar. |
-| Nomor telepon | Metadata offline `libphonenumber-js` (negara, jenis nomor, format E.164) | Nomor tanpa kode negara dianggap nomor Indonesia (`+62`). Bila penyedia diaktifkan, Apify dapat mencari listing bisnis publik, bukan data pemilik nomor. |
+| Nomor telepon | Metadata offline `libphonenumber-js` (negara, jenis nomor, format E.164) | Nomor tanpa kode negara dianggap nomor Indonesia (`+62`). Bila penyedia diaktifkan, Apify mencari listing bisnis publik dan memeriksa registrasi WhatsApp/Telegram beserta profil publiknya (kandidat; lihat "Profiling lokasi"). Database caller-ID dan data broker tidak dipakai. |
 
 ## Platform tempat email/nomor terdaftar (holehe / ignorant)
 
 Untuk email: **holehe 1.61** (`scripts/holehe_lookup.py`), hanya kategori `social_media`, `medias`, `music`, `programing`, `productivity` (±45 situs). Modul pemulihan kata sandi (adobe, mail_ru, odnoklassniki, samsung) dan kategori sensitif/dewasa tidak dijalankan. Untuk nomor: **ignorant 1.2** (`scripts/ignorant_lookup.py`; Instagram, Snapchat, Amazon), memakai kode negara + nomor nasional dari `libphonenumber-js`.
 
 - Situs hanya menjawab "sudah terdaftar", **tanpa URL akun**. Setiap situs menjadi satu node `platform` (▣ oranye) bersama: email dan nomor yang terdaftar di situs yang sama tersambung ke node yang sama, dan akun hasil username/email pada host yang sama (`x.com` = `twitter.com`) diberi sisi "akun pada platform yang sama (petunjuk, bukan bukti)". Panel **Platform terdaftar** menampilkan matriks platform × email × nomor × akun.
-- Semua sisi registrasi bertingkat `candidate`. Jalur melalui node platform **tidak** dihitung sebagai keterkaitan input gabungan (`combined.corroborated`) dan tidak dihitung sebagai keterkaitan akun; jumlah platform dipakai pada faktor "Jejak registrasi" `trust-v5` (bobot 10 untuk target username, 30 untuk target email/nomor).
+- Semua sisi registrasi bertingkat `candidate`. Jalur melalui node platform **tidak** dihitung sebagai keterkaitan input gabungan (`combined.corroborated`) dan tidak dihitung sebagai keterkaitan akun; jumlah platform dipakai pada faktor "Jejak registrasi" `trust-v6` (bobot 17 untuk target username, 49 untuk target email/nomor).
 - Dijalankan untuk email/nomor input, input gabungan, dan kontak hasil pivot, dengan batas 3 email + 3 nomor per pencarian (`REGISTRATION_LIMITS`); sisanya dicatat sebagai dilewati dan dapat diperluas manual. Opsi `includeRegistrations` (default aktif, juga di Telegram); `IDENTITY_REGISTRATION_CHECKS=false` mematikan di server. Email domain internal tidak dikirim.
 - Status sumber: `limited` bila sebagian situs rate-limit/berubah, `blocked` bila paket belum terpasang, `unavailable` bila timeout atau output tidak valid. Tidak ada status "bersih" palsu.
 - Pemasangan: `.venv-maigret/Scripts/python.exe -m pip install -r scripts/requirements-maigret.txt`. Pengujian `tests/registration-check.test.ts` memakai runner tiruan (tanpa jaringan).
@@ -49,7 +49,7 @@ Actor yang sama dengan yang diekspos `mcp.apify.com/?tools=…automation-lab/ins
 - **Biaya:** pay-per-event ±$0,005 per run + ±$0,0006 per profil, dibatasi `APIFY_MAX_TOTAL_CHARGE_USD`.
 - **Hasil per node (`instagramBot`):** `botScore` 0–100, `riskLevel`, `isLikelyBot`, `confidence` (cakupan bukti 0–1), `reasonTags` (label Indonesia di `instagram-bot-labels.ts`), metrik (followers, following, posting, engagement, rasio, verified, privat, foto default).
 - **Kegagalan** (token ditolak, kuota 402/429, timeout, format salah) dicatat di sumber "Deteksi bot Instagram (Apify)" dan tidak dianggap hasil nihil.
-- **Penilaian:** faktor `instagram_bot` (bobot 10), pengurangan skor, dan sinyal indeks risiko bot yang menentukan putusan bot pada `trust-v5` (lihat tabel di bawah). Model actor berbasis aturan dari metadata publik; ini indikasi, bukan bukti.
+- **Penilaian:** faktor `instagram_bot` (bobot 17), pengurangan skor, dan sinyal indeks risiko bot yang menentukan putusan bot pada `trust-v6` (lihat tabel di bawah). Model actor berbasis aturan dari metadata publik; ini indikasi, bukan bukti.
 - Pengujian: `tests/instagram-bot-detector.test.ts`.
 
 ## Lokasi bisnis Google Maps (Apify `compass/crawler-google-places`)
@@ -75,7 +75,80 @@ Actor yang sama dengan yang diekspos `mcp.apify.com/?tools=…automation-lab/ins
 - **Biaya.** ±$0,004 per tempat, maksimal ±$0,04 per pencarian. Actor mewajibkan batas run minimal $0,50 (`GOOGLE_MAPS_MAX_CHARGE_USD`); itu batas atas, bukan biaya yang ditagih.
 - **Transport.** Memakai Actor Runs API bersama (`src/lib/tools/apify-runs.ts`, juga dipakai Bot Detector Instagram).
 - **Pengujian.** `tests/google-maps-places.test.ts`. Uji langsung: `+1 650-253-0000` → Googleplex; domain `apify.com` → kantor Apify, Praha (18 detik).
-- **Pengaruh ke penilaian.** Hasil ini bukan faktor skor verifikasi. Pada `trust-v5`, listing yang **sudah diklaim pemilik dan tidak tutup** mengurangi indeks risiko scam 10 poin (lihat "Indeks risiko"); listing yang belum diklaim, berstatus klaim tidak diketahui, atau tutup tidak mengubah penilaian.
+- **Pengaruh ke penilaian.** Hasil ini bukan faktor skor verifikasi. Pada `trust-v6`, listing yang **sudah diklaim pemilik dan tidak tutup** mengurangi indeks risiko scam 10 poin (lihat "Indeks risiko"); listing yang belum diklaim, berstatus klaim tidak diketahui, atau tutup tidak mengubah penilaian.
+
+## Profiling lokasi (Apify)
+
+Dari username, email atau nomor sampai **estimasi lokasi tingkat kota/negara**, dengan bukti per sumber. Pengambilan data:
+[apify-location.ts](../../src/lib/tools/apify-location.ts) (actor baru) serta adapter Instagram/X/GitHub yang sudah ada.
+Penggabungan dan skor kepercayaan: [location.ts](../../src/features/identity-osint/location.ts). Setiap nilai disimpan
+mentah di node (`locationSignals`), lalu disimpulkan di `inferLocation`.
+
+| Di graph | Sumber | Yang disimpan |
+|---|---|---|
+| Akun Instagram | `apify/instagram-profile-scraper` + `apify/instagram-post-scraper` (run yang sudah ada untuk aktivitas, tanpa biaya tambahan) | Negara "Account based in" (About), kota alamat bisnis, tag lokasi posting milik akun (maks. 10 tempat) |
+| Akun X | TwitterAPI.io (panggilan yang sudah ada) | Field lokasi profil |
+| Akun GitHub | API publik GitHub (gratis) | Field lokasi profil |
+| Akun TikTok | `clockworks/tiktok-profile-scraper`, maks. 3 akun × 8 video terbaru | Negara pembuatan video, geotag video, region akun |
+| Channel YouTube | `streamers/youtube-channel-scraper`, maks. 3 channel | Negara di bagian About channel |
+| Profil LinkedIn | `harvestapi/linkedin-profile-scraper`, mode **tanpa** pencarian email, maks. 3 profil | Lokasi profil (kota, negara) |
+| Email | `oday/mawsool-email-linkedin-lookup`, maks. 3 email | Profil LinkedIn yang cocok **persis** (node profil baru, bukti `published`) dan lokasinya |
+| Nomor | `vero-api/whatsapp-scraper`, maks. 3 nomor | Registrasi WhatsApp (node platform, kandidat), nama/kategori bisnis, kota alamat bisnis, kota yang disebut di about |
+| Nomor | `akula.marketing/Telegram-Get-Phone-Info`, nomor pertama saja | Registrasi Telegram, @username (node profil kandidat + node username untuk "Perluas dari node ini"), kota yang disebut di bio |
+
+**Inferensi.** Bobot per sinyal: kuat 3, sedang 2, lemah 1. Kota dan negara dipilih dari skor tertinggi.
+
+| Sinyal | Kota | Negara |
+|---|---|---|
+| Lokasi yang ditulis di profil (X, GitHub, LinkedIn, user-scanner) | kuat | sedang |
+| Negara yang dilaporkan platform (Instagram About, region TikTok) | – | kuat |
+| Negara di channel YouTube | – | sedang |
+| Geotag posting/video | sedang bila ≥ 3 posting, selainnya lemah | lemah |
+| Negara pembuatan video TikTok | – | sedang bila ≥ 3 video, selainnya lemah |
+| Kota yang disebut di bio/about | sedang | lemah |
+| Alamat bisnis (Instagram, WhatsApp, Google Maps) | lemah | lemah |
+| Metadata nomor telepon | – | sedang |
+
+- Kepercayaan `tinggi`: kota didukung sinyal kuat, tanpa kota lain yang juga kuat dan tanpa konflik negara. `sedang`: kota hanya dari bio, geotag atau alamat bisnis, atau ada konflik. `rendah`: hanya negara/zona waktu.
+- Negara dilengkapi dari kamus kota bila tidak ada sinyal negara. Bila sinyal menunjuk negara lain, estimasi memakai negara kota dan konfliknya dicatat di bukti.
+- Pembacaan teks tempat: batas kata ("usaha" bukan "USA", "balik" bukan "Bali"); format "Kota, Provinsi", "Kota, Wilayah, Negara" (LinkedIn) dan "Kota, ST" (AS); segmen jalan/kelurahan dilewati. Kata umum yang juga nama kota (malang, medan, palu, solo, …) di bio hanya dihitung bila ditulis kapital. Teks yang bukan nama tempat ("Planet Earth") tidak dijadikan kota.
+- Geotag adalah tempat yang pernah dikunjungi, bukan alamat. Geotag hanya masuk estimasi (tidak bisa mengalahkan lokasi yang ditulis di profil) dan tidak masuk daftar "Lokasi yang dicantumkan".
+
+**Batas privasi (keputusan desain).**
+- Hasil berhenti di kota/negara. Alamat jalan, kode pos dan koordinat dari akun tidak disimpan, karena bisnis rumahan mencantumkan alamat rumah. Koordinat tetap hanya dari listing Google Maps.
+- Teks bio, about, caption dan deskripsi mentah tidak keluar dari adapter; yang disimpan hanya nama tempat yang dikenali.
+- Tidak diambil: foto profil, status terakhir online, riwayat kerja/pendidikan, email LinkedIn, data bocoran. Opsi actor yang terkait dimatikan.
+- Tidak dipakai: database caller-ID (Truecaller dan sejenisnya), people-search dan skip-trace. Datanya tidak dipublikasikan pemilik, sebagian besar hanya untuk AS, dan berisiko di bawah UU PDP.
+- Akun dari nomor (WhatsApp/Telegram) berstatus **kandidat**: nomor prabayar didaur ulang operator, jadi akun bisa milik pengguna sebelumnya. Nomor yang tidak ditemukan di Telegram bukan bukti nomor tidak dipakai, karena pemilik dapat menyembunyikannya.
+- AI tidak menerima sinyal lokasi.
+
+**Gating dan biaya.**
+- Memakai opt-in penyedia berbayar yang sama (`includeSocialProviders`) dan token `APIFY_API_TOKEN`. Tidak dijalankan dari bot Telegram; dari MCP hanya dengan `paid_providers`.
+- Kill switch `APIFY_LOCATION_PROFILING=false`. Daftar sumber aktif `APIFY_LOCATION_SOURCES` (`tiktok,youtube,linkedin,email-linkedin,whatsapp,telegram`; kosong = semua).
+- Batas biaya per run `APIFY_LOCATION_MAX_CHARGE_USD` (default 0,1; maks. 1).
+- Perkiraan biaya maksimum per pencarian: TikTok $0,072; Telegram $0,05; WhatsApp $0,006 per nomor; LinkedIn $0,004 per profil; email → LinkedIn $0,002 per email; YouTube $0,0013 per channel.
+- Semua run berjalan bersamaan di tahap akhir, bersama bot detector dan Google Maps. Satu sumber yang gagal tidak menghentikan yang lain, dan kegagalan tidak pernah dilaporkan sebagai hasil nihil.
+
+**Jaringan.** Transport bersama ([apify-runs.ts](../../src/lib/tools/apify-runs.ts)) memulai run tanpa menahan koneksi (`waitForFinish=0`), lalu polling dengan tunggu ≤ 10 detik. Baca data diulang bila koneksi direset; start run maks. 2 kali. Runner Instagram mendapat perlakuan yang sama dan kini menerima status `TIMED-OUT` (data parsial) sesuai ejaan Apify; sebelumnya ditulis `TIMED_OUT` sehingga data parsial selalu dibuang. Pengukuran 2026-12-06 di jaringan pengembangan:
+- Request start yang ditahan 60 detik untuk actor lambat (TikTok, Telegram) selalu direset.
+- Sekitar 8% GET biasa ke API Apify direset.
+- Run di atas batas paket (5 run bersamaan pada free plan) diterima Apify dengan status `READY` dan diantrekan, bukan ditolak.
+
+**Uji langsung (2026-12-06, akun free plan).**
+
+| Sumber | Target uji | Hasil |
+|---|---|---|
+| LinkedIn | `linkedin.com/in/williamhgates` (contoh di README actor) | "Seattle, Washington, United States" → **Seattle, Amerika Serikat (tinggi)** |
+| YouTube | `@Apify` | Czechia |
+| Email → LinkedIn | email demo di input contoh actor | Cocok persis; lokasi berformat "Kota, Wilayah, Negara" terbaca sebagai kota + negara |
+| WhatsApp, Telegram | +1 202-555-0123 (rentang fiktif, tidak pernah dialokasikan) | Tidak terdaftar; jalur negatif dan transport berfungsi |
+| TikTok | `@apifytech`, `@natgeo` | Profil terbaca; video tanpa `locationCreated`/`locationMeta`. `authorMeta.region` tidak lagi dikembalikan actor |
+| Instagram | `nasa`, `natgeo` | Posting terbaru tanpa tag lokasi. Bagian About (negara) tidak dikembalikan pada free plan |
+| X, GitHub | NASA ("Pale Blue Dot"), torvalds ("Portland, OR") | "Pale Blue Dot" diabaikan; "Portland, OR" → Portland, Amerika Serikat |
+
+Jalur positif geotag Instagram/TikTok dan profil bisnis WhatsApp/Telegram belum teruji langsung, karena tidak ada sampel publik bertag yang dicoba. Keduanya diuji dengan data berbentuk output actor.
+
+**Pengujian.** `tests/location.test.ts`, `tests/apify-location.test.ts`, `tests/apify-runs.test.ts`, `tests/social-provider-activity.test.ts`, `tests/identity-analysis-location.test.ts`, `tests/profile-panel.test.ts`.
 
 ## Input gabungan (username + email + nomor)
 
@@ -111,6 +184,23 @@ Setiap perluasan terhitung dalam batas 5 pencarian per menit.
 
 Node dideduplikasi menurut URL akun kanonis, kontak/handle yang sudah dinormalisasi, atau ID listing Google Maps. Bukti dari jalur yang berbeda tetap menjadi hubungan tersendiri. Dashboard menampilkan ringkasan dan graph terlebih dahulu; rincian pemeriksaan dan sumber dapat dibuka sesuai kebutuhan.
 
+## Ketahanan jaringan
+
+Diukur 2026-12-06 di jaringan pengembangan: sekitar separuh koneksi TLS **baru** ke Supabase dan API di belakang
+Cloudflare direset saat *handshake*, sementara koneksi yang sudah terbentuk tetap berjalan; resolver DNS Node memakai
+`127.0.0.1` yang tidak melayani. Akibatnya pencarian identitas sempat gagal dengan "Silakan login kembali" dan
+sumber DNS MX, GitHub, Gravatar serta StopForumSpam tampil "tidak tersedia". Penanganannya
+([network-retry.ts](../../src/lib/http/network-retry.ts)):
+
+| Bagian | Perilaku |
+|---|---|
+| Sesi login (Supabase) | Request baca (cek sesi, profil analis) diulang hingga 4 kali bila koneksi direset. Request tulis (login, refresh token) tidak pernah diulang. |
+| Sesi tidak dapat diperiksa | Bila Supabase tetap tidak terjangkau, route identitas menjawab **503** "coba lagi; tidak perlu login ulang", bukan 401. Query profil yang gagal karena jaringan tidak lagi dilaporkan sebagai akun nonaktif. |
+| GitHub, Gravatar, StopForumSpam, URLhaus/ThreatFox | Diulang hingga 3 kali bila koneksi direset, dalam batas waktu yang sama. Jawaban HTTP (404, 429, 5xx) tidak diulang. |
+| DNS MX | Bila resolver sistem tidak terjangkau (ECONNREFUSED, timeout), MX ditanyakan ke `DNS_FALLBACK_SERVERS` (default 1.1.1.1, 8.8.8.8). Hanya domain email yang dikirim. Jawaban "tidak ada MX" tidak ditanyakan ulang. |
+| Maigret | 1 kali ulang per situs (lihat [maigret.md](./maigret.md)). |
+| Status pivot | "Batas waktu perluasan tercapai" hanya bila pencarian kontak benar-benar terpotong, bukan saat menunggu scan user-scanner email yang punya anggaran sendiri. |
+
 ## Privasi
 
 - Audit log hanya mencatat jumlah pivot (`emails`, `phones`, `skipped`), bukan nilai kontak.
@@ -118,9 +208,10 @@ Node dideduplikasi menurut URL akun kanonis, kontak/handle yang sudah dinormalis
   (Bio GitHub yang sudah dikirim ke AI sebelum fitur ini tetap dapat memuat kontak yang ditulis pemilik akun.)
 - `GRAVATAR_API_KEY` opsional; tanpa key dipakai profil publik Gravatar yang dibatasi laju.
 
-## Verifikasi akun: valid, scam, atau bot (`trust-v5`)
+## Verifikasi akun: valid, scam, atau bot (`trust-v6`)
 
-Setelah pencarian dan pivot, username dan setiap email di graph diperiksa ke basis data laporan:
+Setelah pencarian dan pivot, username dan setiap email di graph diperiksa ke basis data laporan. Sejak `trust-v6`,
+hasilnya tidak lagi menjadi faktor skor; laporan hanya dipakai indeks risiko scam, temuan, dan bagian laporan:
 
 | Sumber | Yang diperiksa | Kekuatan |
 |---|---|---|
@@ -131,21 +222,28 @@ Setelah pencarian dan pivot, username dan setiap email di graph diperiksa ke bas
 
 Setiap laporan menjadi node ⚠ di graph yang terhubung ke username, email, atau domain yang dilaporkan.
 
-`trust-v5` (`assessIdentityTrust` di `src/features/identity-osint/trust-score.ts`) menghasilkan dua hal yang terpisah: **skor** 0–100 dan dua **indeks risiko** (scam dan bot). Skor menggambarkan seberapa kuat bukti bahwa identitas itu nyata; klasifikasi aman / scam / bot ditentukan oleh indeks risiko (lihat "Indeks risiko" dan "Putusan").
+`trust-v6` (`assessIdentityTrust` di `src/features/identity-osint/trust-score.ts`) menghasilkan dua hal yang terpisah: **skor** 0–100 dan dua **indeks risiko** (scam dan bot). Skor menggambarkan seberapa kuat bukti bahwa identitas itu nyata; klasifikasi aman / scam / bot ditentukan oleh indeks risiko (lihat "Indeks risiko" dan "Putusan").
 
 Skor 0–100 (makin tinggi makin konsisten sebagai akun valid) adalah rata-rata berbobot dari faktor yang datanya tersedia. Bobot bergantung pada jenis target utama (`kind`); tiap kolom berjumlah 100:
 
 | Faktor | Bobot: target username | Bobot: target email/nomor | Aturan |
 |---|---|---|---|
-| Jumlah akun valid | 25 | 10 | 20 poin per akun valid yang **dikuatkan sumber** (bukti `published`, atau user-scanner confirmed/likely); 10 poin per akun yang hanya dapat diakses dengan username sama (bisa milik orang lain); maks. 100 |
-| Keterkaitan email/nomor | 10 | 10 | 35 poin per akun yang terhubung ke email/nomor, maks. 100 |
-| Konfirmasi lintas platform (user-scanner) | 15 | 10 | (25 × akun confirmed + 12 × likely − 15 × conflicting, 0–100) × 60% + konsistensi nama antarprofil × 40%; bila salah satu tidak ada, pakai yang tersedia |
-| Jejak registrasi email/nomor | 10 | 30 | 15 poin per platform yang melaporkan email/nomor terdaftar (holehe, ignorant, user-scanner), maks. 100 (7 platform); nol jejak menurunkan skor (email baru/sekali pakai) |
-| Laporan penyalahgunaan | 25 | 25 | 100 tanpa laporan, 60 jika hanya kecocokan lemah, 0 jika ada laporan kuat |
-| Pola aktivitas manusia | 5 | 5 | 100 − rata-rata skor otomatisasi akun |
-| Deteksi bot Instagram (Apify) | 10 | 10 | Per akun: **tidak terindikasi bot** (bukan `isLikelyBot`, risiko bukan sedang/tinggi, `botScore` < 40) = **100**; risiko sedang = 100 − `botScore`; terindikasi bot = 100 − `botScore`, maks. 30. Dirata-rata dengan bobot `confidence` actor (min. 0,2; default 0,5). Profil yang berhasil dibaca actor juga dihitung sebagai akun valid. |
+| Jumlah akun valid | 41 | 17 | 20 poin per akun valid yang **dikuatkan sumber** (bukti `published`, atau user-scanner confirmed/likely); 10 poin per akun yang hanya dapat diakses dengan username sama (bisa milik orang lain); maks. 100 |
+| Konfirmasi lintas platform (user-scanner) | 25 | 17 | (25 × akun confirmed + 12 × likely − 15 × conflicting, 0–100) × 60% + konsistensi nama antarprofil × 40%; bila salah satu tidak ada, pakai yang tersedia |
+| Jejak registrasi email/nomor | 17 | 49 | 15 poin per platform yang melaporkan email/nomor terdaftar (holehe, ignorant, user-scanner), maks. 100 (7 platform); nol jejak menurunkan skor (email baru/sekali pakai) |
+| Deteksi bot Instagram (Apify) | 17 | 17 | Per akun: **tidak terindikasi bot** (bukan `isLikelyBot`, risiko bukan sedang/tinggi, `botScore` < 40) = **100**; risiko sedang = 100 − `botScore`; terindikasi bot = 100 − `botScore`, maks. 30. Dirata-rata dengan bobot `confidence` actor (min. 0,2; default 0,5). Profil yang berhasil dibaca actor juga dihitung sebagai akun valid. |
 
-Pencarian email/nomor tidak mengenumerasi username (email tidak diubah menjadi username), sehingga akun hasil kecocokan username sedikit atau tidak ada; bukti terkuat bahwa kontak itu benar-benar dipakai adalah jumlah platform yang melaporkannya terdaftar, maka jejak registrasi berbobot 30 dan faktor berbasis akun diturunkan. Target **nomor saja** biasanya berakhir **data belum cukup**: tidak ada basis data laporan nomor, user-scanner tidak memindai nomor, dan pencarian nomor umumnya tidak menghasilkan akun untuk dinilai, sehingga faktor yang tersedia hanya jejak registrasi dari ignorant (bobot 30) — di bawah syarat cakupan 50%. Putusan scam atau bot tetap dapat muncul untuk target seperti itu bila indeks risikonya mencapai 60.
+**Dihapus di `trust-v6`:** faktor *Keterkaitan email/nomor*, *Laporan penyalahgunaan* dan *Pola aktivitas manusia*.
+Bobot faktor yang tersisa mempertahankan proporsi `trust-v5` (username 25/15/10/10, email/nomor 10/10/30/10) dan
+diskalakan ke 100. Yang tetap berjalan:
+- Laporan penyalahgunaan tetap diperiksa dan menjadi sinyal indeks risiko scam, temuan, serta bagian laporan PDF.
+- Skor otomatisasi aktivitas tetap menjadi sinyal indeks risiko bot.
+- Jumlah akun yang terhubung ke email/nomor tetap dihitung (`counts.linkedAccounts`).
+
+Pemeriksaan laporan tidak lagi wajib. Akibatnya, StopForumSpam yang gagal tidak lagi membuat skor menjadi
+"Data belum cukup".
+
+Pencarian email/nomor tidak mengenumerasi username (email tidak diubah menjadi username), sehingga akun hasil kecocokan username sedikit atau tidak ada; bukti terkuat bahwa kontak itu benar-benar dipakai adalah jumlah platform yang melaporkannya terdaftar, maka jejak registrasi berbobot 49 dan faktor berbasis akun diturunkan. Target **nomor saja** dengan platform terdaftar dari ignorant kini mendapat skor (jejak registrasi 49 ≥ syarat cakupan 40%); tanpa platform terdaftar dan tanpa akun, hasilnya tetap **data belum cukup**. Putusan scam atau bot tetap dapat muncul bila indeks risikonya mencapai 60.
 
 Pengurangan eksplisit (`adjustments`, ditampilkan di panel "Pengurangan skor"), diterapkan setelah rata-rata berbobot:
 
@@ -157,7 +255,7 @@ Pengurangan eksplisit (`adjustments`, ditampilkan di panel "Pengurangan skor"), 
 | user-scanner menemukan akun, tetapi tidak satu pun confirmed/likely | −5 |
 | user-scanner tidak berjalan (nonaktif/belum terinstal/gagal) atau target berupa nomor | tidak ada pengurangan |
 
-### Indeks risiko (`trust-v5`)
+### Indeks risiko (`trust-v6`, tidak berubah dari `trust-v5`)
 
 `risks.scam` dan `risks.bot` masing-masing berisi `score` 0–100, `level`, dan daftar `signals` (`label`, `points`, `detail`). Kedua indeks dihitung terpisah dari skor dan tetap dihitung walaupun skor tidak tersedia.
 
@@ -210,8 +308,11 @@ Diperiksa berurutan; aturan pertama yang cocok berlaku:
 Skor tidak tersedia (`null`, alasannya di `reasons`) bila salah satu berlaku:
 
 - Tidak ada akun di graph — kecuali target email/nomor yang memiliki minimal satu platform terdaftar.
-- Pemeriksaan laporan penyalahgunaan tidak tersedia — kecuali target nomor tanpa email di graph (tidak ada basis data laporan nomor).
-- Bobot faktor yang datanya tersedia < 50%.
+- Bobot faktor yang datanya tersedia < 40% (`MIN_COVERAGE`). Pada `trust-v5` syaratnya 50%, tetapi faktor laporan
+  (bobot 25) hampir selalu tersedia. Tanpa faktor itu, username yang hanya punya akun mencakup 41% dan tetap dinilai.
+
+Laporan yang dinilai dengan versi lama dinilai ulang dengan aturan terbaru saat dibuka di halaman laporan PDF
+(`trustForPrint`), sehingga faktor yang sudah dihapus tidak muncul lagi.
 
 Aturan 1 dan 2 tetap berlaku saat skor tidak tersedia; skor tetap kosong dan putusan mengikuti indeks risiko.
 

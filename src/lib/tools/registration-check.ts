@@ -2,7 +2,7 @@ import { parsePhoneNumberFromString } from "libphonenumber-js";
 import { z } from "zod";
 import type { IdentityReport } from "@/features/identity-osint/types";
 import { addEdge, addNode, shortHash, type PhoneMetadata } from "./contact-osint";
-import { runPythonScript } from "./username-engine";
+import { runPythonScript, scannerSetupMessage } from "./username-engine";
 
 /**
  * "Which platforms is this email / phone number registered on?" via holehe (email) and
@@ -79,7 +79,7 @@ export async function checkRegistrations(report: IdentityReport, contactNodeId: 
   } catch (error) {
     const missing = error instanceof Error && ["PYTHON_NOT_FOUND", "HOLEHE_NOT_INSTALLED", "IGNORANT_NOT_INSTALLED"].includes(error.message);
     report.sources.push({ name: sourceName, status: missing ? "blocked" : "unavailable", message: missing
-      ? `${isEmail ? "holehe" : "ignorant"} belum terpasang. Jalankan pip install -r scripts/requirements-maigret.txt pada interpreter Maigret.`
+      ? scannerSetupMessage(isEmail ? "holehe" : "ignorant", (error as Error).message)
       : `Pemeriksaan registrasi ${label} gagal (timeout, jaringan, atau respons tidak valid). Ini bukan hasil nihil.` });
   }
 }

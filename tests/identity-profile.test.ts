@@ -168,6 +168,18 @@ describe("buildIdentityProfile — names, usernames, locations and organizations
       { value: "jdoe", count: 1, sources: ["Profil publik"] },
     ]);
   });
+  it("lists locations stated by accounts or platforms (Apify/providers), but not places visited in geotags", () => {
+    const profile = buildIdentityProfile(report([
+      published("li", { locationSignals: [{ kind: "profile_location", value: "Bandung, Jawa Barat", source: "LinkedIn (lokasi profil)" }] }),
+      published("ig", { locationSignals: [{ kind: "platform_country", value: "Indonesia", source: "Instagram (About)" }, { kind: "geotag", value: "Pantai Kuta, Bali", count: 3, source: "Instagram (geotag posting)" }] }),
+      node("wa", "platform", "WhatsApp Business", { evidence: "candidate", source: "Apify / WhatsApp",
+        locationSignals: [{ kind: "business_address", value: "Malang, Indonesia", city: "Malang", country: "Indonesia", source: "WhatsApp Business (alamat)" }] }),
+    ]));
+    const values = profile.locations.map(l => l.value);
+    expect(values).toEqual(expect.arrayContaining(["Bandung, Jawa Barat", "Indonesia", "Malang, Indonesia"]));
+    expect(values).not.toContain("Pantai Kuta, Bali");
+    expect(profile.locations.find(l => l.value === "Indonesia")?.sources).toEqual(["Instagram (About)"]);
+  });
   it("does not list an email or phone target as a username", () => {
     const email = buildIdentityProfile(report([account("gh", scanned("GitHub", "confirmed", {}, "jane"))], { kind: "email", target: "jane@example.org" }));
     expect(email.usernames).toEqual([{ value: "jane", count: 1, sources: ["GitHub"] }]);
@@ -417,7 +429,7 @@ describe("buildIdentityProfile — headline", () => {
   it("counts the email target and the emails and phones in the graph", () => {
     const input = report([node("email-1", "email", "other@example.org", { evidence: "published" }), node("phone-1", "phone_info", "+6289876543210", { evidence: "published" }),
       node("phoneinfo-1", "phone_info", "Indonesia · Seluler", { evidence: "metadata" })], { kind: "email", target: "jane@example.org" });
-    expect(headline(input)).toBe("Email jane@example.org terhubung ke 0 akun (0 dikuatkan sumber), 2 email, dan 1 nomor telepon.");
+    expect(headline(input)).toBe("Email jane@example.org terhubung ke 0 akun (0 dikuatkan sumber), 2 email, dan 1 nomor telepon; lokasi estimasi Indonesia (rendah).");
   });
   it("uses the phone label for a phone target", () => {
     expect(headline(report([], { kind: "phone", target: "+6281234567890" }))).toBe("Nomor telepon +6281234567890 terhubung ke 0 akun (0 dikuatkan sumber), 0 email, dan 1 nomor telepon.");

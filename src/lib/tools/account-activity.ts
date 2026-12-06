@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { AccountActivity, IdentityNode, IdentityReport, PublishedContact } from "@/features/identity-osint/types";
+import type { AccountActivity, IdentityNode, IdentityReport, NodeLocationSignal, PublishedContact } from "@/features/identity-osint/types";
 import { canonicalAccountUrl } from "./identity-merge";
 import { extractContactsFromHtml, extractPublishedContacts, isInternalEmailDomain } from "./contact-osint";
 import { publicAccountUrl, requestPublicAccount, type AccountRequest, type AccountResponse } from "./public-account-request";
@@ -7,7 +7,7 @@ import { fetchSocialProviderActivity, loadSocialProviderConfig, socialAccountFro
 
 interface Options { signal?: AbortSignal; request?: AccountRequest; now?: number; internalDomains?: string[]; includeSocialProviders?: boolean; providerConfig?: SocialProviderConfig; fetchImpl?: typeof fetch }
 const count=z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
-const github=z.object({login:z.string(),created_at:z.string().optional(),type:z.string().optional(),email:z.string().max(254).nullable().optional(),bio:z.string().max(5000).nullable().optional()});
+const github=z.object({login:z.string(),created_at:z.string().optional(),type:z.string().optional(),email:z.string().max(254).nullable().optional(),bio:z.string().max(5000).nullable().optional(),location:z.string().max(500).nullable().optional().catch(null)});
 const mastodon=z.object({id:z.string().regex(/^\d{1,40}$/),acct:z.string(),created_at:z.string(),statuses_count:count,url:z.string().url(),note:z.string().max(20000).optional(),fields:z.array(z.object({name:z.string().max(500),value:z.string().max(5000)})).max(20).optional()});
 export { summarizeAccountActivity, hasScorableActivity } from "./account-metrics";
 import { summarizeAccountActivity } from "./account-metrics";
@@ -29,7 +29,7 @@ export function classifyAccountPage(response: AccountResponse): "available" | "e
   return "available";
 }
 
-async function providerActivity(node: IdentityNode, request: AccountRequest, signal: AbortSignal, now:number): Promise<{status:"available"|"empty"|"unverified";activity?:AccountActivity;contacts?:PublishedContact[]}|null> {
+async function providerActivity(node: IdentityNode, request: AccountRequest, signal: AbortSignal, now:number): Promise<{status:"available"|"empty"|"unverified";activity?:AccountActivity;contacts?:PublishedContact[];location?:NodeLocationSignal[]}|null> {
   const url=new URL(canonicalAccountUrl(node.url!));
   const get=async(raw:string)=>{
     const result=await request(raw,AbortSignal.any([signal,AbortSignal.timeout(4500)]));
@@ -50,7 +50,8 @@ async function providerActivity(node: IdentityNode, request: AccountRequest, sig
         timestamps=[...new Map(parsed.filter(event=>event.actor.login.toLowerCase()===login.toLowerCase()).map(event=>[event.id,event.created_at])).values()];
       }
     } catch { /* Profile confirmation survives unavailable activity. */ }
-    return {status:"available",contacts:extractPublishedContacts([{field:"email publik GitHub",text:account.email},{field:"bio GitHub",text:account.bio}],node.url!),activity:summarizeAccountActivity({source:"GitHub public API",sourceUrl,createdAt:account.created_at,timestamps,sampleKind:"activity_events",limitations:["GitHub menyediakan event aktivitas publik, bukan jumlah posting media sosial. Total posting tidak tersedia. Maksimal 100 event; rentang API dapat terbatas."]},now)};
+    const place=account.location?.replace(/\s+/g," ").trim().slice(0,120);
+    return {status:"available",location:place?[{kind:"profile_location",value:place,source:"GitHub (lokasi profil)"}]:undefined,contacts:extractPublishedContacts([{field:"email publik GitHub",text:account.email},{field:"bio GitHub",text:account.bio}],node.url!),activity:summarizeAccountActivity({source:"GitHub public API",sourceUrl,createdAt:account.created_at,timestamps,sampleKind:"activity_events",limitations:["GitHub menyediakan event aktivitas publik, bukan jumlah posting media sosial. Total posting tidak tersedia. Maksimal 100 event; rentang API dapat terbatas."]},now)};
   }
   if(["mastodon.social","mastodon.cloud","mastodon.xyz","mas.to","fosstodon.org"].includes(url.hostname) && /^\/@[\w.-]+$/.test(url.pathname)) {
     const handle=url.pathname.slice(2),sourceUrl=`https://${url.hostname}/api/v1/accounts/lookup?acct=${encodeURIComponent(handle)}`;
@@ -87,7 +88,7 @@ function assertPublicProfileUrl(raw:string,internalDomains:string[]=[]):URL {
   return parsed;
 }
 
-export interface ProfileInspection { status:"available"|"empty"|"unverified"; activity?:AccountActivity; contacts:PublishedContact[] }
+export interface ProfileInspection { status:"available"|"empty"|"unverified"; activity?:AccountActivity; contacts:PublishedContact[]; location?:NodeLocationSignal[] }
 
 /**
  * Free inspection of one profile: GitHub/Mastodon public APIs, otherwise the profile page
@@ -97,7 +98,7 @@ export async function inspectPublicProfile(node:IdentityNode,options:{request?:A
   const parsed=assertPublicProfileUrl(node.url!,options.internalDomains);
   const request=options.request??requestPublicAccount;
   const provider=await providerActivity(node,request,options.signal,options.now);
-  if(provider) return {status:provider.status,activity:provider.activity,contacts:provider.status==="available"?withoutInternal(provider.contacts??[],options.internalDomains):[]};
+  if(provider) return {status:provider.status,activity:provider.activity,contacts:provider.status==="available"?withoutInternal(provider.contacts??[],options.internalDomains):[],...(provider.status==="available"&&provider.location?.length?{location:provider.location}:{})};
   let current=parsed.href;
   for(let step=0;step<3;step++) {
     const response=await request(current,AbortSignal.any([options.signal,AbortSignal.timeout(3500)]));
@@ -150,6 +151,7 @@ export async function enrichAccountActivity(report: IdentityReport,options:Optio
           const result=await fetchSocialProviderActivity(social,{signal,now,config:providerConfig,fetchImpl:options.fetchImpl,cache:!options.fetchImpl});
           provider=result;
           node.activityStatus=result.diagnostic;
+          if(result.status==="available"&&result.location?.length) node.locationSignals=result.location;
         }
         if(provider) {
           status=provider.status;
@@ -162,6 +164,7 @@ export async function enrichAccountActivity(report: IdentityReport,options:Optio
         status=inspection.status;
         if(inspection.activity) node.activity=inspection.activity;
         if(inspection.contacts.length) node.publishedContacts=mergeContacts(node.publishedContacts,inspection.contacts);
+        if(inspection.location) node.locationSignals=inspection.location;
       }
       if(status==="available") reason="Halaman/profil dapat diakses pada sumber publik. Kepemilikan akun belum diverifikasi.";
     } catch { /* A timeout or block is not a nonexistent account. */ }

@@ -20,38 +20,67 @@ describe("identity trust score", () => {
     expect(trust).toMatchObject({ score: null, verdict: "insufficient_data" });
     expect(trust.reasons).toContain("Belum ada akun yang ditemukan untuk dinilai.");
   });
-  it("scores valid accounts, contact links and a clean abuse check", () => {
+  it("scores valid accounts and still counts the accounts linked to an email/phone", () => {
     const pub = { evidence: "published" as const };
     const input = report([profile("a", pub), profile("b", pub), profile("c", pub), profile("d", { availability: { status: "unverified", reason: "", checkedAt: "" } }),
       { id: "email-1", label: "p@example.com", kind: "email", evidence: "published", source: "Profil publik", detail: "" }]);
     input.edges.push({ from: "a", to: "email-1", label: "email dipublikasikan", evidence: "published" });
     const trust = assessIdentityTrust(input);
     expect(trust.counts).toMatchObject({ validAccounts: 3, corroboratedAccounts: 3, unverifiedAccounts: 1, linkedAccounts: 1 });
-    // (60×25 + 35×10 + 100×25) / 60; bot, Instagram, cross-platform and footprint factors have no data.
-    expect(trust).toMatchObject({ score: 73, verdict: "valid", coverage: 60, adjustments: [] });
+    // Only valid_accounts has data: 3 corroborated × 20 = 60 at weight 41 of 41.
+    expect(trust).toMatchObject({ score: 60, verdict: "needs_review", coverage: 41, adjustments: [] });
   });
   it("counts accounts that only share the username at half weight (v4)", () => {
     const trust = assessIdentityTrust(report([profile("a"), profile("b"), profile("c", { evidence: "published" })]));
     expect(trust.factors.find(f => f.key === "valid_accounts")!.score).toBe(40); // 20 + 10 + 10
   });
-  it("requires the abuse check before scoring", () => {
+  it("scores without an abuse check (trust-v6): a missing check is not a reason to withhold the score", () => {
     const trust = assessIdentityTrust(report([profile("a")], { abuse: undefined }));
-    expect(trust.verdict).toBe("insufficient_data");
+    // One reachable account sharing the username: 10 points at weight 41 of 41.
+    expect(trust).toMatchObject({ score: 10, verdict: "needs_review", reasons: [] });
   });
   it("flags a scam indication on a strong report regardless of account count", () => {
     const trust = assessIdentityTrust(report([profile("a"), profile("b"), profile("c"), profile("d"), profile("e")], { abuse: { checked: 2, hits: [{ subjectNodeId: "target", subject: "email", source: "StopForumSpam", strength: "strong", detail: "" }] } }));
     expect(trust.verdict).toBe("scam_indication");
     expect(trust.score).toBeLessThanOrEqual(20);
   });
-  it("treats a username-only match as weak, lowering but not condemning the score", () => {
+  it("treats a username-only match as a low scam signal that does not lower the score", () => {
     const trust = assessIdentityTrust(report(["a", "b", "c", "d", "e"].map(id => profile(id, { evidence: "published" })), { abuse: { checked: 1, hits: [{ subjectNodeId: "target", subject: "username", source: "StopForumSpam", strength: "weak", detail: "" }] } }));
-    expect(trust.factors.find(f => f.key === "abuse_reports")?.score).toBe(60);
-    expect(trust.verdict).toBe("valid");
+    expect(trust).toMatchObject({ score: 100, verdict: "valid", risks: { scam: { score: 15, level: "rendah" } } });
   });
   it("flags a bot indication when most scored accounts look automated", () => {
     const trust = assessIdentityTrust(report([profile("a", { botAssessment: bot(85) }), profile("b", { botAssessment: bot(90) }), profile("c", { botAssessment: bot(10) })]));
     expect(trust.verdict).toBe("bot_indication");
     expect(trust.score).toBeLessThanOrEqual(40);
+  });
+});
+
+describe("identity trust score — removed assessments (trust-v6)", () => {
+  const pub = (id: string, extra: Partial<IdentityNode> = {}) => profile(id, { evidence: "published", ...extra });
+  const five = (extra: Partial<IdentityNode> = {}) => ["a", "b", "c", "d", "e"].map(id => pub(id, extra));
+  const email = (): IdentityNode => ({ id: "email-1", label: "p@example.com", kind: "email", evidence: "published", source: "Profil publik", detail: "" });
+
+  it("does not let abuse reports change the score; they only feed the scam risk", () => {
+    const clean = assessIdentityTrust(report(five()));
+    const weak = assessIdentityTrust(report(five(), { abuse: { checked: 2, hits: [{ subjectNodeId: "target", subject: "username", source: "StopForumSpam", strength: "weak", detail: "" }] } }));
+    const failed = assessIdentityTrust(report(five(), { abuse: { checked: 1, incomplete: true, hits: [] } }));
+    const missing = assessIdentityTrust(report(five(), { abuse: undefined }));
+    expect([clean.score, weak.score, failed.score, missing.score]).toEqual([100, 100, 100, 100]);
+    expect(weak.risks.scam).toMatchObject({ score: 15, level: "rendah" });
+  });
+  it("does not let accounts linked to an email/phone change the score", () => {
+    const linked = report([...five(), email()]);
+    linked.edges.push({ from: "a", to: "email-1", label: "email dipublikasikan", evidence: "published" });
+    const unlinked = report([...five(), email()]);
+    expect([assessIdentityTrust(linked).score, assessIdentityTrust(unlinked).score]).toEqual([100, 100]);
+    expect(assessIdentityTrust(linked).counts.linkedAccounts).toBe(1);
+  });
+  it("does not let the human-activity (automation) score of accounts change the score", () => {
+    const calm = assessIdentityTrust(report(five({ botAssessment: bot(20) })));
+    const busy = assessIdentityTrust(report(five({ botAssessment: bot(50) })));
+    expect([calm.score, busy.score]).toEqual([100, 100]);
+    // Automation still shows in the bot risk index.
+    expect(busy.risks.bot.signals.map(s => s.label)).toEqual(["Aktivitas perlu diperiksa"]);
   });
 });
 
@@ -128,7 +157,7 @@ describe("identity trust score — deductions (trust-v4)", () => {
   });
 });
 
-describe("identity trust score — classification (trust-v5)", () => {
+describe("identity trust score — classification (trust-v6)", () => {
   type Trust = ReturnType<typeof assessIdentityTrust>;
   const pub = (id: string, extra: Partial<IdentityNode> = {}) => profile(id, { evidence: "published", ...extra });
   /** n accounts published by a source: enough for a full valid_accounts factor from 5 up. */
@@ -155,12 +184,11 @@ describe("identity trust score — classification (trust-v5)", () => {
   const signals = (t: Trust, risk: "scam" | "bot") => t.risks[risk].signals.map(s => [s.label, s.points]);
   const weights = (t: Trust) => Object.fromEntries(t.factors.map(f => [f.key, f.weight]));
   const NO_ACCOUNTS = "Belum ada akun yang ditemukan untuk dinilai.";
-  const NO_ABUSE_CHECK = "Pemeriksaan laporan penyalahgunaan wajib tersedia.";
 
   describe("risk indices", () => {
-    it("reports version trust-v5 and two empty, low risk indices for a clean identity", () => {
+    it("reports version trust-v6 and two empty, low risk indices for a clean identity", () => {
       const trust = assessIdentityTrust(report(accounts()));
-      expect(trust.version).toBe("trust-v5");
+      expect(trust.version).toBe("trust-v6");
       expect(trust.risks).toEqual({ scam: { score: 0, level: "rendah", signals: [] }, bot: { score: 0, level: "rendah", signals: [] } });
     });
     it("maps a risk score to a level at the 30 and 60 thresholds", () => {
@@ -267,8 +295,8 @@ describe("identity trust score — classification (trust-v5)", () => {
       const twoWeak = abuse(weakUsername(), weakUsername());
       const without = assessIdentityTrust(report(accounts(), twoWeak));
       const withPlace = assessIdentityTrust(report([...accounts(), place()], twoWeak));
-      expect(without).toMatchObject({ score: 80, verdict: "needs_review", risks: { scam: { score: 30, level: "sedang" } } });
-      expect(withPlace).toMatchObject({ score: 80, verdict: "valid", risks: { scam: { score: 20, level: "rendah" } } });
+      expect(without).toMatchObject({ score: 100, verdict: "needs_review", risks: { scam: { score: 30, level: "sedang" } } });
+      expect(withPlace).toMatchObject({ score: 100, verdict: "valid", risks: { scam: { score: 20, level: "rendah" } } });
     });
     it("does not apply the mitigation without a signal, with a strong report, or for an unclaimed/closed listing", () => {
       expect(signals(assessIdentityTrust(report([...accounts(), place()])), "scam")).toEqual([]);
@@ -290,10 +318,10 @@ describe("identity trust score — classification (trust-v5)", () => {
   describe("scam verdict", () => {
     it("flags a scam indication at scam risk ≥ 60 and caps the score at 20", () => {
       const trust = assessIdentityTrust(report(accounts(), abuse(strong())));
-      // (100×25 + 0×25) / 50 = 50 before the cap.
+      // (100×41) / 41 = 100 before the cap.
       expect(trust).toMatchObject({ verdict: "scam_indication", score: 20, label: "Indikasi scam / penyalahgunaan" });
-      // A score already below the cap is kept: (10×25 + 0×25) / 50 = 5.
-      expect(assessIdentityTrust(report([profile("a")], abuse(strong())))).toMatchObject({ verdict: "scam_indication", score: 5 });
+      // A score already below the cap is kept: (10×41) / 41 = 10.
+      expect(assessIdentityTrust(report([profile("a")], abuse(strong())))).toMatchObject({ verdict: "scam_indication", score: 10 });
     });
     it("reaches the scam verdict from accumulated weak signals, without a strong report", () => {
       // 25 + 15 + 20 = 60: exactly on the threshold.
@@ -301,7 +329,7 @@ describe("identity trust score — classification (trust-v5)", () => {
       expect(onThreshold).toMatchObject({ verdict: "scam_indication", score: 20, risks: { scam: { score: 60, level: "tinggi" } }, counts: { strongReports: 0 } });
       // 25 + 30 = 55: medium risk only, so the score is not capped.
       const below = assessIdentityTrust(report(accounts(), abuse(disposable(), weakUsername(), weakUsername())));
-      expect(below).toMatchObject({ verdict: "needs_review", score: 80, risks: { scam: { score: 55, level: "sedang" } } });
+      expect(below).toMatchObject({ verdict: "needs_review", score: 100, risks: { scam: { score: 55, level: "sedang" } } });
     });
     it("puts the scam verdict before the bot verdict", () => {
       const trust = assessIdentityTrust(report([...accounts(), pub("ig", ig(100, true, "high"))], abuse(strong())));
@@ -313,7 +341,8 @@ describe("identity trust score — classification (trust-v5)", () => {
       const scam = assessIdentityTrust(report([], abuse(strong())));
       expect(scam).toMatchObject({ score: null, verdict: "scam_indication" });
       expect(scam.reasons).toContain(NO_ACCOUNTS);
-      const botOnly = assessIdentityTrust(report([pub("ig", ig(90, true, "high"))], { abuse: undefined }));
+      // Email target: the one account covers 17 + 17 = 34% of the weight, under the 40% minimum.
+      const botOnly = assessIdentityTrust(report([pub("ig", ig(90, true, "high"))], { kind: "email", target: "p@example.com" }));
       expect(botOnly).toMatchObject({ score: null, verdict: "bot_indication" });
     });
   });
@@ -391,13 +420,13 @@ describe("identity trust score — classification (trust-v5)", () => {
       expect(max.risks.bot.score).toBe(100);
     });
     it("flags a bot indication at bot risk ≥ 60 and caps the score at 40", () => {
-      // (100×25 + 100×25 + 15×10) / 60 = 85.8, minus the 34-point Instagram deduction = 52 before the cap.
+      // (100×41 + 15×17) / 58 = 75.1, minus the 34-point Instagram deduction = 41 before the cap.
       const trust = assessIdentityTrust(report([...accounts(), pub("ig", ig(85, true, "high"))]));
       expect(trust).toMatchObject({ verdict: "bot_indication", score: 40, label: "Akun tidak valid — indikasi bot" });
-      // Majority automation: (20×25 + 100×25 + 15×5) / 55 = 56 before the cap.
-      expect(assessIdentityTrust(report(scored(80, 90)))).toMatchObject({ verdict: "bot_indication", score: 40 });
-      // A score already below the cap is kept: (20×25 + 60×25 + 15×5) / 55 = 38.
-      expect(assessIdentityTrust(report(scored(80, 90), abuse(weakUsername())))).toMatchObject({ verdict: "bot_indication", score: 38 });
+      // Majority automation (3 of 3 scored accounts): (100×41) / 41 = 100 before the cap.
+      expect(assessIdentityTrust(report([...accounts(), ...scored(80, 90, 85)]))).toMatchObject({ verdict: "bot_indication", score: 40 });
+      // A score already below the cap is kept: two reachable username matches, (20×41) / 41 = 20.
+      expect(assessIdentityTrust(report(scored(80, 90)))).toMatchObject({ verdict: "bot_indication", score: 20 });
     });
   });
 
@@ -407,55 +436,58 @@ describe("identity trust score — classification (trust-v5)", () => {
       expect(trust).toMatchObject({ score: 100, verdict: "valid" });
       // One weak username hit: scam risk 15, still low.
       const weak = assessIdentityTrust(report(accounts(), abuse(weakUsername())));
-      expect(weak).toMatchObject({ score: 80, verdict: "valid", risks: { scam: { score: 15, level: "rendah" } } });
+      expect(weak).toMatchObject({ score: 100, verdict: "valid", risks: { scam: { score: 15, level: "rendah" } } });
     });
     it("needs review at score ≥ 70 when the scam risk is medium", () => {
       const trust = assessIdentityTrust(report(accounts(), abuse(weakUsername(), weakUsername())));
-      expect(trust.score).toBe(80);
+      expect(trust.score).toBe(100);
       expect(trust.risks.scam).toMatchObject({ score: 30, level: "sedang" });
       expect(trust.verdict).toBe("needs_review");
       expect(trust.label).toBe("Perlu tinjauan analis");
     });
     it("needs review at score ≥ 70 when the bot risk is medium", () => {
-      // (100×25 + 100×25 + 40×10) / 60 = 90, minus 5 for medium Instagram risk.
+      // (100×41 + 40×17) / 58 = 82.4, minus 5 for medium Instagram risk = 77.
       const trust = assessIdentityTrust(report([...accounts(), pub("ig", ig(60, false, "medium"))]));
-      expect(trust).toMatchObject({ score: 85, verdict: "needs_review", risks: { scam: { level: "rendah" }, bot: { score: 36, level: "sedang" } } });
+      expect(trust).toMatchObject({ score: 77, verdict: "needs_review", risks: { scam: { level: "rendah" }, bot: { score: 36, level: "sedang" } } });
       const minority = assessIdentityTrust(report([...accounts(), ...scored(85, 10, 10).map(p => ({ ...p, evidence: "published" as const }))]));
       expect(minority.score!).toBeGreaterThanOrEqual(70);
       expect(minority).toMatchObject({ verdict: "needs_review", risks: { bot: { score: 40 } } });
     });
     it("needs review below 70 even when both risks are low", () => {
-      // (20×25 + 100×25) / 50 = 60
+      // (20×41) / 41 = 20
       const trust = assessIdentityTrust(report([profile("a"), profile("b")]));
-      expect(trust).toMatchObject({ score: 60, verdict: "needs_review", risks: { scam: { score: 0 }, bot: { score: 0 } } });
-      // (70×25 + 100×25) / 50 = 85: three corroborated and one username-only account cross the line.
-      expect(assessIdentityTrust(report([pub("a"), pub("b"), pub("c"), profile("d")]))).toMatchObject({ score: 85, verdict: "valid" });
+      expect(trust).toMatchObject({ score: 20, verdict: "needs_review", risks: { scam: { score: 0 }, bot: { score: 0 } } });
+      // (70×41) / 41 = 70: three corroborated and one username-only account reach the line.
+      expect(assessIdentityTrust(report([pub("a"), pub("b"), pub("c"), profile("d")]))).toMatchObject({ score: 70, verdict: "valid" });
     });
     it("needs review when conflicting accounts outnumber confirmed ones, although the scam risk stays low", () => {
-      const mixed = [...accounts(), us("x", "confirmed"), us("y", "conflicting"), us("z", "conflicting")];
-      const trust = assessIdentityTrust(report(mixed));
-      expect(trust.score!).toBeGreaterThanOrEqual(70);
-      expect(trust).toMatchObject({ verdict: "needs_review", risks: { scam: { score: 10, level: "rendah" } }, counts: { confirmedAccounts: 1, conflictingAccounts: 2 } });
-      // As many confirmed as conflicting accounts is not a contradiction.
-      const balanced = assessIdentityTrust(report([...accounts(), us("w", "confirmed"), us("x", "confirmed"), us("y", "conflicting"), us("z", "conflicting")]));
-      expect(balanced.score!).toBeGreaterThanOrEqual(70);
-      expect(balanced.verdict).toBe("valid");
+      // A clean Instagram account and 7 registered platforms keep the score high despite the conflicts.
+      const extras = [pub("ig", ig(10, false, "low")), ...platforms(7)];
+      const mixed = [...accounts(), ...extras, us("x", "confirmed"), us("y", "conflicting"), us("z", "conflicting")];
+      const trust = assessIdentityTrust(report(mixed, checksRun()));
+      // (100×41 + 0×25 + 100×17 + 100×17) / 100 = 75
+      expect(trust).toMatchObject({ score: 75, verdict: "needs_review", risks: { scam: { score: 10, level: "rendah" } }, counts: { confirmedAccounts: 1, conflictingAccounts: 2 } });
+      // As many confirmed as conflicting accounts is not a contradiction: (100×41 + 20×25 + 100×17 + 100×17) / 100 = 80.
+      const balanced = assessIdentityTrust(report([...accounts(), ...extras, us("w", "confirmed"), us("x", "confirmed"), us("y", "conflicting"), us("z", "conflicting")], checksRun()));
+      expect(balanced).toMatchObject({ score: 80, verdict: "valid" });
     });
     it("reports insufficient data when the score is null and neither risk is high", () => {
-      const trust = assessIdentityTrust(report([profile("a")], { abuse: undefined }));
+      const trust = assessIdentityTrust(report([]));
       expect(trust).toMatchObject({ score: null, verdict: "insufficient_data", label: "Data belum cukup" });
-      // A medium bot risk does not turn missing data into a bot verdict.
-      expect(assessIdentityTrust(report(scored(85, 10, 10), { abuse: undefined }))).toMatchObject({ score: null, verdict: "insufficient_data", risks: { bot: { level: "sedang" } } });
+      // A medium bot risk does not turn missing data into a bot verdict (email target: 17% weight available).
+      expect(assessIdentityTrust(report(scored(85, 10, 10), { kind: "email", target: "p@example.com" }))).toMatchObject({ score: null, verdict: "insufficient_data", risks: { bot: { level: "sedang" } } });
     });
   });
 
   describe("weights by target kind", () => {
     it("weights a username target mainly by its accounts", () => {
-      expect(weights(assessIdentityTrust(report(accounts())))).toEqual({ valid_accounts: 25, contact_links: 10, cross_platform: 15, registration_footprint: 10, abuse_reports: 25, bot_activity: 5, instagram_bot: 10 });
+      // trust-v5 weights 25/15/10/10 without the three removed factors, scaled to 100.
+      expect(weights(assessIdentityTrust(report(accounts())))).toEqual({ valid_accounts: 41, cross_platform: 25, registration_footprint: 17, instagram_bot: 17 });
     });
     it("weights an email or phone target mainly by its registration footprint", () => {
+      // trust-v5 weights 10/10/30/10 scaled to 100.
       for (const extra of [{ kind: "email" as const, target: "p@example.com" }, { kind: "phone" as const, target: "+6281234567890" }])
-        expect(weights(assessIdentityTrust(report(accounts(), extra)))).toEqual({ valid_accounts: 10, contact_links: 10, cross_platform: 10, registration_footprint: 30, abuse_reports: 25, bot_activity: 5, instagram_bot: 10 });
+        expect(weights(assessIdentityTrust(report(accounts(), extra)))).toEqual({ valid_accounts: 17, cross_platform: 17, registration_footprint: 49, instagram_bot: 17 });
     });
     it("keeps the weights summing to 100 for every kind", () => {
       for (const kind of ["username", "email", "phone"] as const)
@@ -463,12 +495,12 @@ describe("identity trust score — classification (trust-v5)", () => {
     });
     it("scores the same graph differently for a username and for an email target", () => {
       const nodes = [profile("a"), ...platforms(6)];
-      // Username: (10×25 + 90×10 + 100×25) / 60 = 61. No contact node, so contact_links has no data.
+      // Username: (10×41 + 90×17) / 58 = 33.
       const username = assessIdentityTrust(report(nodes, checksRun()));
-      expect(username).toMatchObject({ score: 61, coverage: 60, verdict: "needs_review" });
-      // Email: the target itself is the contact. (10×10 + 0×10 + 90×30 + 100×25) / 75 = 71.
+      expect(username).toMatchObject({ score: 33, coverage: 58, verdict: "needs_review" });
+      // Email: (10×17 + 90×49) / 66 = 69.
       const email = assessIdentityTrust(report(nodes, { kind: "email", target: "p@example.com", ...checksRun() }));
-      expect(email).toMatchObject({ score: 71, coverage: 75, verdict: "valid" });
+      expect(email).toMatchObject({ score: 69, coverage: 66, verdict: "needs_review" });
     });
   });
 
@@ -477,12 +509,12 @@ describe("identity trust score — classification (trust-v5)", () => {
     const phone = { kind: "phone" as const, target: "+6281234567890" };
 
     it("scores an email target with registered platforms and no account", () => {
-      // (75×30 + 100×25) / 55 = 86
+      // (75×49) / 49 = 75
       const trust = assessIdentityTrust(report(platforms(5), { ...email, ...checksRun() }));
       expect(trust.reasons).toEqual([]);
-      expect(trust).toMatchObject({ score: 86, coverage: 55, verdict: "valid", counts: { registeredPlatforms: 5, footprintChecks: 1, validAccounts: 0 } });
-      // A thin footprint is scored too, just lower: (15×30 + 100×25) / 55 = 54.
-      expect(assessIdentityTrust(report(platforms(1), { ...email, ...checksRun() }))).toMatchObject({ score: 54, verdict: "needs_review", reasons: [] });
+      expect(trust).toMatchObject({ score: 75, coverage: 49, verdict: "valid", counts: { registeredPlatforms: 5, footprintChecks: 1, validAccounts: 0 } });
+      // A thin footprint is scored too, just lower: (15×49) / 49 = 15.
+      expect(assessIdentityTrust(report(platforms(1), { ...email, ...checksRun() }))).toMatchObject({ score: 15, verdict: "needs_review", reasons: [] });
     });
     it("still blocks a username target that has registered platforms but no account", () => {
       const trust = assessIdentityTrust(report(platforms(5), checksRun()));
@@ -494,32 +526,29 @@ describe("identity trust score — classification (trust-v5)", () => {
       expect(trust).toMatchObject({ score: null, verdict: "insufficient_data", risks: { scam: { score: 10, level: "rendah" } } });
       expect(trust.reasons).toContain(NO_ACCOUNTS);
     });
-    it("does not block a phone-only target on the missing abuse check", () => {
+    it("scores a phone-only target whether or not an abuse check ran", () => {
       // No phone report database exists, so the check is either absent or ran with nothing to check.
       for (const abuseCheck of [undefined, { checked: 0, hits: [] }]) {
         const input = report([pub("a"), ...platforms(4)], { ...phone, ...checksRun(0, 1), abuse: abuseCheck });
         input.edges = [{ from: "target", to: "a", label: "akun tertaut", evidence: "published" }];
         const trust = assessIdentityTrust(input);
         expect(trust.reasons).toEqual([]);
-        expect(trust.factors.find(f => f.key === "abuse_reports")!.score).toBeNull();
-        // (20×10 + 35×10 + 60×30) / 50 = 47
-        expect(trust).toMatchObject({ score: 47, coverage: 50, verdict: "needs_review", counts: { linkedAccounts: 1 } });
+        // (20×17 + 60×49) / 66 = 49.7
+        expect(trust).toMatchObject({ score: 50, coverage: 66, verdict: "needs_review", counts: { linkedAccounts: 1 } });
       }
     });
-    it("lists neither the abuse check nor missing accounts as a reason for a phone target with registered platforms", () => {
-      const trust = assessIdentityTrust(report(platforms(4), { ...phone, ...checksRun(0, 1), abuse: undefined }));
-      expect(trust.reasons).not.toContain(NO_ABUSE_CHECK);
-      expect(trust.reasons).not.toContain(NO_ACCOUNTS);
+    it("has no reason to withhold the score of a phone target with registered platforms but no account", () => {
+      // (60×49) / 49 = 60
+      expect(assessIdentityTrust(report(platforms(4), { ...phone, ...checksRun(0, 1), abuse: undefined }))).toMatchObject({ score: 60, reasons: [] });
     });
-    it("still requires the abuse check for a phone target whose graph contains an email", () => {
+    it("scores a phone target whose graph contains an email without an abuse check", () => {
       const nodes = [pub("a"), ...platforms(4), node("email-1", "email", "p@example.com", { evidence: "published" })];
-      const trust = assessIdentityTrust(report(nodes, { ...phone, ...checksRun(1, 1), abuse: undefined }));
-      expect(trust.reasons).toContain(NO_ABUSE_CHECK);
-      expect(trust).toMatchObject({ score: null, verdict: "insufficient_data" });
+      // (20×17 + 60×49) / 66 = 49.7
+      expect(assessIdentityTrust(report(nodes, { ...phone, ...checksRun(1, 1), abuse: undefined }))).toMatchObject({ score: 50, verdict: "needs_review", reasons: [] });
     });
-    it("still requires the abuse check for username and email targets", () => {
-      expect(assessIdentityTrust(report(accounts(), { abuse: undefined })).reasons).toContain(NO_ABUSE_CHECK);
-      expect(assessIdentityTrust(report(platforms(5), { ...email, ...checksRun(), abuse: undefined })).reasons).toContain(NO_ABUSE_CHECK);
+    it("scores username and email targets without an abuse check", () => {
+      expect(assessIdentityTrust(report(accounts(), { abuse: undefined }))).toMatchObject({ score: 100, reasons: [] });
+      expect(assessIdentityTrust(report(platforms(5), { ...email, ...checksRun(), abuse: undefined }))).toMatchObject({ score: 75, reasons: [] });
     });
   });
 });

@@ -17,6 +17,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "telegram:setup": "node scripts/telegram-bot.mjs setup",
+    "telegram:simulate": "node scripts/telegram-bot.mjs simulate",
+    "telegram:webhook": "node scripts/telegram-bot.mjs webhook",
     "telegram:poll": "node scripts/telegram-bot.mjs poll"
   },
   "dependencies": {
@@ -41,6 +43,7 @@
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "resend": "^6.42.0",
+    "sharp": "0.35.6",
     "three": "^0.187.0",
     "tldts": "^6.1.86",
     "zod": "^3.24.2"

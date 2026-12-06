@@ -19,8 +19,12 @@ function Level({ severity }: { severity: Severity }) {
   return <span className="pr-level"><span className="pr-dot" data-tone={TONE[severity].tone} aria-hidden="true">{TONE[severity].glyph}</span>{SEVERITY_LABEL[severity]}</span>;
 }
 
-function BreachReportDocument({ view }: { view: BreachReportView }) {
+export function BreachReportDocument({ view }: { view: BreachReportView }) {
   const { header } = view;
+  const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>({});
+  const [picValues, setPicValues] = useState<Record<string, string>>({});
+  const [dueValues, setDueValues] = useState<Record<string, string>>({});
+
   return <article className="pr-paper">
     {header.demo ? <div className="br-demo-mark" aria-hidden="true">DATA CONTOH</div> : null}
     <header className="pr-cover">
@@ -54,7 +58,62 @@ function BreachReportDocument({ view }: { view: BreachReportView }) {
         <h3 className="pr-h3">{group.group}</h3>
         <table className="pr-table br-actions">
           <thead><tr><th className="br-check">✓</th><th>Tindakan</th><th className="br-pic">PIC</th><th className="br-due">Tenggat</th></tr></thead>
-          <tbody>{group.items.map(item => <tr key={item}><td className="br-check"><span className="br-box" aria-label="belum" /></td><td>{item}</td><td /><td /></tr>)}</tbody>
+          <tbody>{group.items.map((item) => {
+            const rowKey = `${group.group}:${item}`;
+            const isChecked = Boolean(checkedItems[rowKey]);
+            const pic = picValues[rowKey] ?? "";
+            const due = dueValues[rowKey] ?? "";
+            return (
+              <tr key={rowKey}>
+                <td className="br-check">
+                  <label className="br-check-label">
+                    <input
+                      type="checkbox"
+                      className="br-check-input no-print"
+                      checked={isChecked}
+                      onChange={() =>
+                        setCheckedItems((prev) => ({ ...prev, [rowKey]: !prev[rowKey] }))
+                      }
+                      aria-label={`Tandai selesai: ${item}`}
+                    />
+                    <span
+                      className={`br-box${isChecked ? " br-box-checked" : ""}`}
+                      aria-hidden="true"
+                    >
+                      {isChecked ? "✓" : ""}
+                    </span>
+                  </label>
+                </td>
+                <td>{item}</td>
+                <td className="br-field-cell">
+                  <input
+                    type="text"
+                    className="br-cell-input no-print"
+                    value={pic}
+                    onChange={(event) =>
+                      setPicValues((prev) => ({ ...prev, [rowKey]: event.target.value }))
+                    }
+                    placeholder="Isi PIC..."
+                    aria-label={`PIC untuk tindakan: ${item}`}
+                  />
+                  <span className="br-print-value hidden print:inline">{pic}</span>
+                </td>
+                <td className="br-field-cell">
+                  <input
+                    type="text"
+                    className="br-cell-input no-print"
+                    value={due}
+                    onChange={(event) =>
+                      setDueValues((prev) => ({ ...prev, [rowKey]: event.target.value }))
+                    }
+                    placeholder="Isi tenggat..."
+                    aria-label={`Tenggat untuk tindakan: ${item}`}
+                  />
+                  <span className="br-print-value hidden print:inline">{due}</span>
+                </td>
+              </tr>
+            );
+          })}</tbody>
         </table>
       </div>)}
     </section>

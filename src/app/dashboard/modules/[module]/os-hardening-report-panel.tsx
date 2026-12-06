@@ -482,7 +482,7 @@ export function OsHardeningReportPanel({
             </span>
           </div>
 
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-start gap-2">
             <button
               type="button"
               onClick={() =>

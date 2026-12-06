@@ -1,10 +1,14 @@
 import type { IdentityNode, IdentityReport } from "./types";
 
 export type TrustVerdict = "valid" | "needs_review" | "scam_indication" | "bot_indication" | "insufficient_data";
+/** Version of the scoring rules; a stored assessment from another version is scored again before printing. */
+export const TRUST_VERSION = "trust-v6" as const;
 export interface TrustFactor {
-  key: "valid_accounts" | "contact_links" | "cross_platform" | "registration_footprint" | "abuse_reports" | "bot_activity" | "instagram_bot";
+  key: "valid_accounts" | "cross_platform" | "registration_footprint" | "instagram_bot";
   label: string; weight: number; rule: string; score: number | null; detail: string;
 }
+/** Minimum share (%) of the factor weight that must have data before a score is given. */
+export const MIN_COVERAGE = 40;
 export interface TrustAssessment {
   score: number | null;
   verdict: TrustVerdict;
@@ -21,7 +25,7 @@ export interface TrustAssessment {
   reasons: string[];
   /** Separate 0–100 risk indices that decide the scam / bot / safe classification. */
   risks: { scam: RiskIndex; bot: RiskIndex };
-  version: "trust-v5";
+  version: typeof TRUST_VERSION;
 }
 /** Older reports may not have stored bot coverage. */
 export function hasBotRiskEvidence(trust?: TrustAssessment | null): boolean {
@@ -88,6 +92,11 @@ export function nameConsistency(profiles: IdentityNode[]): { score: number | nul
  * scam) comes from two separate risk indices; an email or phone target is weighted by its
  * registration footprint instead of by username-matched accounts, and a phone-only target is
  * not blocked by the abuse check (no phone report database exists).
+ * v6: the "Keterkaitan email/nomor", "Laporan penyalahgunaan" and "Pola aktivitas manusia" factors are
+ * removed from the score (abuse reports and activity patterns still feed the scam and bot risk indices, and
+ * linked accounts are still counted). The remaining weights keep their v5 proportions, scaled to 100, and the
+ * score needs MIN_COVERAGE (40%) of the weight: v5's abuse check was available in almost every search, and
+ * without it a username with accounts alone covers 41%.
  */
 export function assessIdentityTrust(report: IdentityReport): TrustAssessment {
   const byId = new Map(report.nodes.map(n => [n.id, n]));
@@ -135,15 +144,13 @@ export function assessIdentityTrust(report: IdentityReport): TrustAssessment {
 
   // A username is judged mainly by its accounts; an email/phone mainly by where it is registered.
   const contactTarget = report.kind !== "username";
-  const W = contactTarget ? { valid: 10, contact: 10, cross: 10, footprint: 30 } : { valid: 25, contact: 10, cross: 15, footprint: 10 };
+  // v5 weights without the removed factors (username 25/15/10/10, email/phone 10/10/30/10), scaled to 100.
+  const W = contactTarget ? { valid: 17, cross: 17, footprint: 49, instagram: 17 } : { valid: 41, cross: 25, footprint: 17, instagram: 17 };
   const factors: TrustFactor[] = [
     { key: "valid_accounts", label: "Jumlah akun valid", weight: W.valid,
       rule: "20 poin per akun valid yang dikuatkan sumber (dipublikasikan/ditautkan, user-scanner confirmed/likely), 10 poin per akun yang hanya dapat diakses dengan username sama; maks. 100",
       score: profiles.length ? clamp(corroborated.length * 20 + (valid.length - corroborated.length) * 10) : null,
       detail: `${valid.length} dari ${profiles.length} akun dapat diakses; ${corroborated.length} dikuatkan sumber, ${valid.length - corroborated.length} hanya kecocokan username (bisa milik orang lain).` },
-    { key: "contact_links", label: "Keterkaitan email/nomor", weight: W.contact, rule: "35 poin per akun yang terhubung ke email/nomor, maks. 100",
-      score: contactIds.size && profiles.length ? clamp(linked.length * 35) : null,
-      detail: contactIds.size ? `${linked.length} akun terhubung ke email/nomor yang sama.` : "Tidak ada email atau nomor untuk dikaitkan." },
     { key: "cross_platform", label: "Konfirmasi lintas platform (user-scanner)", weight: W.cross,
       rule: "25 poin per akun terkonfirmasi + 12 per akun kemungkinan − 15 per akun bertentangan (60%), digabung dengan konsistensi nama antarprofil (40%)",
       score: crossScore,
@@ -152,13 +159,7 @@ export function assessIdentityTrust(report: IdentityReport): TrustAssessment {
     { key: "registration_footprint", label: "Jejak registrasi email/nomor", weight: W.footprint, rule: "15 poin per platform yang melaporkan email/nomor terdaftar, maks. 100 (7 platform)",
       score: footprintChecks ? clamp(registeredPlatforms * 15) : null,
       detail: footprintChecks ? `${registeredPlatforms} platform melaporkan email/nomor di graph terdaftar (${footprintChecks} pemeriksaan holehe/ignorant/user-scanner). Jejak nol dapat berarti email/nomor baru, sekali pakai, atau jarang dipakai.` : "Belum ada pemeriksaan registrasi email/nomor." },
-    { key: "abuse_reports", label: "Laporan penyalahgunaan", weight: 25, rule: "100 tanpa laporan; 60 jika hanya kecocokan username; 0 jika email/domain dilaporkan",
-      score: report.abuse?.checked ? (strong ? 0 : weak ? 60 : 100) : null,
-      detail: !report.abuse?.checked ? "Belum ada basis data laporan yang dapat diperiksa." : hits.length ? `${strong} laporan kuat (email/domain) dan ${weak} kecocokan username.` : `Tidak ada laporan pada ${report.abuse.checked} pemeriksaan. Ini bukan pemeriksaan catatan kriminal.` },
-    { key: "bot_activity", label: "Pola aktivitas manusia", weight: 5, rule: "100 − rata-rata skor otomatisasi akun yang dapat dinilai",
-      score: avgBot === null ? null : clamp(100 - avgBot),
-      detail: scored.length ? `${scored.length} akun memiliki skor otomatisasi; ${scored.filter(p => p.botAssessment!.score! >= 70).length} di atas 70.` : "Belum ada akun dengan metrik posting yang cukup." },
-    { key: "instagram_bot", label: "Deteksi bot Instagram (Apify)", weight: 10,
+    { key: "instagram_bot", label: "Deteksi bot Instagram (Apify)", weight: W.instagram,
       rule: "Per akun: tidak terindikasi bot (risiko rendah, botScore < 40) = 100; risiko sedang = 100 − botScore; terindikasi bot = 100 − botScore, maks. 30. Dirata-rata dengan bobot keyakinan bukti actor",
       score: igFactor === null ? null : clamp(igFactor),
       detail: instagram.length ? `${instagram.length} akun Instagram dinilai; ${instagram.filter(igClean).length} tidak terindikasi bot, ${igLikely.length} terindikasi bot/akun palsu (${instagram.map(p => `${p.label} ${p.instagramBot!.botScore}/100 ${p.instagramBot!.riskLevel ?? ""}`.trim()).join(", ")}).`
@@ -192,10 +193,7 @@ export function assessIdentityTrust(report: IdentityReport): TrustAssessment {
   const reasons: string[] = [];
   // Without any account, "no reports" alone must never read as a valid identity.
   if (!profiles.length && !(contactTarget && registeredPlatforms)) reasons.push("Belum ada akun yang ditemukan untuk dinilai.");
-  // A phone-only graph has nothing the report databases can check (username/email only).
-  const abuseCheckable = report.kind !== "phone" || report.nodes.some(n => n.kind === "email");
-  if (abuseCheckable && factors.find(f => f.key === "abuse_reports")!.score === null) reasons.push("Pemeriksaan laporan penyalahgunaan wajib tersedia.");
-  if (coverage < 50) reasons.push("Bobot faktor yang tersedia harus minimal 50%.");
+  if (coverage < MIN_COVERAGE) reasons.push(`Bobot faktor yang tersedia harus minimal ${MIN_COVERAGE}%.`);
   let score = reasons.length ? null : clamp(factors.reduce((sum, f) => sum + (f.score ?? 0) * f.weight, 0) / coverage + deduction);
 
   // ── Risk indices: what decides scam / bot / safe ──────────────────────────────────────────
@@ -240,7 +238,7 @@ export function assessIdentityTrust(report: IdentityReport): TrustAssessment {
   // Contradicting accounts outnumbering confirmed ones means the handle likely mixes several people.
   else verdict = score >= 70 && scamScore < RISK_MEDIUM && botScore < RISK_MEDIUM && conflicting <= confirmed ? "valid" : "needs_review";
 
-  return { score, verdict, label: trustVerdictLabels[verdict], factors, coverage, reasons, adjustments, risks, version: "trust-v5",
+  return { score, verdict, label: trustVerdictLabels[verdict], factors, coverage, reasons, adjustments, risks, version: TRUST_VERSION,
     counts: { validAccounts: valid.length, unverifiedAccounts: profiles.length - valid.length, linkedAccounts: linked.length, strongReports: strong, weakReports: weak,
       scoredAccounts: scored.length, botLikeAccounts: botLike.length, confirmedAccounts: confirmed, likelyAccounts: likely, conflictingAccounts: conflicting,
       registeredPlatforms, footprintChecks, instagramChecked: instagram.length, instagramLikelyBots: igLikely.length, corroboratedAccounts: corroborated.length } };

@@ -23,7 +23,9 @@ export async function POST(request: Request) {
     NextResponse.json({ error: { code, message, requestId } }, { status, headers: { "Cache-Control": "no-store" } });
   try {
     const session = await getCurrentAnalystSession();
-    if (session.status === "unauthenticated") return replyError(401, "UNAUTHENTICATED", "Silakan login kembali.");
+    if (session.status === "unauthenticated") return session.reason === "unavailable"
+      ? replyError(503, "SESSION_CHECK_UNAVAILABLE", "Server belum dapat memeriksa sesi login karena koneksi ke layanan login (Supabase) terputus. Coba lagi; Anda tidak perlu login ulang.")
+      : replyError(401, "UNAUTHENTICATED", "Silakan login kembali.");
     if (session.status === "inactive") return replyError(403, "ACCOUNT_INACTIVE", session.message);
     let body: unknown;
     try { body = await request.json(); } catch { return replyError(422, "VALIDATION_ERROR", "Payload JSON tidak valid."); }

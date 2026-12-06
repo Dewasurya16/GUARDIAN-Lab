@@ -4,9 +4,9 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { IdentityReportDocument } from "@/app/report/identity/report-client";
-import { prepareIdentityReportForPrint } from "@/features/identity-osint/print-data";
+import { prepareIdentityReportForPrint, publicProfileRegions, trustForPrint } from "@/features/identity-osint/print-data";
 import { mergeExpansion } from "@/features/identity-osint/graph-merge";
-import { assessIdentityTrust } from "@/features/identity-osint/trust-score";
+import { assessIdentityTrust, type TrustAssessment } from "@/features/identity-osint/trust-score";
 import type { IdentityEdge, IdentityNode, IdentityReport, InstagramBotDetection } from "@/features/identity-osint/types";
 
 const NOW = "2026-12-04T09:30:00.000Z";
@@ -104,7 +104,7 @@ describe("printable OSINT profile report", () => {
     expect(html).toContain("budi.santoso");
     expect(html).toContain(report.trust!.label);
     expect(html).toContain(`Skor verifikasi ${report.trust!.score} dari 100`);
-    for (const text of ["Ringkasan profil", "Temuan utama", "Rekomendasi", "Rincian penilaian", "Akun yang ditemukan", "Kontak dan jejak registrasi", "Lokasi bisnis", "Peta hubungan", "Sumber data", "Budi Santoso", "Bandung, Indonesia", "PT Contoh Digital", "trust-v5"]) expect(html).toContain(text);
+    for (const text of ["Ringkasan profil", "Temuan utama", "Rekomendasi", "Rincian penilaian", "Akun yang ditemukan", "Kontak dan jejak registrasi", "Lokasi bisnis", "Peta hubungan", "Sumber data", "Budi Santoso", "Bandung, Indonesia", "PT Contoh Digital", "trust-v6"]) expect(html).toContain(text);
     expect(html).not.toContain("pr-risks");
     expect(html).not.toContain("Sinyal risiko");
     expect(html).toContain("Email sekali pakai");
@@ -190,5 +190,35 @@ describe("printable OSINT profile report", () => {
     for (const [name, report] of [["aman", sample()], ["bot", detailedSample()]] as const) {
       writeFileSync(path.join(dir, `${name}.html`), `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Profil OSINT ${name}</title><style>body{margin:0}${css}</style></head><body><div class="pr-screen">${render(report)}</div></body></html>`);
     }
+  });
+});
+
+describe("public regions in the printed report", () => {
+  it("includes the coarse location an account or platform states, never geotags or street addresses", () => {
+    const regions = publicProfileRegions([
+      { id: "li", label: "LinkedIn", kind: "profile", evidence: "published", source: "Apify", detail: "", url: "https://www.linkedin.com/in/jane",
+        locationSignals: [{ kind: "profile_location", value: "Bandung, Jawa Barat", source: "LinkedIn (lokasi profil)" }, { kind: "geotag", value: "Pantai Kuta, Bali", count: 2, source: "Instagram (geotag posting)" }] },
+      { id: "x", label: "X", kind: "profile", evidence: "candidate", source: "Maigret", detail: "", url: "https://x.com/jane",
+        locationSignals: [{ kind: "profile_location", value: "Jl. Mawar No. 7, Malang", source: "X (lokasi profil)" }, { kind: "platform_country", value: "Indonesia", source: "Instagram (About)" }] },
+    ]);
+    expect(regions.map(r => r.value)).toEqual(["Bandung, Jawa Barat", "Indonesia"]);
+    expect(regions[0]!.sources).toEqual(["LinkedIn (lokasi profil)"]);
+  });
+});
+
+describe("assessment printed in the report", () => {
+  it("re-scores a report assessed under an older version, so removed factors never reappear", () => {
+    const report = sample();
+    const current = assessIdentityTrust(report);
+    report.trust = { ...current, version: "trust-v5", factors: [...current.factors, { key: "abuse_reports", label: "Laporan penyalahgunaan", weight: 25, rule: "", score: 100, detail: "" }] } as unknown as TrustAssessment;
+    const printed = trustForPrint(report)!;
+    expect(printed.version).toBe("trust-v6");
+    expect(printed.factors.map(f => f.label)).not.toContain("Laporan penyalahgunaan");
+  });
+  it("prints a current assessment as stored and nothing for a report that was never assessed", () => {
+    const report = sample();
+    report.trust = assessIdentityTrust(report);
+    expect(trustForPrint(report)).toBe(report.trust);
+    expect(trustForPrint({ ...report, trust: undefined, abuse: undefined })).toBeNull();
   });
 });

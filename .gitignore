@@ -4,6 +4,7 @@ node_modules/
 
 # Next.js build & caches
 .next/
+.next-dev/
 out/
 build/
 .turbo/

@@ -42,7 +42,7 @@ hanya cocok pada username tetap ditampilkan, dengan peringatan bahwa akun itu bi
   "Hubungan Antar Temuan" di PDF. (Diubah 2026-12-06; sebelumnya dialog cetak browser.)
 - Laporan dibuat sepenuhnya di browser. Data tidak dikirim ulang ke server dan tidak disimpan permanen; menutup tab
   menghapusnya.
-- Laporan lama tanpa indeks risiko (sebelum trust-v5) dinilai ulang dengan aturan terbaru saat laporan dibuka.
+- Laporan yang dinilai dengan versi aturan lama (sebelum trust-v6) dinilai ulang dengan aturan terbaru saat laporan dibuka, sehingga faktor yang sudah dihapus tidak tercetak.
 
 ### Isi laporan
 

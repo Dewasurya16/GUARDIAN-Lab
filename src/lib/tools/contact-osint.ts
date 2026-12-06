@@ -7,6 +7,33 @@ import { addObservation } from "@/features/identity-osint/graph-evidence";
 import { getDomain } from "tldts";
 import { canonicalAccountUrl } from "./identity-merge";
 import { publicLink } from "./username-engine";
+import { fetchWithRetry } from "@/lib/http/network-retry";
+
+type MxRecord = { exchange: string; priority: number };
+/** DNS failures that mean the resolver could not be asked, not that the domain has no MX record. */
+const DNS_UNREACHABLE = new Set(["ECONNREFUSED", "ECONNRESET", "ETIMEOUT", "ETIMEDOUT", "ESERVFAIL", "EREFUSED", "EAI_AGAIN"]);
+
+/** Public resolvers (`DNS_FALLBACK_SERVERS`, default Cloudflare and Google) for when the system resolver is unreachable. */
+async function publicResolveMx(domain: string): Promise<MxRecord[]> {
+  const resolver = new dns.Resolver({ timeout: 2000, tries: 2 });
+  resolver.setServers((process.env.DNS_FALLBACK_SERVERS ?? "1.1.1.1,8.8.8.8").split(",").map(s => s.trim()).filter(Boolean));
+  return resolver.resolveMx(domain);
+}
+
+/**
+ * MX lookup through the system resolver, then public resolvers when the system resolver cannot be reached.
+ * Measured on a Windows development machine (2026-12-06): Node's resolver used 127.0.0.1, where nothing listened,
+ * so every MX check failed with ECONNREFUSED although the OS resolver worked. Only the email domain is sent.
+ */
+export async function resolveMxWithFallback(domain: string, resolvers: { system?: (domain: string) => Promise<MxRecord[]>; fallback?: (domain: string) => Promise<MxRecord[]> } = {}): Promise<MxRecord[]> {
+  try {
+    return await (resolvers.system ?? dns.resolveMx)(domain);
+  } catch (error) {
+    const code = error && typeof error === "object" && "code" in error ? String(error.code) : "";
+    if (!DNS_UNREACHABLE.has(code)) throw error;
+    return (resolvers.fallback ?? publicResolveMx)(domain);
+  }
+}
 
 export interface ContactLookupOptions {
   signal?: AbortSignal;
@@ -91,9 +118,12 @@ export function extractContactsFromHtml(html: string, pageUrl: string, options: 
   const host = new URL(pageUrl).hostname;
   const site = getDomain(host) ?? host;
   const entries: ContactText[] = [];
-  for (const m of body.matchAll(/href\s*=\s*["']mailto:([^"'?#]{3,254})/gi)) entries.push({ field: "tautan email di halaman profil", text: safeDecode(m[1]!) });
-  for (const m of body.matchAll(/href\s*=\s*["']tel:([^"']{5,40})/gi)) entries.push({ field: "tautan telepon di halaman profil", text: safeDecode(m[1]!) });
-  const visible = htmlText(body.replace(/<(head|script|style|noscript|svg|footer|nav)\b[^>]*>[\s\S]*?<\/\1>/gi, " "));
+  // Site chrome (head, footer, nav…) carries the site's own contacts, e.g. a company phone in every page footer:
+  // drop it before reading links as well as text, so only the profile content counts.
+  const content = body.replace(/<(head|script|style|noscript|svg|footer|nav)\b[^>]*>[\s\S]*?<\/\1>/gi, " ");
+  for (const m of content.matchAll(/href\s*=\s*["']mailto:([^"'?#]{3,254})/gi)) entries.push({ field: "tautan email di halaman profil", text: safeDecode(m[1]!) });
+  for (const m of content.matchAll(/href\s*=\s*["']tel:([^"']{5,40})/gi)) entries.push({ field: "tautan telepon di halaman profil", text: safeDecode(m[1]!) });
+  const visible = htmlText(content);
   for (const m of visible.match(/[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.[\p{L}]{2,}/gu) ?? []) entries.push({ field: "teks halaman profil", text: m });
   for (const m of visible.matchAll(/\b(?:whats\s?app|wa|hp|telp|telepon|phone|tel|call|contact|kontak|hubungi)\b\s*[:.]?\s*(\+?\d[\d\s().-]{6,18}\d)/gi)) entries.push({ field: "teks halaman profil", text: m[1]! });
   const contacts = extractPublishedContacts(entries, pageUrl, { ...options, limit: 50 })
@@ -132,7 +162,8 @@ export function profileNode(report: IdentityReport, url: string, node: Omit<Iden
 }
 
 async function getJson(fetchImpl: typeof fetch, url: string, signal: AbortSignal, headers: Record<string, string> = {}): Promise<{ status: number; json?: unknown }> {
-  const response = await fetchImpl(url, { headers: { Accept: "application/json", "User-Agent": "GUARDIAN-Lab contact-review", ...headers }, redirect: "error", cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]) });
+  // A reset connection is tried again within the same 8 s budget; an HTTP answer never is.
+  const response = await fetchWithRetry(fetchImpl, url, { headers: { Accept: "application/json", "User-Agent": "GUARDIAN-Lab contact-review", ...headers }, redirect: "error", cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]) }, { attempts: 3, baseDelayMs: 200 });
   if (!response.ok) { await response.body?.cancel(); return { status: response.status }; }
   const text = await response.text();
   if (text.length > 500_000) throw new Error("Response too large");
@@ -158,13 +189,21 @@ export async function expandEmail(report: IdentityReport, emailNodeId: string, e
     addEdge(report, emailNodeId, domainId, "domain email", "metadata");
     try {
       let timer: ReturnType<typeof setTimeout> | undefined;
-      const records = await Promise.race([(options.resolveMx ?? dns.resolveMx)(domain), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("timeout")), 5000); })]).finally(() => clearTimeout(timer));
+      const records = await Promise.race([(options.resolveMx ?? resolveMxWithFallback)(domain), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("timeout")), 5000); })]).finally(() => clearTimeout(timer));
       const node = report.nodes.find(n => n.id === domainId)!;
+      // RFC 7505 Null MX: a single record with an empty/"." exchange says the domain accepts no email at all.
+      const nullMx = records.length === 1 && ["", "."].includes(records[0]!.exchange.trim());
       const hosts = [...records].sort((a, b) => a.priority - b.priority).slice(0, 3).map(r => r.exchange);
-      node.detail = records.length ? `Domain ${domain} memiliki ${records.length} record MX (${hosts.join(", ")}), sehingga dapat menerima email. Ini tidak membuktikan mailbox tertentu ada.` : `Domain ${domain} tidak memiliki record MX.`;
-      sources.push({ name: "DNS MX", status: records.length ? "ok" : "empty", message: "Record MX domain email diperiksa; keberadaan mailbox tidak diuji." });
+      node.detail = nullMx ? `Domain ${domain} tidak memiliki record MX yang dapat menerima email: domain memasang Null MX (RFC 7505), artinya menolak semua email.`
+        : records.length ? `Domain ${domain} memiliki ${records.length} record MX (${hosts.join(", ")}), sehingga dapat menerima email. Ini tidak membuktikan mailbox tertentu ada.`
+        : `Domain ${domain} tidak memiliki record MX.`;
+      sources.push({ name: "DNS MX", status: records.length && !nullMx ? "ok" : "empty", message: nullMx ? "Domain email memasang Null MX (RFC 7505) dan tidak menerima email." : "Record MX domain email diperiksa; keberadaan mailbox tidak diuji." });
     } catch (error) {
-      const missing = error && typeof error === "object" && "code" in error && ["ENOTFOUND", "ENODATA"].includes(String(error.code));
+      const code = error && typeof error === "object" && "code" in error ? String(error.code) : "";
+      const missing = ["ENOTFOUND", "ENODATA"].includes(code);
+      // Node throws (ENODATA / ENOTFOUND) instead of returning []: record the answer on the node, which the trust score reads.
+      if (missing) report.nodes.find(n => n.id === domainId)!.detail = code === "ENOTFOUND"
+        ? `Domain ${domain} tidak ditemukan di DNS, sehingga tidak memiliki record MX.` : `Domain ${domain} tidak memiliki record MX.`;
       sources.push({ name: "DNS MX", status: missing ? "empty" : "unavailable", message: missing ? "Domain email tidak memiliki record MX." : "Record MX belum dapat diperiksa (DNS atau waktu habis)." });
     }
   })();

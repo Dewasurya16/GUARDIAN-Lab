@@ -19,7 +19,8 @@ Di Linux, gunakan `.venv-maigret/bin/python`. Aplikasi mendeteksi environment in
 
 - Masukkan username persis. Username numerik dapat dipilih eksplisit melalui jenis `username`.
 - Maigret tidak mendukung email atau nomor telepon. Endpoint tetap mengenali kedua jenis input tersebut agar memberi pesan tidak didukung, tanpa mengubahnya menjadi username atau mengirimnya ke scanner.
-- Scan memakai database situs bawaan paket, maksimal 100 situs teratas, mengecualikan tag nsfw/dating, 10 koneksi paralel, timeout 6 detik per situs, tanpa retry, parsing profil, rekursi, AI, atau update database otomatis.
+- Scan memakai database situs bawaan paket, maksimal 100 situs teratas, mengecualikan tag nsfw/dating, 10 koneksi paralel, timeout 6 detik per situs, 1 kali ulang untuk pemeriksaan yang gagal sementara, tanpa parsing profil, rekursi, AI, atau update database otomatis.
+  Ulang 1 kali dipilih dari pengukuran 2026-12-06 (username `apify`, jaringan pengembangan yang mereset sebagian koneksi baru): tanpa ulang 37 dari 100 situs "Unknown" (30 dtk); 1 kali ulang 23 (32–35 dtk); 2 kali ulang 22 (44 dtk).
 - Status `Claimed` menjadi kandidat graph, bukan bukti identitas pemilik. `Available` tidak menjadi temuan. `Unknown` menyebabkan status parsial; `Illegal` menunjukkan username tidak berlaku pada situs itu. Hasil bisa false positive dan perlu diverifikasi.
 - Bridge Python hanya mengembalikan nama situs, URL dan status; halaman mentah serta data kontak tidak diteruskan atau disimpan. Tidak ada berkas laporan yang dibuat.
 - Node menjalankan interpreter dengan argumen terpisah dan `shell: false`; input bukan perintah shell. Scanner menerima lingkungan proses terbatas tanpa kredensial Supabase atau key aplikasi. URL hasil hanya ditampilkan, tidak di-fetch oleh adapter Node.

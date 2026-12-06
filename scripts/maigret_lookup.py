@@ -20,7 +20,7 @@ async def lookup(username):
     results = await asyncio.wait_for(maigret.search(
         username=username, site_dict=sites, logger=logging.getLogger("maigret"),
         timeout=6, is_parsing_enabled=False, is_enrich_enabled=False, max_connections=10,
-        no_progressbar=True, retries=0, dns_resolver="threaded",
+        no_progressbar=True, retries=1, dns_resolver="threaded",
     ), timeout=100)
     findings = []
     for name, result in results.items():

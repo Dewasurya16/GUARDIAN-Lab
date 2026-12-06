@@ -47,10 +47,20 @@ interface EmailReportButtonProps {
   secondaryClassName?: string;
   label?: string;
   variant?: keyof typeof HINT_TONE;
+  /** `"stacked"` places the disclosure hint below the button; `"inline"` aligns it beside the button on wide toolbars. */
+  layout?: "stacked" | "inline";
 }
 
 /** Sends a report the analyst is looking at to their own account address, never to a typed address. */
-export function EmailReportButton({ kind, source, className, secondaryClassName, label, variant = "app" }: EmailReportButtonProps) {
+export function EmailReportButton({
+  kind,
+  source,
+  className,
+  secondaryClassName,
+  label,
+  variant = "app",
+  layout = "stacked",
+}: EmailReportButtonProps) {
   const policy = REPORT_KIND_POLICY[kind];
   const [sending, setSending] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -102,7 +112,7 @@ export function EmailReportButton({ kind, source, className, secondaryClassName,
       <div
         role="group"
         aria-labelledby={`${hintId}-confirm`}
-        className="flex max-w-xs flex-col gap-2"
+        className="flex max-w-xs flex-col items-start gap-2"
         onKeyDown={(event) => {
           if (event.key === "Escape") cancel();
         }}
@@ -122,8 +132,33 @@ export function EmailReportButton({ kind, source, className, secondaryClassName,
     );
   }
 
+  if (layout === "inline") {
+    return (
+      <div className="flex flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:gap-3 xl:flex-row-reverse">
+        <button
+          ref={triggerRef}
+          type="button"
+          onClick={() => (policy.sensitive ? setConfirming(true) : void send())}
+          disabled={sending}
+          aria-describedby={hintId}
+          className={`shrink-0 ${className}`}
+        >
+          {sending ? <ButtonSpinner /> : null}
+          <span>{sending ? "Mengirim..." : label ?? "Kirim ke Email Saya"}</span>
+        </button>
+        <p
+          id={hintId}
+          aria-live="polite"
+          className={`max-w-[15.5rem] text-[11px] leading-snug xl:text-right ${status ? tones[status.tone] : tones.idle}`}
+        >
+          {status?.text ?? idleHint}
+        </p>
+      </div>
+    );
+  }
+
   return (
-    <div className="flex max-w-xs flex-col gap-1">
+    <div className="flex max-w-xs flex-col items-start gap-1">
       <button
         ref={triggerRef}
         type="button"

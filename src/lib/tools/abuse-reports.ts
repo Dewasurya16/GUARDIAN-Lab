@@ -3,6 +3,8 @@ import { z } from "zod";
 import type { AbuseHit, IdentityReport, IdentitySource } from "@/features/identity-osint/types";
 import { queryHuntSource, type HuntSourceDeps } from "./hunt-sources";
 import { normalizeIndicator } from "./apt-indicator";
+import { isInternalEmailDomain } from "./contact-osint";
+import { fetchWithRetry } from "@/lib/http/network-retry";
 
 export interface AbuseCheckOptions {
   signal?: AbortSignal;
@@ -24,13 +26,18 @@ const sfsSchema = z.object({ success: z.coerce.number(), username: sfsList.optio
 
 interface Subject { nodeId: string; value: string }
 
-/** Collect what can be checked: the input username and every email in the graph (input or pivot). */
-function subjects(report: IdentityReport) {
+/**
+ * Collect what can be checked: the input username and every email in the graph (input or pivot).
+ * Emails of internal domains (built-in internal TLDs and INTERNAL_DOMAINS) never leave the server, not even hashed.
+ */
+function subjects(report: IdentityReport, env: Record<string, string | undefined>) {
   const username = report.kind === "username" ? { nodeId: "target", value: report.target } : undefined;
-  const emails: Subject[] = [];
-  if (report.kind === "email") emails.push({ nodeId: "target", value: report.target });
-  for (const node of report.nodes) if (node.kind === "email" && !emails.some(e => e.value === node.label)) emails.push({ nodeId: node.id, value: node.label });
-  return { username, emails: emails.slice(0, MAX_EMAILS) };
+  const internalDomains = (env.INTERNAL_DOMAINS ?? "").split(",");
+  const all: Subject[] = [];
+  if (report.kind === "email") all.push({ nodeId: "target", value: report.target });
+  for (const node of report.nodes) if (node.kind === "email" && !all.some(e => e.value === node.label)) all.push({ nodeId: node.id, value: node.label });
+  const isInternal = (email: Subject) => isInternalEmailDomain(email.value.split("@")[1] ?? "", internalDomains);
+  return { username, emails: all.filter(e => !isInternal(e)).slice(0, MAX_EMAILS), internal: all.filter(isInternal).length };
 }
 
 function addHitToGraph(report: IdentityReport, hit: AbuseHit, checkedAt: string) {
@@ -50,7 +57,8 @@ async function stopForumSpam(username: Subject | undefined, emails: Subject[], o
   if (username) params.append("username[]", username.value);
   for (const hash of hashes.keys()) params.append("emailhash[]", hash);
   try {
-    const response = await (options.fetchImpl ?? fetch)(`https://api.stopforumspam.org/api?json&${params}`, { headers: { Accept: "application/json", "User-Agent": "GUARDIAN-Lab abuse-review" }, redirect: "error", cache: "no-store", signal: AbortSignal.any([AbortSignal.timeout(8000), ...(options.signal ? [options.signal] : [])]) });
+    // A reset connection is tried again (GET, idempotent); an HTTP answer never is.
+    const response = await fetchWithRetry(options.fetchImpl ?? fetch, `https://api.stopforumspam.org/api?json&${params}`, { headers: { Accept: "application/json", "User-Agent": "GUARDIAN-Lab abuse-review" }, redirect: "error", cache: "no-store", signal: AbortSignal.any([AbortSignal.timeout(8000), ...(options.signal ? [options.signal] : [])]) }, { attempts: 3, baseDelayMs: 200 });
     if (!response.ok) { await response.body?.cancel(); return { source: { name, status: response.status === 429 ? "limited" : "unavailable", message: `StopForumSpam mengembalikan HTTP ${response.status}; ini bukan hasil bersih.` }, hits: [], checked: 0 }; }
     const body = sfsSchema.parse(JSON.parse((await response.text()).slice(0, 200_000)));
     if (body.success !== 1) throw new Error("SFS error");
@@ -113,12 +121,16 @@ async function domainReports(emails: Subject[], report: IdentityReport, options:
  */
 export async function checkAbuseReports(report: IdentityReport, options: AbuseCheckOptions = {}): Promise<IdentityReport> {
   const checkedAt = new Date(options.now ?? Date.now()).toISOString();
-  const { username, emails } = subjects(report);
+  const { username, emails, internal } = subjects(report, options.env ?? process.env);
   const [sfs, domain] = await Promise.all([stopForumSpam(username, emails, options), domainReports(emails, report, options)]);
   const hits = [...sfs.hits, ...domain.hits];
   for (const hit of hits) addHitToGraph(report, hit, checkedAt);
-  report.abuse = { checked: sfs.checked + domain.checked, hits };
+  // StopForumSpam is the only source that checks the username/email itself: when it had something to check
+  // and failed, a domain-only answer must not read as a clean record.
+  const sfsFailed = (!!username || emails.length > 0) && !sfs.checked;
+  report.abuse = { checked: sfs.checked + domain.checked, hits, ...(sfsFailed ? { incomplete: true } : {}) };
   report.sources.push(sfs.source, ...domain.sources);
+  if (internal) report.sources.push({ name: "Laporan penyalahgunaan (email internal)", status: "blocked", message: `${internal} email domain internal tidak dikirim ke basis data laporan publik.` });
   const hasPhone = report.kind === "phone" || report.nodes.some(n => n.kind === "phone_info" && n.evidence !== "metadata");
   if (hasPhone) {
     report.sources.push({ name: "Laporan nomor telepon", status: "unavailable", message: "Tidak ada basis data laporan nomor telepon yang dapat diperiksa otomatis. Periksa manual di cekrekening.id (Kominfo)." });

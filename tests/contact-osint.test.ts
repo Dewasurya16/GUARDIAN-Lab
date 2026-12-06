@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { IdentityReport } from "@/features/identity-osint/types";
-import { extractPublishedContacts, mergeSources, phoneMetadata } from "@/lib/tools/contact-osint";
+import { extractPublishedContacts, mergeSources, phoneMetadata, resolveMxWithFallback } from "@/lib/tools/contact-osint";
 import { pivotPublishedContacts } from "@/lib/tools/identity-pivot";
 import { lookupIdentity } from "@/lib/tools/identity-osint";
 import { enrichAccountActivity } from "@/lib/tools/account-activity";
@@ -68,6 +68,31 @@ describe("email and phone lookups", () => {
     const fetchImpl = api({ gravatar: () => new Response(null, { status: 429 }), github: () => new Response(null, { status: 403 }) });
     const report = await lookupIdentity({ target: "a@example.com" }, { fetchImpl, resolveMx: async () => [] });
     expect(report.sources.filter(s => s.name !== "DNS MX").every(s => s.status === "limited")).toBe(true);
+  });
+  it("retries Gravatar and GitHub when the first connection to each is reset", async () => {
+    const reset = () => Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNRESET" } });
+    const handlers = api({ gravatar: () => new Response(null, { status: 404 }), github: () => jsonResponse({ total_count: 0, items: [] }) });
+    const seen = new Set<string>();
+    const fetchImpl = vi.fn(async (input: string | URL | Request) => {
+      const host = new URL(String(input)).hostname;
+      if (!seen.has(host)) { seen.add(host); throw reset(); }
+      return handlers(input);
+    });
+    const report = await lookupIdentity({ target: "a@example.com" }, { fetchImpl: fetchImpl as unknown as typeof fetch, resolveMx: async () => [] });
+    expect(report.sources.filter(s => s.name === "Gravatar" || s.name === "GitHub (email publik)").map(s => [s.name, s.status]))
+      .toEqual(expect.arrayContaining([["Gravatar", "empty"], ["GitHub (email publik)", "empty"]]));
+  });
+  it("asks public DNS servers for MX records only when the system resolver cannot be reached", async () => {
+    const records = [{ exchange: "mx.example.com", priority: 10 }];
+    const refused = Object.assign(new Error("queryMx ECONNREFUSED example.com"), { code: "ECONNREFUSED" });
+    const fallback = vi.fn(async () => records);
+    await expect(resolveMxWithFallback("example.com", { system: async () => { throw refused; }, fallback })).resolves.toEqual(records);
+    expect(fallback).toHaveBeenCalledWith("example.com");
+    // "No MX record" is an answer, not a failure: it is never asked again elsewhere.
+    const noData = Object.assign(new Error("queryMx ENODATA example.com"), { code: "ENODATA" });
+    const unused = vi.fn(async () => records);
+    await expect(resolveMxWithFallback("example.com", { system: async () => { throw noData; }, fallback: unused })).rejects.toBe(noData);
+    expect(unused).not.toHaveBeenCalled();
   });
   it("describes phone numbers offline without any network request", async () => {
     const fetchImpl = vi.fn();

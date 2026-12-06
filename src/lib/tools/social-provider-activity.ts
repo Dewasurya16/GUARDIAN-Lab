@@ -3,11 +3,12 @@ import type { AccountActivity, IdentityNode } from "@/features/identity-osint/ty
 import { summarizeAccountActivity } from "./account-metrics";
 import { canonicalAccountUrl } from "./identity-merge";
 import { extractPublishedContacts } from "./contact-osint";
-import type { PublishedContact } from "@/features/identity-osint/types";
+import { isNetworkError, pause } from "@/lib/http/network-retry";
+import type { NodeLocationSignal, PublishedContact } from "@/features/identity-osint/types";
 
 export interface SocialProviderConfig { apifyToken?: string; twitterApiKey?: string; apifyMaxChargeUsd?: number }
 export interface SocialAccount { platform:"instagram"|"x"; handle:string; profileUrl:string }
-export interface SocialProviderResult { status:"available"|"empty"|"unverified"; activity?:AccountActivity; contacts?:PublishedContact[]; diagnostic:NonNullable<IdentityNode["activityStatus"]> }
+export interface SocialProviderResult { status:"available"|"empty"|"unverified"; activity?:AccountActivity; contacts?:PublishedContact[]; location?:NodeLocationSignal[]; diagnostic:NonNullable<IdentityNode["activityStatus"]> }
 interface Options { signal:AbortSignal; now:number; config:SocialProviderConfig; fetchImpl?:typeof fetch; cache?:boolean }
 const count=z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const id=z.string().regex(/^[A-Za-z0-9]{1,80}$/);
@@ -48,7 +49,12 @@ function jsonApi(fetchImpl:typeof fetch,host:"api.apify.com"|"api.twitterapi.io"
   return async(path:string,signal:AbortSignal,body?:object):Promise<unknown>=>{
     const url=new URL(path,`https://${host}`);
     if(url.origin!==`https://${host}` || url.username || url.password) throw new ProviderFailure("invalid");
-    const response=await fetchImpl(url.href,{method:body?"POST":"GET",headers:{Accept:"application/json",...headers,...(body?{"Content-Type":"application/json"}:{})},body:body?JSON.stringify(body):undefined,signal,redirect:"error",cache:"no-store"});
+    // A connection reset is retried: reads up to 3 attempts, a POST (run start/abort) at most twice.
+    let response:Response;
+    for(let attempt=1;;attempt++) {
+      try {response=await fetchImpl(url.href,{method:body?"POST":"GET",headers:{Accept:"application/json",...headers,...(body?{"Content-Type":"application/json"}:{})},body:body?JSON.stringify(body):undefined,signal,redirect:"error",cache:"no-store"});break;}
+      catch(error) {if(attempt>=(body?2:3)||!isNetworkError(error)||signal.aborted)throw error;await pause(300*attempt,signal);}
+    }
     if(!response.ok) {await response.body?.cancel();throw new ProviderFailure([401,403].includes(response.status)?"auth":[402,429].includes(response.status)?"quota":"transport");}
     return boundedJson(response);
   };
@@ -65,7 +71,7 @@ async function twitterActivity(account:SocialAccount,options:Options):Promise<So
   }
   const unavailable=z.object({unavailable:z.boolean().optional()}).parse(raw.data);
   if(unavailable.unavailable) return {status:"unverified",diagnostic:{provider,status:"limited",message:"Akun X tidak tersedia atau dibatasi; tidak disimpulkan sebagai akun bot atau profil kosong."}};
-  const user=z.object({id:z.string().regex(/^\d{1,40}$/),userName:z.string(),createdAt:z.string().nullable().optional(),statusesCount:count.nullable().optional(),protected:z.boolean().optional(),description:z.string().max(5000).nullable().optional()}).parse(raw.data);
+  const user=z.object({id:z.string().regex(/^\d{1,40}$/),userName:z.string(),createdAt:z.string().nullable().optional(),statusesCount:count.nullable().optional(),protected:z.boolean().optional(),description:z.string().max(5000).nullable().optional(),location:z.string().max(500).nullable().optional().catch(null)}).parse(raw.data);
   if(user.userName.toLowerCase()!==account.handle.toLowerCase()) throw new ProviderFailure("invalid");
   const timestamps=new Map<string,string>(),contents=new Map<string,string|undefined>();let cursor="",partial=false;
   const cursors=new Set<string>();
@@ -81,7 +87,8 @@ async function twitterActivity(account:SocialAccount,options:Options):Promise<So
     }catch{partial=true;}
   }
   const activity=summarizeAccountActivity({source:provider,sourceUrl:account.profileUrl,createdAt:user.createdAt,totalPosts:user.statusesCount,timestamps:[...timestamps.values()],posts:[...timestamps].map(([id,timestamp])=>({timestamp,text:contents.get(id)})),limitations:["Maksimal 3 halaman (60 tweet) dari akun yang sama, termasuk balasan; retweet dan ID duplikat dikecualikan. Total statusesCount mengikuti definisi X dan tidak sama dengan ukuran sampel.",...(user.protected?["Akun privat; tidak mengambil tweet yang dilindungi."]:[]),...(partial?["Pengambilan tweet hanya parsial atau belum tersedia (kuota, akses, respons atau koneksi)."]:[])]},options.now);
-  return {status:"available",activity,contacts:extractPublishedContacts([{field:"bio X",text:user.description}],account.profileUrl),diagnostic:{provider,status:partial||user.protected?"limited":"ok",message:partial?"Profil X tersedia; sampel tweet parsial atau gagal diambil.":user.protected?"Profil X privat; riwayat posting tidak diambil.":"Metrik profil dan sampel tweet X diperoleh melalui TwitterAPI.io."}};
+  const place=user.location?.replace(/\s+/g," ").trim().slice(0,120);
+  return {status:"available",activity,contacts:extractPublishedContacts([{field:"bio X",text:user.description}],account.profileUrl),location:place?[{kind:"profile_location",value:place,source:"X (lokasi profil)"}]:[],diagnostic:{provider,status:partial||user.protected?"limited":"ok",message:partial?"Profil X tersedia; sampel tweet parsial atau gagal diambil.":user.protected?"Profil X privat; riwayat posting tidak diambil.":"Metrik profil dan sampel tweet X diperoleh melalui TwitterAPI.io."}};
 }
 
 async function runActor(actor:"apify~instagram-profile-scraper"|"apify~instagram-post-scraper",input:object,limit:number,options:Options) {
@@ -93,14 +100,41 @@ async function runActor(actor:"apify~instagram-profile-scraper"|"apify~instagram
     if(!Number.isFinite(charge)||charge<=0||charge>1)throw new ProviderFailure("invalid");
     const params=new URLSearchParams({timeout:"45",maxTotalChargeUsd:String(charge),maxItems:String(limit),restartOnError:"false"});
     let run=runSchema.parse(await request(`/v2/actors/${actor}/runs?${params}`,input)).data;
-    runId=run.id;active=!["SUCCEEDED","FAILED","TIMED_OUT","ABORTED"].includes(run.status);
-    if(active) {run=runSchema.parse(await request(`/v2/actor-runs/${runId}?waitForFinish=40`,undefined,43000)).data;active=!["SUCCEEDED","FAILED","TIMED_OUT","ABORTED"].includes(run.status);}
-    if(!["SUCCEEDED","TIMED_OUT"].includes(run.status)||!run.defaultDatasetId)throw new ProviderFailure("transport");
+    // Apify spells the timeout status "TIMED-OUT"; a timed-out run still holds partial items.
+    const ended=(status:string)=>["SUCCEEDED","FAILED","TIMED-OUT","ABORTED"].includes(status);
+    runId=run.id;active=!ended(run.status);
+    // Short polls within the same ~43 s budget: some networks reset a connection that stays silent for long.
+    const until=Date.now()+43000;
+    for(let poll=0;active&&poll<6&&Date.now()<until;poll++) {
+      const wait=Math.max(1,Math.min(10,Math.floor((until-Date.now())/1000)));
+      run=runSchema.parse(await request(`/v2/actor-runs/${runId}?waitForFinish=${wait}`,undefined,(wait+3)*1000)).data;active=!ended(run.status);
+    }
+    if(!["SUCCEEDED","TIMED-OUT"].includes(run.status)||!run.defaultDatasetId)throw new ProviderFailure("transport");
     const items=z.array(z.unknown()).max(limit).parse(await request(`/v2/datasets/${run.defaultDatasetId}/items?clean=true&format=json&limit=${limit}`));
     return {items,partial:run.status!=="SUCCEEDED"};
   } finally {
     if(runId&&active) await api(`/v2/actor-runs/${runId}/abort`,AbortSignal.timeout(2000),{}).catch(()=>undefined);
   }
+}
+
+/** businessAddress is an object on current Actor builds and a JSON string on older ones; only the city is read. */
+const businessAddress=z.preprocess(value=>{if(typeof value!=="string")return value;try{return JSON.parse(value);}catch{return null;}},z.object({city_name:z.string().max(100).nullable().optional()}).passthrough().nullable().optional()).catch(null);
+
+/**
+ * Location the Instagram account publishes: the country Instagram shows under "About this account", the city of a
+ * business address (street, postal code and coordinates are dropped: a home business lists a home) and the place
+ * tags on the owner's own non-pinned posts, counted per tag. The ten most-used tags are kept.
+ */
+function instagramLocation(country:string|null|undefined,address:z.infer<typeof businessAddress>,tags:Map<string,string>):NodeLocationSignal[] {
+  const out:NodeLocationSignal[]=[];
+  const about=country?.replace(/\s+/g," ").trim().slice(0,100);
+  if(about)out.push({kind:"platform_country",value:about,source:"Instagram (About)"});
+  const city=address?.city_name?.replace(/\s+/g," ").trim().slice(0,100);
+  if(city)out.push({kind:"business_address",value:city,city,source:"Instagram (alamat bisnis)"});
+  const counts=new Map<string,number>();
+  for(const tag of tags.values())counts.set(tag,(counts.get(tag)??0)+1);
+  for(const [value,count] of [...counts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,10))out.push({kind:"geotag",value,count,source:"Instagram (geotag posting)"});
+  return out;
 }
 
 async function instagramActivity(account:SocialAccount,options:Options):Promise<SocialProviderResult> {
@@ -117,17 +151,18 @@ async function instagramActivity(account:SocialAccount,options:Options):Promise<
   });
   if(absent) return {status:"empty",diagnostic:{provider,status:"not_found",message:"Apify menyatakan profil Instagram tidak ditemukan."}};
   const text=z.string().max(5000).nullable().optional();
-  const schema=z.object({id:z.string(),username:z.string(),postsCount:count.nullable().optional(),private:z.boolean().optional(),biography:text,businessEmail:text,publicEmail:text,businessPhoneNumber:text,publicPhoneNumber:text,about:z.object({date_joined:z.string().nullable().optional(),date_joined_as_timestamp:z.number().nullable().optional()}).nullable().optional(),latestPosts:z.array(z.unknown()).max(100).optional()});
+  const schema=z.object({id:z.string(),username:z.string(),postsCount:count.nullable().optional(),private:z.boolean().optional(),biography:text,businessEmail:text,publicEmail:text,businessPhoneNumber:text,publicPhoneNumber:text,about:z.object({date_joined:z.string().nullable().optional(),date_joined_as_timestamp:z.number().nullable().optional(),country:z.string().max(100).nullable().optional().catch(null)}).nullable().optional(),businessAddress:businessAddress,latestPosts:z.array(z.unknown()).max(100).optional()});
   const profile=rows.map(row=>schema.safeParse(row)).find(result=>result.success&&result.data.username.toLowerCase()===account.handle.toLowerCase());
   if(!profile?.success)throw new ProviderFailure("invalid");
   const user=profile.data;
   const posts=postRun.status==="fulfilled"?postRun.value.items:[];
   const timestamps=new Map<string,string>(),contents=new Map<string,string|undefined>();
-  const postSchema=z.object({id:z.string(),ownerId:z.string().optional(),ownerUsername:z.string().optional(),timestamp:z.string().nullable().optional(),caption:z.string().max(100000).nullable().optional(),isPinned:z.boolean().optional()});
+  const postSchema=z.object({id:z.string(),ownerId:z.string().optional(),ownerUsername:z.string().optional(),timestamp:z.string().nullable().optional(),caption:z.string().max(100000).nullable().optional(),isPinned:z.boolean().optional(),locationName:z.string().max(200).nullable().optional().catch(null)});
+  const tags=new Map<string,string>();
   if(!user.private) for(const raw of [...(user.latestPosts??[]),...posts]) {
     const parsed=postSchema.safeParse(raw);if(!parsed.success)continue;
     const post=parsed.data;
-    if(!post.isPinned&&post.timestamp&&(post.ownerId===user.id||(!post.ownerId&&post.ownerUsername?.toLowerCase()===account.handle.toLowerCase()))){timestamps.set(post.id,post.timestamp);contents.set(post.id,post.caption??undefined);}
+    if(!post.isPinned&&post.timestamp&&(post.ownerId===user.id||(!post.ownerId&&post.ownerUsername?.toLowerCase()===account.handle.toLowerCase()))){timestamps.set(post.id,post.timestamp);contents.set(post.id,post.caption??undefined);const tag=post.locationName?.replace(/\s+/g," ").trim();if(tag)tags.set(post.id,tag.slice(0,120));}
   }
   const about=user.about;let createdAt:string|null=null;
   if(about?.date_joined_as_timestamp&&about.date_joined_as_timestamp>0&&about.date_joined_as_timestamp<253402300800)createdAt=new Date(about.date_joined_as_timestamp*1000).toISOString();
@@ -142,7 +177,7 @@ async function instagramActivity(account:SocialAccount,options:Options):Promise<
   ]},options.now);
   // Only extracted email/phone values leave the adapter; the raw biography does not.
   const contacts=extractPublishedContacts([{field:"bio Instagram",text:user.biography},{field:"email bisnis Instagram",text:user.businessEmail??user.publicEmail},{field:"telepon bisnis Instagram",text:user.businessPhoneNumber??user.publicPhoneNumber}],account.profileUrl);
-  return {status:"available",activity,contacts,diagnostic:{provider,status:partial||user.private||!activity.createdAt?"limited":"ok",message:user.private?"Profil Instagram privat; riwayat posting tidak diambil.":!activity.createdAt?"Metrik Instagram tersedia, tetapi tanggal bergabung belum tersedia; skor menunggu data cukup.":partial?"Metrik Instagram tersedia dengan sampel parsial.":"Profil, tanggal bergabung dan waktu posting Instagram diperoleh melalui Apify."}};
+  return {status:"available",activity,contacts,location:instagramLocation(user.about?.country,user.businessAddress,tags),diagnostic:{provider,status:partial||user.private||!activity.createdAt?"limited":"ok",message:user.private?"Profil Instagram privat; riwayat posting tidak diambil.":!activity.createdAt?"Metrik Instagram tersedia, tetapi tanggal bergabung belum tersedia; skor menunggu data cukup.":partial?"Metrik Instagram tersedia dengan sampel parsial.":"Profil, tanggal bergabung dan waktu posting Instagram diperoleh melalui Apify."}};
 }
 
 export async function fetchSocialProviderActivity(account:SocialAccount,options:Options):Promise<SocialProviderResult> {
