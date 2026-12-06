@@ -1,3 +1,5 @@
+import { EMAIL_LOGO_CONTENT_ID } from "./logo";
+
 const HTML_ESCAPES: Record<string, string> = {
   "&": "&amp;",
   "<": "&lt;",
@@ -42,10 +44,7 @@ export interface EmailLayoutInput {
   facts?: EmailFact[];
   action?: { label: string; url: string };
   footer?: string;
-  /**
-   * Public base URL of the app. When set, the header shows the logo PNG served from
-   * `/brand/guardians-mark-email.png`; without it the header falls back to the text wordmark.
-   */
+  /** Public base URL of the app, linked in the footer. The logo never depends on it (see ./logo). */
   appUrl?: string;
 }
 
@@ -56,109 +55,139 @@ export interface RenderedEmail {
 
 const DEFAULT_FOOTER = "Email ini dikirim otomatis oleh GUARDIANS SOC. Jangan teruskan ke pihak di luar tim.";
 const NO_REPLY = "Kotak masuk ini tidak dipantau, jadi balasan tidak akan terbaca.";
-const LOGO_PATH = "/brand/guardians-mark-email.png";
 
-// DESIGN.md tokens. Mail clients ignore CSS variables, so the hex values are written out.
-const NIGHT = "#0F1211";
-const INK = "#161817";
-const INK_RAISED = "#1F2321";
-const ON_DARK = "#F3F1EC";
-const ON_DARK_MUTED = "#B9B3A8";
-const STONE = "#5F6662";
-const HAIRLINE = "#E0E3DF";
+// DESIGN.md v3.0 tokens written inline because mail clients strip CSS variables and <style> blocks.
+const BACKDROP = "#ECEFE9";
 const CANVAS = "#F5F6F4";
+const ROW_TINT = "#F9FAF8";
 const SURFACE = "#FFFFFF";
+const CARD_BORDER = "#D8DDD7";
+const HAIRLINE = "#E0E3DF";
+const OBSIDIAN = "#141312";
+const OBSIDIAN_RAISED = "#1F1D1B";
+const LOGO_TILE = "#252220";
+const LOGO_TILE_BORDER = "#3B3530";
+const FOOTER_BG = "#181715";
+const FOOTER_RULE = "#2B2825";
+const INK = "#161817";
+const STONE = "#525955";
+const ON_DARK = "#F4F1EA";
+const ON_DARK_MUTED = "#B5AEA3";
+const ON_DARK_SUBTLE = "#8F887E";
 const FOREST = "#1E4635";
 const TERRACOTTA = "#B24F3F";
-const TERRACOTTA_SOFT = "#E8A397";
+const TERRACOTTA_SOFT = "#E4A195";
 
 const TONE_COLORS: Record<EmailTone, { fg: string; bg: string; border: string; dot: string }> = {
-  danger: { fg: "#FFD9D2", bg: "#4A1F19", border: "#7A3328", dot: "#F0705C" },
-  warn: { fg: "#F7E2B8", bg: "#3D2F14", border: "#6B5220", dot: "#E2A93B" },
-  safe: { fg: "#CDE8D3", bg: "#1C3324", border: "#2F5A3D", dot: "#5CC27E" },
-  info: { fg: "#E4DED3", bg: "#2A2723", border: "#4A443D", dot: "#B9B3A8" },
-};
-
-const BLOCK_STYLE: Record<NonNullable<EmailBlock["tone"]>, string> = {
-  normal: `color:${INK};font-size:15px;`,
-  muted: `color:${STONE};font-size:13px;`,
-  strong: `color:${INK};font-size:16px;font-weight:600;`,
+  danger: { fg: "#FFE0DA", bg: "#3B1A15", border: "#7A3429", dot: "#F27764" },
+  warn: { fg: "#F8E5BE", bg: "#342712", border: "#6E5220", dot: "#E4AF46" },
+  safe: { fg: "#D2ECDA", bg: "#172D20", border: "#2D5A3D", dot: "#65C987" },
+  info: { fg: "#E8E3D9", bg: "#272420", border: "#47413B", dot: "#B8B0A4" },
 };
 
 const FONT = "'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif";
 const MONO = "'SFMono-Regular',Consolas,'Liberation Mono',monospace";
 
-function paragraph(block: EmailBlock): string {
+function renderBlock(block: EmailBlock): string {
   const lines = escapeHtml(block.text).replace(/\r?\n/g, "<br>");
-  return `<p style="margin:0 0 14px;line-height:1.65;${BLOCK_STYLE[block.tone ?? "normal"]}">${lines}</p>`;
+  if (block.tone === "muted") {
+    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 18px;border:1px solid ${HAIRLINE};border-left:3px solid ${STONE};border-radius:6px;background:${CANVAS};"><tr><td style="padding:12px 15px;color:${STONE};font-size:13px;line-height:1.6;">${lines}</td></tr></table>`;
+  }
+  const style =
+    block.tone === "strong"
+      ? `color:${INK};font-size:16px;font-weight:600;line-height:1.55;`
+      : `color:${INK};font-size:15px;line-height:1.68;`;
+  return `<p style="margin:0 0 14px;${style}">${lines}</p>`;
 }
 
-function factsTable(facts: EmailFact[]): string {
+function factsTable(facts: EmailFact[], accentColor: string): string {
   const rows = facts
-    .map(
-      (fact, index) => `<tr>
-<td style="padding:11px 16px;${index > 0 ? `border-top:1px solid ${HAIRLINE};` : ""}color:${STONE};font-family:${MONO};font-size:11px;letter-spacing:0.12em;text-transform:uppercase;width:40%;vertical-align:top;">${escapeHtml(fact.label)}</td>
-<td style="padding:11px 16px;${index > 0 ? `border-top:1px solid ${HAIRLINE};` : ""}color:${INK};font-size:14px;font-weight:600;vertical-align:top;word-break:break-word;">${escapeHtml(fact.value)}</td>
-</tr>`,
-    )
+    .map((fact, index) => {
+      const bg = index % 2 === 1 ? ROW_TINT : SURFACE;
+      const topRule = index > 0 ? `border-top:1px solid ${HAIRLINE};` : "";
+      return `<tr>
+<td bgcolor="${bg}" style="background:${bg};padding:11px 16px;${topRule}color:${STONE};font-family:${MONO};font-size:11px;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;width:38%;vertical-align:top;">${escapeHtml(fact.label)}</td>
+<td bgcolor="${bg}" style="background:${bg};padding:11px 16px;${topRule}color:${INK};font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;vertical-align:top;word-break:break-word;">${escapeHtml(fact.value)}</td>
+</tr>`;
+    })
     .join("");
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 22px;border:1px solid ${HAIRLINE};border-left:3px solid ${TERRACOTTA};border-radius:8px;border-collapse:separate;background:${CANVAS};">${rows}</table>`;
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 22px;border:1px solid ${HAIRLINE};border-left:3px solid ${accentColor};border-radius:8px;border-collapse:separate;overflow:hidden;background:${SURFACE};">${rows}</table>`;
 }
 
 function badgeHtml(badge: NonNullable<EmailLayoutInput["badge"]>): string {
   const colors = TONE_COLORS[badge.tone];
-  return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:18px 0 0;"><tr><td style="padding:6px 12px;border-radius:999px;border:1px solid ${colors.border};background:${colors.bg};color:${colors.fg};font-family:${MONO};font-size:11px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;"><span style="color:${colors.dot};">&#9679;</span>&nbsp; ${escapeHtml(badge.text)}</td></tr></table>`;
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:16px 0 0;"><tr><td style="padding:6px 12px;border-radius:6px;border:1px solid ${colors.border};background:${colors.bg};color:${colors.fg};font-family:${MONO};font-size:11px;font-weight:700;letter-spacing:0.11em;text-transform:uppercase;"><span style="color:${colors.dot};">&#9679;</span>&nbsp; ${escapeHtml(badge.text)}</td></tr></table>`;
 }
 
-function brandHeader(appUrl: string | undefined): string {
-  const wordmark = `<td style="vertical-align:middle;color:${ON_DARK};font-size:15px;font-weight:800;letter-spacing:0.28em;">GUARDIANS</td>`;
-  const logo = appUrl
-    ? `<td width="40" style="vertical-align:middle;padding-right:12px;"><img src="${escapeHtml(appUrl + LOGO_PATH)}" width="32" height="32" alt="GUARDIANS" style="display:block;border:0;outline:none;width:32px;height:32px;"></td>`
-    : "";
+function brandHeader(): string {
+  // sendEmail attaches the PNG under this content ID whenever the HTML references it.
+  const logoTile = `<td width="42" valign="middle" style="padding-right:13px;"><table role="presentation" width="42" height="42" cellpadding="0" cellspacing="0" bgcolor="${LOGO_TILE}" style="width:42px;height:42px;background:${LOGO_TILE};border:1px solid ${LOGO_TILE_BORDER};border-radius:8px;"><tr><td align="center" valign="middle" style="padding:0;"><img src="cid:${EMAIL_LOGO_CONTENT_ID}" width="26" height="26" alt="GUARDIANS" style="display:block;border:0;outline:none;width:26px;height:26px;"></td></tr></table></td>`;
+  const wordmark = `<td valign="middle"><span style="display:block;color:${ON_DARK};font-size:16px;font-weight:800;letter-spacing:0.24em;line-height:1.1;white-space:nowrap;">GUARDIANS</span><span style="display:block;margin-top:4px;color:${ON_DARK_MUTED};font-family:${MONO};font-size:9.5px;letter-spacing:0.13em;text-transform:uppercase;">Security Operations Center</span></td>`;
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-<td><table role="presentation" cellpadding="0" cellspacing="0"><tr>${logo}${wordmark}</tr></table></td>
-<td align="right" style="vertical-align:middle;color:${ON_DARK_MUTED};font-family:${MONO};font-size:10px;letter-spacing:0.18em;text-transform:uppercase;">Security Operations</td>
+<td valign="middle" style="padding-bottom:18px;border-bottom:1px solid ${FOOTER_RULE};"><table role="presentation" cellpadding="0" cellspacing="0"><tr>${logoTile}${wordmark}</tr></table></td>
+<td align="right" valign="middle" style="padding-bottom:18px;padding-left:12px;border-bottom:1px solid ${FOOTER_RULE};color:${ON_DARK_SUBTLE};font-family:${MONO};font-size:10px;letter-spacing:0.14em;text-transform:uppercase;white-space:nowrap;">CSOC &middot; DFIR</td>
+</tr></table>`;
+}
+
+function footerBrandBar(siteHtml: string): string {
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+<td valign="middle" style="padding-bottom:14px;border-bottom:1px solid ${FOOTER_RULE};"><table role="presentation" cellpadding="0" cellspacing="0"><tr>
+<td width="24" valign="middle" style="padding-right:8px;"><img src="cid:${EMAIL_LOGO_CONTENT_ID}" width="18" height="18" alt="GUARDIANS" style="display:block;border:0;outline:none;width:18px;height:18px;"></td>
+<td valign="middle" style="color:${ON_DARK};font-family:${MONO};font-size:10.5px;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;white-space:nowrap;">GUARDIANS SOC</td>
+</tr></table></td>
+<td align="right" valign="middle" style="padding-bottom:14px;padding-left:12px;border-bottom:1px solid ${FOOTER_RULE};font-family:${MONO};font-size:10.5px;letter-spacing:0.08em;">${siteHtml}</td>
 </tr></table>`;
 }
 
 /**
- * One frame for every GUARDIANS email: table layout and inline styles only (mail clients drop <style> and
- * flexbox), a hidden preheader for the inbox preview, and a plain-text twin with the same content.
- * The dark hero carries the brand, eyebrow, heading and status; the white card carries the content.
+ * Shared editorial-architectural email frame for every GUARDIANS dispatch:
+ * table layout and inline styles only (mail clients drop <style> and flexbox),
+ * an inline `cid:` brand mark that renders offline/on localhost, and a plain-text twin.
  */
 export function renderEmail(input: EmailLayoutInput): RenderedEmail {
   const footer = input.footer ?? DEFAULT_FOOTER;
   const preheader = input.preheader ?? input.blocks[0]?.text ?? input.heading;
   const appUrl = input.appUrl?.replace(/\/+$/, "") || undefined;
+  const isAlert = input.badge?.tone === "danger" || input.badge?.tone === "warn";
+  const accentColor = isAlert ? TERRACOTTA : FOREST;
+  const ctaColor = input.badge?.tone === "danger" ? TERRACOTTA : FOREST;
+
   const eyebrow = input.eyebrow
-    ? `<p style="margin:28px 0 10px;color:${TERRACOTTA_SOFT};font-family:${MONO};font-size:11px;font-weight:700;letter-spacing:0.22em;text-transform:uppercase;">&#9632;&nbsp; ${escapeHtml(input.eyebrow)}</p>`
-    : `<p style="margin:28px 0 0;font-size:0;line-height:0;">&nbsp;</p>`;
+    ? `<p style="margin:22px 0 8px;color:${TERRACOTTA_SOFT};font-family:${MONO};font-size:11px;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;">&#9632;&nbsp; ${escapeHtml(input.eyebrow)}</p>`
+    : `<p style="margin:22px 0 0;font-size:0;line-height:0;">&nbsp;</p>`;
+
   const button = input.action
-    ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:10px 0 4px;"><tr><td style="border-radius:8px;background:${TERRACOTTA};"><a href="${escapeHtml(input.action.url)}" style="display:inline-block;padding:14px 24px;color:#FFFFFF;font-size:15px;font-weight:700;text-decoration:none;border-radius:8px;letter-spacing:0.02em;">${escapeHtml(input.action.label)}&nbsp;&nbsp;&rarr;</a></td></tr></table>
-<p style="margin:12px 0 0;color:${STONE};font-size:12px;line-height:1.5;word-break:break-all;">Tombol tidak berfungsi? Salin tautan ini: <span style="color:${FOREST};">${escapeHtml(input.action.url)}</span></p>`
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 4px;"><tr><td bgcolor="${ctaColor}" style="border-radius:6px;background:${ctaColor};"><a href="${escapeHtml(input.action.url)}" style="display:inline-block;padding:13px 24px;color:#FFFFFF;font-size:14.5px;font-weight:700;text-decoration:none;border-radius:6px;letter-spacing:0.02em;">${escapeHtml(input.action.label)}&nbsp;&nbsp;&rarr;</a></td></tr></table>
+<p style="margin:12px 0 0;color:${STONE};font-size:12px;line-height:1.55;word-break:break-all;">Tombol tidak berfungsi? Salin tautan ini: <span style="color:${FOREST};">${escapeHtml(input.action.url)}</span></p>`
     : "";
+
   const site = appUrl
     ? `<a href="${escapeHtml(appUrl)}" style="color:${TERRACOTTA_SOFT};text-decoration:none;">${escapeHtml(appUrl.replace(/^https?:\/\//, ""))}</a>`
-    : "GUARDIANS SOC";
+    : `<span style="color:${ON_DARK_SUBTLE};">Portal Internal</span>`;
 
   const html = `<!DOCTYPE html>
 <html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light"><title>${escapeHtml(input.heading)}</title></head>
-<body style="margin:0;padding:0;background:${NIGHT};font-family:${FONT};-webkit-text-size-adjust:100%;">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:${NIGHT};">${escapeHtml(preheader.slice(0, 140))}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${NIGHT}" style="background:${NIGHT};padding:32px 12px;"><tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;">
-<tr><td bgcolor="${INK}" style="background:${INK};background-image:linear-gradient(135deg,${INK} 0%,${INK_RAISED} 55%,#2A1A16 100%);padding:24px 32px 30px;border-radius:14px 14px 0 0;border-top:3px solid ${TERRACOTTA};">
-${brandHeader(appUrl)}
-${eyebrow}<h1 style="margin:0;color:${ON_DARK};font-size:26px;line-height:1.25;font-weight:700;letter-spacing:-0.015em;">${escapeHtml(input.heading)}</h1>
+<body style="margin:0;padding:0;background:${BACKDROP};font-family:${FONT};-webkit-text-size-adjust:100%;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:${BACKDROP};">${escapeHtml(preheader.slice(0, 140))}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${BACKDROP}" style="background:${BACKDROP};padding:32px 14px;"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;border:1px solid ${CARD_BORDER};border-radius:12px;border-collapse:separate;overflow:hidden;background:${SURFACE};">
+<tr><td style="padding:0;font-size:0;line-height:0;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+<td width="72%" height="4" bgcolor="${FOREST}" style="height:4px;font-size:0;line-height:0;background:${FOREST};border-radius:11px 0 0 0;">&nbsp;</td>
+<td width="28%" height="4" bgcolor="${TERRACOTTA}" style="height:4px;font-size:0;line-height:0;background:${TERRACOTTA};border-radius:0 11px 0 0;">&nbsp;</td>
+</tr></table>
+</td></tr>
+<tr><td bgcolor="${OBSIDIAN}" style="background:${OBSIDIAN};background-image:linear-gradient(145deg,${OBSIDIAN} 0%,${OBSIDIAN_RAISED} 68%,#261B18 100%);padding:24px 32px 28px;">
+${brandHeader()}
+${eyebrow}<h1 style="margin:0;color:${ON_DARK};font-size:24px;line-height:1.3;font-weight:700;letter-spacing:-0.015em;">${escapeHtml(input.heading)}</h1>
 ${input.badge ? badgeHtml(input.badge) : ""}
 </td></tr>
-<tr><td style="height:3px;font-size:0;line-height:0;background:${TERRACOTTA};background-image:linear-gradient(90deg,${TERRACOTTA} 0%,#D9826F 50%,${FOREST} 100%);">&nbsp;</td></tr>
-<tr><td bgcolor="${SURFACE}" style="background:${SURFACE};padding:32px 32px 30px;">
-${input.blocks.map(paragraph).join("")}${input.facts?.length ? factsTable(input.facts) : ""}${button}
+<tr><td bgcolor="${SURFACE}" style="background:${SURFACE};padding:30px 32px 28px;">
+${input.blocks.map(renderBlock).join("")}${input.facts?.length ? factsTable(input.facts, accentColor) : ""}${button}
 </td></tr>
-<tr><td bgcolor="${INK}" style="background:${INK};padding:22px 32px;border-radius:0 0 14px 14px;color:${ON_DARK_MUTED};font-size:12px;line-height:1.7;">
-${escapeHtml(footer)}<br>${escapeHtml(NO_REPLY)}
-<p style="margin:14px 0 0;padding-top:14px;border-top:1px solid #2E3330;font-family:${MONO};font-size:10px;letter-spacing:0.16em;text-transform:uppercase;color:#8C877E;">GUARDIANS Security Operations Center&nbsp;&middot;&nbsp;${site}</p>
+<tr><td bgcolor="${FOOTER_BG}" style="background:${FOOTER_BG};padding:22px 32px;border-radius:0 0 11px 11px;color:${ON_DARK_MUTED};font-size:12px;line-height:1.68;">
+${footerBrandBar(site)}
+<p style="margin:14px 0 0;color:${ON_DARK_MUTED};font-size:12px;line-height:1.65;">${escapeHtml(footer)}<br>${escapeHtml(NO_REPLY)}</p>
 </td></tr>
 </table></td></tr></table></body></html>`;
 

@@ -11,6 +11,7 @@ import {
 import { ScrollReveal3D } from "@/components/landing/scroll-reveal";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { LusionStageCanvas } from "@/components/three/lusion-stage-canvas";
+import { scrollFraction } from "@/components/three/scene-math";
 
 export interface LandingQueueNames {
   osint_phishing: string;
@@ -234,6 +235,12 @@ function ArchitecturalModuleCard({
   );
 }
 
+// Constant identity so React never re-applies it over the values the scroll effect writes.
+const HERO_PARALLAX_INITIAL_STYLE = {
+  transform: "translate3d(0, 0, 0)",
+  willChange: "transform, opacity",
+} as const;
+
 export function LusionGuardiansLanding({
   queueNames,
   initialMenuOpen = false,
@@ -246,8 +253,9 @@ export function LusionGuardiansLanding({
   const [paused3D, setPaused3D] = useState(false);
   const [activeAccent, setActiveAccent] = useState("#9e3d2f");
   const [pulseSignal, setPulseSignal] = useState(0);
-  const [scrollProgress, setScrollProgress] = useState(0);
-  const [scrollY, setScrollY] = useState(0);
+  const heroRef = useRef<HTMLDivElement | null>(null);
+  const progressRingRef = useRef<SVGRectElement | null>(null);
+  const progressLabelRef = useRef<HTMLSpanElement | null>(null);
   const menuWrapperRef = useRef<HTMLDivElement | null>(null);
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
 
@@ -258,19 +266,53 @@ export function LusionGuardiansLanding({
     }
   }, []);
 
+  // Scroll used to set two pieces of state per scroll event, re-rendering the whole landing tree
+  // (12-17 fps on throttled phones). Now one update per animation frame writes the hero parallax and
+  // the back-to-top progress straight to the DOM, so scrolling never re-renders React.
   useEffect(() => {
-    const onScroll = () => {
-      const y = window.scrollY;
-      const maxScroll = Math.max(
-        document.documentElement.scrollHeight - window.innerHeight,
-        1,
-      );
-      setScrollY(y);
-      setScrollProgress(Math.max(0, Math.min(1, y / maxScroll)));
+    let maxScroll = 0;
+    let frame = 0;
+    let shownPercent = -1;
+    const measure = () => {
+      maxScroll = document.documentElement.scrollHeight - window.innerHeight;
     };
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    const apply = () => {
+      frame = 0;
+      const y = window.scrollY;
+      const hero = heroRef.current;
+      if (hero) {
+        const exit = Math.min(1, Math.max(0, y) / 560);
+        hero.style.transform = `translate3d(0, ${(-exit * 28).toFixed(1)}px, 0)`;
+        hero.style.opacity = String(Math.max(0.2, 1 - exit * 0.65));
+      }
+      const percent = Math.round(scrollFraction(y, maxScroll) * 100);
+      if (percent !== shownPercent) {
+        shownPercent = percent;
+        progressRingRef.current?.setAttribute("stroke-dashoffset", String(100 - percent));
+        if (progressLabelRef.current) {
+          progressLabelRef.current.textContent = String(percent).padStart(2, "0");
+        }
+      }
+    };
+    const schedule = () => {
+      if (!frame) frame = window.requestAnimationFrame(apply);
+    };
+    const onResize = () => {
+      measure();
+      schedule();
+    };
+    const pageSizeObserver = new ResizeObserver(onResize);
+    pageSizeObserver.observe(document.body);
+    measure();
+    apply();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", onResize);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      pageSizeObserver.disconnect();
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", onResize);
+    };
   }, []);
 
   useEffect(() => {
@@ -315,15 +357,6 @@ export function LusionGuardiansLanding({
     window.scrollTo({ top: 0, behavior: prefersReduced ? "auto" : "smooth" });
   }
 
-  const scrollPercent = Math.round(scrollProgress * 100);
-
-  const heroExitProgress = Math.min(1, scrollY / 560);
-  const heroParallaxStyle = {
-    transform: `translate3d(0, ${(-heroExitProgress * 28).toFixed(1)}px, 0)`,
-    opacity: Math.max(0.2, 1 - heroExitProgress * 0.65),
-    willChange: "transform, opacity" as const,
-  };
-
   return (
     <div className="relative isolate min-h-screen bg-canvas text-ink">
       {/* Architectural 3D Wireframe Stage (click the 3D orb directly to fire sonar) */}
@@ -351,7 +384,13 @@ export function LusionGuardiansLanding({
             aria-label="Beranda GUARDIANS"
             className="inline-flex min-h-11 items-center"
           >
-            <GuardiansLogo size="md" />
+            {/* Smaller lockup on phones so the header row still fits a 320px screen. */}
+            <span className="sm:hidden">
+              <GuardiansLogo size="sm" />
+            </span>
+            <span className="hidden sm:block">
+              <GuardiansLogo size="md" />
+            </span>
           </Link>
 
           <div className="flex items-center gap-1.5 sm:gap-2">
@@ -363,12 +402,12 @@ export function LusionGuardiansLanding({
               }}
             />
 
+            {/* Hidden on phones: the row overflowed and pushed Menu off-screen; the menu links to /dashboard. */}
             <Link
               href="/dashboard"
-              className="group inline-flex min-h-11 items-center gap-1.5 rounded-full border border-hairline bg-surface px-3 text-xs font-bold tracking-[0.12em] text-ink uppercase transition hover:border-terracotta hover:bg-tag sm:gap-2 sm:px-3.5 md:px-4"
+              className="group hidden min-h-11 items-center gap-2 rounded-full border border-hairline bg-surface px-3.5 text-xs font-bold tracking-[0.12em] text-ink uppercase transition hover:border-terracotta hover:bg-tag sm:inline-flex md:px-4"
             >
-              <span className="sm:hidden">Panel</span>
-              <span className="hidden sm:inline md:hidden">Panel Keamanan</span>
+              <span className="md:hidden">Panel Keamanan</span>
               <span className="hidden md:inline">Buka Panel Keamanan</span>
               <span
                 aria-hidden="true"
@@ -392,11 +431,11 @@ export function LusionGuardiansLanding({
                 onClick={() => setMenuOpen((prev) => !prev)}
                 aria-expanded={menuOpen}
                 aria-controls="guardians-floating-menu"
-                className={`inline-flex min-h-11 items-center gap-2 rounded-full border border-hairline bg-surface px-4 text-xs font-bold tracking-[0.14em] text-ink uppercase transition hover:border-terracotta hover:bg-tag ${
+                className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full border border-hairline bg-surface px-3 text-xs font-bold tracking-[0.14em] text-ink uppercase transition hover:border-terracotta hover:bg-tag sm:px-4 ${
                   menuOpen ? "floating-menu-trigger-open" : ""
                 }`}
               >
-                <span>{menuOpen ? "Tutup" : "Menu"}</span>
+                <span className="sr-only sm:not-sr-only">{menuOpen ? "Tutup" : "Menu"}</span>
                 <span aria-hidden="true" className="flex items-center gap-1">
                   <span className="h-1.5 w-1.5 rounded-full bg-stone" />
                   <span className="h-1.5 w-1.5 rounded-full bg-terracotta" />
@@ -423,7 +462,8 @@ export function LusionGuardiansLanding({
           className="mx-auto flex min-h-[88vh] max-w-6xl items-center px-4 pt-28 pb-12 sm:px-8"
         >
           <div
-            style={heroParallaxStyle}
+            ref={heroRef}
+            style={HERO_PARALLAX_INITIAL_STYLE}
             className="grid w-full items-center gap-10 py-8 lg:grid-cols-12"
           >
             <div className="max-w-xl space-y-6 lg:col-span-6">
@@ -614,7 +654,8 @@ export function LusionGuardiansLanding({
                     strokeWidth="1.75"
                     pathLength={100}
                     strokeDasharray={100}
-                    strokeDashoffset={Math.max(0, 100 - scrollPercent)}
+                    ref={progressRingRef}
+                    strokeDashoffset={100}
                     className="transition-[stroke-dashoffset] duration-150"
                   />
                 </svg>
@@ -642,7 +683,7 @@ export function LusionGuardiansLanding({
                   Kembali ke Atas
                 </span>
                 <span className="font-mono-data tabular-nums mt-1 text-[10px] tracking-[0.1em] text-stone uppercase">
-                  {String(scrollPercent).padStart(2, "0")}% · Puncak Halaman
+                  <span ref={progressLabelRef}>00</span>% · Puncak Halaman
                 </span>
               </span>
             </button>

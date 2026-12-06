@@ -2,11 +2,11 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { ButtonSpinner } from "@/components/ui/state-views";
-import { REPORT_KIND_POLICY, type EmailableReportKind, type ReportFormat } from "@/lib/email/report-request";
-import { buildHtmlSnapshot, bytesToBase64, safeReportFileName } from "./html-snapshot";
+import { REPORT_KIND_POLICY, type EmailableReportKind } from "@/lib/email/report-request";
+import { bytesToBase64, safeReportFileName } from "./report-file";
 
 export interface ReportAttachment {
-  format: ReportFormat;
+  format: "pdf";
   fileName: string;
   contentBase64: string;
 }
@@ -18,32 +18,18 @@ export interface BuiltPdf {
   fileName: string;
 }
 
-/** For jsPDF reports: `build` should import the builder lazily so jsPDF only loads when needed. */
+/** Every emailed report is its official jsPDF file. `build` should import the builder lazily so jsPDF only loads when needed. */
 export function pdfSource(build: () => Promise<BuiltPdf>): ReportSource {
   return async () => {
     const { doc, fileName } = await build();
     return {
       format: "pdf",
-      fileName: safeReportFileName(fileName.replace(/\.pdf$/i, ""), "pdf"),
+      fileName: safeReportFileName(fileName.replace(/\.pdf$/i, "")),
       contentBase64: bytesToBase64(new Uint8Array(doc.output("arraybuffer"))),
     };
   };
 }
 
-/** For reports printed by the browser: snapshots the rendered element as a static HTML file. */
-export function htmlSource(getElement: () => HTMLElement | null, title: string | (() => string)): ReportSource {
-  return async () => {
-    const element = getElement();
-    if (!element) throw new Error("Report element is not on the page");
-    const resolvedTitle = typeof title === "function" ? title() : title;
-    const html = await buildHtmlSnapshot(element, resolvedTitle);
-    return {
-      format: "html",
-      fileName: safeReportFileName(resolvedTitle, "html"),
-      contentBase64: bytesToBase64(new TextEncoder().encode(html)),
-    };
-  };
-}
 
 type Status = { tone: "ok" | "error"; text: string } | null;
 

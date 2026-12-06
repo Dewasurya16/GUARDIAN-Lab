@@ -4,7 +4,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { IdentityReportDocument } from "@/app/report/identity/report-client";
-import { prepareIdentityReportForPrint } from "@/app/report/identity/report-data";
+import { prepareIdentityReportForPrint } from "@/features/identity-osint/print-data";
 import { mergeExpansion } from "@/features/identity-osint/graph-merge";
 import { assessIdentityTrust } from "@/features/identity-osint/trust-score";
 import type { IdentityEdge, IdentityNode, IdentityReport, InstagramBotDetection } from "@/features/identity-osint/types";

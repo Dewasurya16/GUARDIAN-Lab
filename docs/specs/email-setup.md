@@ -19,11 +19,11 @@ Panduan satu kali untuk admin. Tanpa langkah ini, semua fitur email mati dengan 
 RESEND_API_KEY=re_xxxxxxxxxxxx
 EMAIL_FROM=GUARDIANS SOC <soc@mail.domain-instansi.go.id>
 APP_URL=https://alamat-guardians-anda
-# Kosongkan untuk mematikan briefing harian.
-EMAIL_BRIEFING_TIME=07:00
 ```
 
-`APP_URL` dipakai untuk tautan di email (buka kasus, buka Command Center). Restart server setelah mengubah env.
+`APP_URL` dipakai untuk tautan di email (buka kasus, buka Command Center). Logo GUARDIANS ikut di dalam email (gambar inline), jadi tetap tampil walau `APP_URL` masih localhost. Restart server setelah mengubah env.
+
+Tidak ada lagi email ringkasan harian otomatis (dihapus 2026-12-06 karena terasa spam). Ringkasan hanya dikirim saat analis menekan **Ke Email**, ke alamatnya sendiri. `EMAIL_BRIEFING_TIME` yang tersisa di `.env` diabaikan.
 
 ## 3. Email akun Supabase (reset kata sandi, undangan)
 
@@ -42,9 +42,8 @@ Di Supabase Dashboard proyek:
 | Fitur | Cara uji |
 |---|---|
 | Laporan PDF | Jalankan analisis Phishing atau QR, tekan **Kirim PDF ke Email Saya** |
-| Ringkasan | Command Center, tombol **Ke Email** |
+| Ringkasan | Command Center, tombol **Ke Email**: email ringkasan dengan lampiran PDF yang sama dengan **Unduh PDF** |
 | Notifikasi kasus | Scan target yang hasilnya berbahaya (tinggi/kritis), cek email semua analis aktif |
 | Lupa sandi | `/login`, tautan **Lupa kata sandi?** |
-| Briefing harian | Set `EMAIL_BRIEFING_TIME` ke 1 menit dari sekarang, restart, tunggu. Tanggal terakhir terkirim ada di `.data/email/briefing.json` (hapus file ini untuk mengulang uji di hari yang sama) |
 
-Kegagalan kirim tercatat di log server dengan komponen `case-notify`, `briefing-scheduler`, atau route `/api/email/report`.
+Kegagalan kirim tercatat di log server dengan komponen `case-notify`, atau route `/api/email/report` dan `/api/dashboard/command/briefing/email`.

@@ -36,8 +36,10 @@ hanya cocok pada username tetap ditampilkan, dengan peringatan bahwa akun itu bi
   (`guardian:identity-profile-report`) lalu membuka `/report/identity` di tab baru.
 - Halaman `/report/identity` berada di luar `/dashboard` agar bingkai SOC tidak ikut tercetak. Halaman memeriksa sesi
   analis yang sama dengan dashboard (tanpa sesi → `/login`).
-- Tombol **"Simpan sebagai PDF"** memanggil dialog cetak browser. Pilih tujuan "Save as PDF" dan aktifkan
-  "Grafik latar belakang". Nama berkas mengikuti judul halaman: `Profil OSINT <target> <tanggal>`.
+- Tombol **"Unduh PDF"** membuat laporan resmi GUARDIANS (`src/lib/reports/identity-pdf.ts`, kop dan format yang sama
+  dengan laporan modul lain). Tombol **"Kirim PDF ke Email Saya"** melampirkan file yang sama. Nama berkas:
+  `GUARDIANS-Profil-OSINT-<target>-<tanggal>.pdf`. Peta hubungan grafis di halaman pratinjau tampil sebagai tabel
+  "Hubungan Antar Temuan" di PDF. (Diubah 2026-12-06; sebelumnya dialog cetak browser.)
 - Laporan dibuat sepenuhnya di browser. Data tidak dikirim ulang ke server dan tidak disimpan permanen; menutup tab
   menghapusnya.
 - Laporan lama tanpa indeks risiko (sebelum trust-v5) dinilai ulang dengan aturan terbaru saat laporan dibuka.

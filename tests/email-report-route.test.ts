@@ -7,7 +7,7 @@ vi.mock("@/features/soc-workspace/repository", () => ({ getSocWorkspaceRepositor
 
 const { setEmailTransportForTests } = await import("@/lib/email/client");
 const { resetEmailConfigCache } = await import("@/lib/email/config");
-const { decodeReportHtml, decodeReportPdf, MAX_REPORT_BYTES } = await import("@/lib/email/report-request");
+const { decodeReportPdf, MAX_REPORT_BYTES } = await import("@/lib/email/report-request");
 const { POST } = await import("@/app/api/email/report/route");
 
 const PDF_BASE64 = Buffer.from("%PDF-1.7\n%test report\n").toString("base64");
@@ -49,19 +49,6 @@ describe("decodeReportPdf", () => {
   });
 });
 
-describe("decodeReportHtml", () => {
-  it("accepts a static document, even when its text mentions javascript: URLs", () => {
-    expect(decodeReportHtml(HTML_BASE64)).not.toBeNull();
-  });
-
-  it("rejects scripts, inline handlers, javascript: links and non-documents", () => {
-    expect(decodeReportHtml(b64("<!DOCTYPE html><script>alert(1)</script>"))).toBeNull();
-    expect(decodeReportHtml(b64('<!DOCTYPE html><img src="x" onerror="alert(1)">'))).toBeNull();
-    expect(decodeReportHtml(b64('<!DOCTYPE html><a href="javascript:alert(1)">x</a>'))).toBeNull();
-    expect(decodeReportHtml(b64("<p>no doctype</p>"))).toBeNull();
-  });
-});
-
 describe("POST /api/email/report", () => {
   it("sends the PDF only to the signed-in analyst and answers with a masked address", async () => {
     const response = await post({ ...validBody, to: "attacker@evil.test" });
@@ -99,12 +86,13 @@ describe("POST /api/email/report", () => {
     expect(mocks.send.mock.calls[0]![1].html).toContain("Data internal");
   });
 
-  it("sends print-based reports as a static HTML attachment", async () => {
-    const response = await post({ kind: "web_security", format: "html", fileName: "Laporan_Keamanan_Web_contoh.go.id.html", contentBase64: HTML_BASE64 });
+  it("accepts only PDF: every report, web security included, is sent as its official PDF", async () => {
+    mocks.auth.mockImplementation(async () => analyst());
+    expect((await post({ kind: "web_security", format: "html", fileName: "Laporan_Keamanan_Web_contoh.go.id.html", contentBase64: HTML_BASE64 })).status).toBe(422);
+    expect(mocks.send).not.toHaveBeenCalled();
+    const response = await post({ ...validBody, kind: "web_security", fileName: "GUARDIANS-Keamanan-Web-contoh.go.id-20261206.pdf" });
     expect(response.status).toBe(200);
-    const [, email] = mocks.send.mock.calls[0]!;
-    expect(email.attachments[0].filename).toBe("Laporan_Keamanan_Web_contoh.go.id.html");
-    expect(email.text).toContain("Buka di browser");
+    expect(mocks.send.mock.calls[0]![1].text).toContain("File PDF terlampir.");
   });
 
   it("requires a session, a same-origin caller and a real mailbox", async () => {

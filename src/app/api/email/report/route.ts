@@ -4,7 +4,7 @@ import { sendEmail } from "@/lib/email/client";
 import { getEmailConfig } from "@/lib/email/config";
 import { emailErrorJson, emailSendFailure, guardEmailRequest } from "@/lib/email/http";
 import { maskEmail, renderEmail } from "@/lib/email/layout";
-import { decodeReport, EmailReportBodySchema, REPORT_KIND_POLICY } from "@/lib/email/report-request";
+import { decodeReportPdf, EmailReportBodySchema, REPORT_KIND_POLICY } from "@/lib/email/report-request";
 import { createChildLogger } from "@/lib/logger";
 import { SlidingWindowRateLimiter } from "@/lib/tools/web-rate-limiter";
 
@@ -21,23 +21,17 @@ export async function POST(request: Request) {
 
   const body = EmailReportBodySchema.safeParse(await request.json().catch(() => null));
   if (!body.success) return emailErrorJson(requestId, 422, "VALIDATION_ERROR", body.error.issues[0]?.message ?? "Data laporan tidak valid.");
-  const { kind, format, fileName, contentBase64, confirmedSensitive } = body.data;
+  const { kind, fileName, contentBase64, confirmedSensitive } = body.data;
   const policy = REPORT_KIND_POLICY[kind];
 
   if (policy.sensitive && confirmedSensitive !== true) {
     return emailErrorJson(requestId, 428, "SENSITIVE_CONFIRMATION_REQUIRED", "Laporan ini memuat data internal. Konfirmasi dulu sebelum dikirim ke email.");
   }
 
-  const attachment = decodeReport(format, contentBase64);
-  if (!attachment) {
-    const expected = format === "pdf" ? "file PDF" : "dokumen HTML statis";
-    return emailErrorJson(requestId, 422, "VALIDATION_ERROR", `Lampiran bukan ${expected} yang valid atau melebihi 5 MB.`);
-  }
+  const attachment = decodeReportPdf(contentBase64);
+  if (!attachment) return emailErrorJson(requestId, 422, "VALIDATION_ERROR", "Lampiran bukan file PDF yang valid atau melebihi 5 MB.");
 
   const sentAt = new Date().toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" });
-  const openHint = format === "pdf"
-    ? "File PDF terlampir."
-    : "File HTML terlampir. Buka di browser, lalu pakai Cetak > Simpan sebagai PDF bila perlu.";
   const content = renderEmail({
     eyebrow: "Laporan Pemeriksaan",
     heading: `Laporan ${policy.label}`,
@@ -45,7 +39,7 @@ export async function POST(request: Request) {
     badge: policy.sensitive ? { text: "Data internal", tone: "warn" } : { text: "Siap diteruskan ke tim", tone: "info" },
     blocks: [
       { text: `Halo ${session.fullName},` },
-      { text: `Berikut laporan ${policy.label} yang Anda kirim dari GUARDIANS. ${openHint}` },
+      { text: `Berikut laporan ${policy.label} yang Anda kirim dari GUARDIANS. File PDF terlampir.` },
       {
         text: policy.sensitive
           ? "Laporan ini memuat data internal instansi. Simpan di penyimpanan instansi dan jangan teruskan ke pihak di luar tim."
@@ -66,7 +60,7 @@ export async function POST(request: Request) {
       to: [session.email],
       subject: `[GUARDIANS] Laporan ${policy.label}: ${fileName}`,
       ...content,
-      attachments: [{ filename: fileName, content: attachment }],
+      attachments: [{ filename: fileName, content: attachment, contentType: "application/pdf" }],
     });
   } catch (error) {
     return emailSendFailure(requestId, error, logger, "Laporan gagal dikirim ke email. Coba lagi beberapa saat lagi.");
@@ -76,7 +70,7 @@ export async function POST(request: Request) {
     await getSocWorkspaceRepository().appendAuditLog({
       actorId: session.userId, actorType: "user", action: "report_sent_email", resourceType: "report", resourceId: fileName,
       dataClassification: policy.classification,
-      metadata: { kind, format, bytes: attachment.length, confirmedSensitive: policy.sensitive },
+      metadata: { kind, format: "pdf", bytes: attachment.length, confirmedSensitive: policy.sensitive },
     });
   } catch { /* audit storage unavailable: the email was still delivered */ }
 

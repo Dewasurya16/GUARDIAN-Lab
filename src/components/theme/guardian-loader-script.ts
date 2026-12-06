@@ -82,6 +82,9 @@ export function markGuardianPageLoaderReady(): void {
  * - While loading/navigating: dust smoothly converges asymptotically toward 86% so it never stalls.
  * - The instant the page/route finishes: smoothly glides the remaining progress to 100%, holds a
  *   crisp 130ms settle beat, and immediately vanishes without closing animation.
+ * The loader is position:fixed inset:0, so it sizes from innerWidth/innerHeight: reading
+ * root.clientWidth each frame forced a layout during hydration. Touch and low-thread devices draw at
+ * 1x density and ~30 fps: the two point passes otherwise took about 1.9s of a throttled phone's load.
  */
 export const GUARDIAN_LOADER_SCRIPT = `(()=>{
 const P=${JSON.stringify(GUARDIAN_LOADER_PALETTES)};
@@ -90,6 +93,7 @@ function serbukLoader(root,opt){
 const word=(opt.word||'').trim()||'GUARDIANS',dim=opt.dim==null?.35:opt.dim;
 const settleMs=opt.settleMs==null?130:opt.settleMs;
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const lite=matchMedia('(pointer: coarse)').matches||(navigator.hardwareConcurrency||8)<=4,minGap=lite?32:0;let last=-1e9;
 const shade=(a,rgb)=>{root.style.background='rgba('+rgb+','+a.toFixed(3)+')'};
 let pal=getPal();shade(dim,pal.backdropRgb);
 const make=(tag,css)=>{const e=document.createElement(tag);e.style.cssText=css;root.appendChild(e);return e};
@@ -150,6 +154,7 @@ cv.addEventListener('webglcontextlost',e=>{e.preventDefault();finish()});
 const release=()=>{const x=gl.getExtension('WEBGL_lose_context');if(x)x.loseContext()};
 function frame(now){
 if(dead)return;if(!root.isConnected){dead=true;release();return}
+if(now-last<minGap){requestAnimationFrame(frame);return}last=now;
 if(start===null)start=now;const el=now-start;
 const isReady=opt.ready();
 if(calm){
@@ -167,7 +172,7 @@ if(calm){
   if(u>=1&&now-(readyAt+catchupMs)>=settleMs){finish();release();return}
 }
 const nextPal=getPal();if(nextPal!==pal){pal=nextPal;shade(dim,pal.backdropRgb)}
-const w=root.clientWidth||innerWidth,h=root.clientHeight||innerHeight,d=Math.min(window.devicePixelRatio||1,2);
+const w=innerWidth,h=innerHeight,d=Math.min(window.devicePixelRatio||1,lite?1:2);
 if(w!==W||h!==H||d!==D){W=w;H=h;D=d;cv.width=Math.round(w*d);cv.height=Math.round(h*d);build()}
 gl.viewport(0,0,cv.width,cv.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
 gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.useProgram(dust);gl.bindBuffer(gl.ARRAY_BUFFER,buf);

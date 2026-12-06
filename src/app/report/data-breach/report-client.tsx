@@ -3,8 +3,10 @@
 import "../identity/report.css";
 import "./breach-report.css";
 import Link from "next/link";
-import React, { useEffect, useRef, useState } from "react";
-import { EmailReportButton, htmlSource } from "@/components/reports/email-report-button";
+import React, { useEffect, useState } from "react";
+import { GuardiansLogoMark } from "@/components/brand/guardians-logo";
+import { EmailReportButton, pdfSource } from "@/components/reports/email-report-button";
+import { PdfDownloadButton } from "@/components/reports/pdf-download-button";
 import { buildBreachReportView, isBreachReport, type BreachReportView } from "@/features/data-breach/report-view";
 import { BREACH_REPORT_STORAGE_KEY, DATA_TYPE_LABEL, SEVERITY_LABEL, type BreachReport, type Severity } from "@/features/data-breach/types";
 
@@ -22,7 +24,13 @@ function BreachReportDocument({ view }: { view: BreachReportView }) {
   return <article className="pr-paper">
     {header.demo ? <div className="br-demo-mark" aria-hidden="true">DATA CONTOH</div> : null}
     <header className="pr-cover">
-      <div className="pr-brand"><span>GUARDIAN Lab · Data Breach</span><span>{header.classification}</span></div>
+      <div className="pr-brand">
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+          <GuardiansLogoMark size={18} style={{ color: "#5eead4" }} />
+          GUARDIANS · Data Breach
+        </span>
+        <span>{header.classification}</span>
+      </div>
       <h1>{header.title}</h1>
       <p className="pr-sub">Domain {header.domain}{header.demo ? " · DATA CONTOH (fiktif)" : ""}</p>
       <div className="pr-cover-row">
@@ -88,10 +96,15 @@ function BreachReportDocument({ view }: { view: BreachReportView }) {
   </article>;
 }
 
+// jsPDF is large; it loads only when someone asks for the report.
+async function buildBreachPdf(report: BreachReport, analyst: string) {
+  const { buildDataBreachOfficialPdf } = await import("@/lib/reports/data-breach-pdf");
+  return buildDataBreachOfficialPdf(report, analyst);
+}
+
 /** Reads the report handed over by the Data Breach workspace (sessionStorage) and renders it for printing. */
 export function BreachReportClient({ analyst }: { analyst: string }) {
   const [state, setState] = useState<{ status: "loading" } | { status: "missing" } | { status: "ready"; report: BreachReport }>({ status: "loading" });
-  const screenRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     try {
       let raw = window.sessionStorage.getItem(BREACH_REPORT_STORAGE_KEY);
@@ -112,11 +125,11 @@ export function BreachReportClient({ analyst }: { analyst: string }) {
     <p style={{ marginTop: 14 }}><Link href="/dashboard/modules/data-breach">Buka Data Breach</Link></p>
   </div></div>;
 
-  return <div ref={screenRef} className="pr-screen">
+  return <div className="pr-screen">
     <div className="pr-toolbar no-print">
-      <p>Pratinjau laporan A4. Pilih <b>Cetak / Simpan PDF</b>, lalu pada dialog cetak pilih tujuan &quot;Simpan sebagai PDF&quot; dan aktifkan &quot;Grafik latar belakang&quot;.</p>
-      <button type="button" className="pr-btn pr-btn-primary" onClick={() => window.print()}>Cetak / Simpan PDF</button>
-      <EmailReportButton kind="data_breach" variant="paper" className="pr-btn" source={htmlSource(() => screenRef.current, () => document.title)} />
+      <p>Pratinjau laporan. <b>Unduh PDF</b> menyimpan laporan resmi GUARDIANS, file yang sama dengan lampiran email.</p>
+      <PdfDownloadButton variant="paper" className="pr-btn pr-btn-primary" build={() => buildBreachPdf(state.report, analyst)} />
+      <EmailReportButton kind="data_breach" variant="paper" className="pr-btn" label="Kirim PDF ke Email Saya" source={pdfSource(() => buildBreachPdf(state.report, analyst))} />
       <button type="button" className="pr-btn" onClick={() => window.close()}>Tutup</button>
     </div>
     <BreachReportDocument view={buildBreachReportView(state.report, analyst)} />
