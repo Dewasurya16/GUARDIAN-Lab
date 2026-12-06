@@ -134,6 +134,7 @@ const FLOATING_MENU_LINKS = [
   { href: "/dashboard", label: "Ruang Komando SOC" },
   { href: "/dashboard/audit-logs", label: "Log Audit" },
   { href: "/login", label: "Portal Autentikasi" },
+  { href: "/login?mode=register", label: "Daftar Akun" },
 ] as const;
 
 const SCROLL_CHAPTERS = [

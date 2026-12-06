@@ -8,6 +8,7 @@ const PLACEHOLDER_URL_MARKERS = [
 
 const PLACEHOLDER_KEY_MARKERS = [
   "your-supabase-anon-key",
+  "your-supabase-service-role-key",
   "placeholder",
   "changeme",
 ];
@@ -36,6 +37,24 @@ export function isSupabaseConfigured(rawEnv: RawEnv = process.env): boolean {
     return false;
   }
   if (PLACEHOLDER_KEY_MARKERS.some((marker) => lowerKey.includes(marker))) {
+    return false;
+  }
+
+  return true;
+}
+
+export function isSupabaseAdminConfigured(rawEnv: RawEnv = process.env): boolean {
+  if (!isSupabaseConfigured(rawEnv)) {
+    return false;
+  }
+
+  const serviceRoleKey = rawEnv.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (!serviceRoleKey) {
+    return false;
+  }
+
+  const lowerServiceKey = serviceRoleKey.toLowerCase();
+  if (PLACEHOLDER_KEY_MARKERS.some((marker) => lowerServiceKey.includes(marker))) {
     return false;
   }
 
