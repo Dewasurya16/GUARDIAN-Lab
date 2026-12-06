@@ -168,22 +168,32 @@ export function PhishingWorkspace({ queueName }: { queueName: string }) {
     setLoading(true);
 
     try {
+      const trimmedTarget = payload.target?.trim() ?? "";
+      const targetEmailMatch = !/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmedTarget)
+        ? trimmedTarget.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/)?.[0] ?? ""
+        : "";
+      const effectiveFrom = payload.from?.trim() || targetEmailMatch;
+      const includeEmailHeaders = Boolean(
+        payload.from?.trim() ||
+          (effectiveFrom && (payload.replyTo?.trim() || payload.returnPath?.trim())),
+      );
+
       const response = await fetch("/api/modules/osint", {
         method: "POST",
         headers: { "content-type": "application/json" },
         signal: controller.signal,
         body: JSON.stringify({
-          target: payload.target?.trim() ?? "",
+          target: trimmedTarget,
           ...(payload.rawEmail?.trim() ? { rawEmail: payload.rawEmail } : {}),
           ...(payload.subject?.trim() ? { subject: payload.subject.trim() } : {}),
           ...(payload.bodyText?.trim() ? { bodyText: payload.bodyText.trim() } : {}),
           declaredClassification: "public_ioc",
           protectedBrands: payload.brands,
           includeRdap: true,
-          ...(payload.from?.trim()
+          ...(includeEmailHeaders
             ? {
                 emailHeaders: {
-                  fromAddress: payload.from.trim(),
+                  fromAddress: effectiveFrom,
                   replyToAddress: payload.replyTo?.trim() || undefined,
                   returnPath: payload.returnPath?.trim() || undefined,
                   subject: payload.subject?.trim() || undefined,

@@ -521,7 +521,7 @@ export function parseMailboxHeader(rawValue: string): {
   email: string | null;
   displayName: string | null;
 } {
-  const trimmed = rawValue.trim();
+  const trimmed = rawValue.trim().replace(/^mailto:/i, "").trim();
   if (!trimmed) {
     return { email: null, displayName: null };
   }
@@ -551,9 +551,10 @@ export function parseMailboxHeader(rawValue: string): {
 
 function isDirectEmailInput(value: string): boolean {
   const trimmed = value.trim();
-  if (!trimmed || /^https?:\/\//i.test(trimmed)) return false;
-  if (EMAIL_SIMPLE_REGEX.test(trimmed)) return true;
-  return /<\s*[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}\s*>/.test(trimmed);
+  if (!trimmed || /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)) return false;
+  const withoutMailto = trimmed.replace(/^mailto:/i, "").trim();
+  if (EMAIL_SIMPLE_REGEX.test(withoutMailto)) return true;
+  return /<\s*[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}\s*>/.test(withoutMailto);
 }
 
 function extractUrlsFromText(text: string): string[] {
