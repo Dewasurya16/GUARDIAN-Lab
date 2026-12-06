@@ -3,6 +3,7 @@ import type { VerifiedActor } from "@/features/soc-workspace/types";
 import {
   AnalystRoleSchema,
   LoginRequestSchema,
+  RegisterRequestSchema,
   SIM_SESSION_COOKIE_NAME,
   createSimulationCookieValue,
   parseSimulationCookieValue,
@@ -10,6 +11,7 @@ import {
   type LoginRequestPayload,
   type MiddlewareAccessDecision,
   type MiddlewareAccessInput,
+  type RegisterRequestPayload,
   type SimulationSessionPayload,
 } from "@/lib/auth/middleware-guard";
 import { isSupabaseConfigured } from "@/lib/db/connection-mode";
@@ -19,6 +21,7 @@ import { createSupabaseServerClient } from "@/lib/db/supabase-server";
 export {
   AnalystRoleSchema,
   LoginRequestSchema,
+  RegisterRequestSchema,
   SIM_SESSION_COOKIE_NAME,
   createSimulationCookieValue,
   parseSimulationCookieValue,
@@ -26,6 +29,7 @@ export {
   type LoginRequestPayload,
   type MiddlewareAccessDecision,
   type MiddlewareAccessInput,
+  type RegisterRequestPayload,
   type SimulationSessionPayload,
 };
 

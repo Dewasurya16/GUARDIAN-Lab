@@ -133,8 +133,8 @@ export function Login3DShell({ children }: { children: ReactNode }) {
                   Autentikasi Analis
                 </h2>
                 <p className="mt-1.5 text-sm text-stone">
-                  Masuk dengan kredensial instansi untuk mengakses modul pemindaian, riwayat, dan
-                  log audit.
+                  Masuk atau daftarkan akun analis instansi untuk mengakses modul pemindaian,
+                  riwayat, dan log audit.
                 </p>
               </div>
 

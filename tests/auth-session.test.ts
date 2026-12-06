@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   LoginRequestSchema,
+  RegisterRequestSchema,
   createSimulationCookieValue,
   parseSimulationCookieValue,
   resolveMiddlewareAccess,
 } from "@/lib/auth/session";
+import { isSupabaseAdminConfigured } from "@/lib/db/connection-mode";
 
 describe("Auth Session & Production Guard (src/lib/auth/session.ts)", () => {
   it("validates Supabase login credentials and simulation login payload", () => {
@@ -93,5 +95,108 @@ describe("Auth Session & Production Guard (src/lib/auth/session.ts)", () => {
       supabaseConfigured: true,
     });
     expect(liveSupabase).toEqual({ allowed: true });
+  });
+
+  it("validates RegisterRequestSchema, normalizes email, preserves password spaces, and strips privileged fields", () => {
+    const parsed = RegisterRequestSchema.parse({
+      fullName: "  Budi Santoso  ",
+      department: "  ",
+      email: "  Budi.SOC@Instansi.GO.ID  ",
+      password: "Password 123 ",
+      confirmPassword: "Password 123 ",
+      role: "admin",
+      is_active: false,
+    });
+
+    expect(parsed).toEqual({
+      fullName: "Budi Santoso",
+      department: "SOC",
+      email: "budi.soc@instansi.go.id",
+      password: "Password 123 ",
+      confirmPassword: "Password 123 ",
+    });
+    expect("role" in parsed).toBe(false);
+    expect("is_active" in parsed).toBe(false);
+
+    // Reject weak passwords (missing digit, missing letter, too short, >72 chars)
+    expect(() =>
+      RegisterRequestSchema.parse({
+        fullName: "Budi Santoso",
+        email: "budi@instansi.go.id",
+        password: "PasswordOnly",
+        confirmPassword: "PasswordOnly",
+      }),
+    ).toThrow();
+
+    expect(() =>
+      RegisterRequestSchema.parse({
+        fullName: "Budi Santoso",
+        email: "budi@instansi.go.id",
+        password: "12345678",
+        confirmPassword: "12345678",
+      }),
+    ).toThrow();
+
+    expect(() =>
+      RegisterRequestSchema.parse({
+        fullName: "Budi Santoso",
+        email: "budi@instansi.go.id",
+        password: "Abc123",
+        confirmPassword: "Abc123",
+      }),
+    ).toThrow();
+
+    expect(() =>
+      RegisterRequestSchema.parse({
+        fullName: "Budi Santoso",
+        email: "budi@instansi.go.id",
+        password: `${"A1".repeat(37)}`,
+        confirmPassword: `${"A1".repeat(37)}`,
+      }),
+    ).toThrow();
+
+    // Reject mismatched password confirmation
+    expect(() =>
+      RegisterRequestSchema.parse({
+        fullName: "Budi Santoso",
+        email: "budi@instansi.go.id",
+        password: "Password123",
+        confirmPassword: "Password124",
+      }),
+    ).toThrow();
+  });
+
+  it("detects valid vs placeholder Supabase service role configuration", () => {
+    expect(
+      isSupabaseAdminConfigured({
+        NEXT_PUBLIC_SUPABASE_URL: "https://realproject.supabase.co",
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.anon",
+        SUPABASE_SERVICE_ROLE_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.service",
+      }),
+    ).toBe(true);
+
+    expect(
+      isSupabaseAdminConfigured({
+        NEXT_PUBLIC_SUPABASE_URL: "https://realproject.supabase.co",
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.anon",
+        SUPABASE_SERVICE_ROLE_KEY: "your-supabase-service-role-key-placeholder",
+      }),
+    ).toBe(false);
+
+    expect(
+      isSupabaseAdminConfigured({
+        NEXT_PUBLIC_SUPABASE_URL: "https://realproject.supabase.co",
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.anon",
+        SUPABASE_SERVICE_ROLE_KEY: "   ",
+      }),
+    ).toBe(false);
+
+    expect(
+      isSupabaseAdminConfigured({
+        NEXT_PUBLIC_SUPABASE_URL: "https://your-project-ref.supabase.co",
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.anon",
+        SUPABASE_SERVICE_ROLE_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.service",
+      }),
+    ).toBe(false);
   });
 });
