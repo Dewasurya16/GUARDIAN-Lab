@@ -11,6 +11,27 @@ Lihat juga [konfigurasi, cakupan dan pengujian Maigret](./maigret.md).
 | Email | Gravatar (hash SHA-256 email), pencarian email publik GitHub, DNS MX domain | Email tidak diubah menjadi username. Domain internal (`INTERNAL_DOMAINS`) diblokir sebelum ada request keluar. |
 | Nomor telepon | Metadata offline `libphonenumber-js` (negara, jenis nomor, format E.164) | Nomor tanpa kode negara dianggap nomor Indonesia (`+62`). Bila penyedia diaktifkan, Apify mencari listing bisnis publik dan memeriksa registrasi WhatsApp/Telegram beserta profil publiknya (kandidat; lihat "Profiling lokasi"). Database caller-ID dan data broker tidak dipakai. |
 
+## Pemilih tool & preset
+
+Analis memilih tool yang dijalankan per pencarian ([tools.ts](../../src/features/identity-osint/tools.ts),
+form [identity-tool-picker.tsx](../../src/app/dashboard/modules/[module]/identity-tool-picker.tsx)). Rancangan:
+[2026-12-07-identity-tool-picker-spec.md](./2026-12-07-identity-tool-picker-spec.md).
+
+| Preset | Tool | Perkiraan (username) |
+|---|---|---|
+| Cepat | Maigret, Sherlock, Gravatar/GitHub/DNS MX, cek halaman profil, pivot | ±65 dtk |
+| Standar (default awal) | Cepat + user-scanner, holehe, ignorant, AI | ±3 mnt |
+| Lengkap | semua, termasuk Instagram/X, bot Instagram, Google Maps dan profiling lokasi Apify | ±4,5 mnt |
+| Kustom | checkbox per tool (18 tool) | dihitung dari pilihan |
+
+- **API.** `tools` (daftar ID) di `IdentityRequestSchema`. Bila ada, boolean `includeAi`/`includeSocialProviders`/`includeRegistrations` tidak lagi memilih tool. Tanpa `tools` (Telegram, MCP, klien lama), tool diturunkan dari boolean seperti sebelumnya (`legacyTools`). Target username tanpa Maigret, Sherlock atau user-scanner ditolak (422).
+- **Selalu aktif:** metadata nomor (offline) dan pemeriksaan laporan penyalahgunaan.
+- **Tool tidak dipilih** tidak menambah sumber dan faktor skornya kosong (`null`), bukan nihil. Kill switch server tetap menang atas pilihan.
+- **Hasil** menyimpan `tools: { selected, preset }`. Dashboard ("Sumber dan cakupan") dan laporan cetak ("Sumber data") menampilkan baris "Preset … · dipilih: … · tidak dipilih: …". Tertulis "dipilih" karena kill switch bisa mencegah tool berjalan; daftar sumber menunjukkan yang benar-benar berjalan. Audit mencatat ID tool dan preset saja.
+- **Form.** Pilihan terakhir diingat browser (`localStorage`, `guardian.identity.tools.v1`). Perkiraan waktu memakai waktu tipikal per tool, dijumlahkan per tahap (`estimateSeconds`). Ada peringatan kredit bila tool berbayar dipilih. "Perluas dari node ini" memakai pilihan yang sama tanpa AI.
+- **Dua gelombang Apify.** Setelah cek profil, actor berbasis akun (bot Instagram, lokasi TikTok/YouTube/LinkedIn) berjalan **bersamaan dengan pivot**. Setelah pivot, berjalan laporan penyalahgunaan, Google Maps, actor berbasis kontak (email → LinkedIn, WhatsApp, Telegram) dan actor akun untuk akun baru hasil pivot (`skipAccounts`). Batas per sumber (3 akun lokasi, 5 akun bot) berlaku untuk kedua gelombang bersama.
+- Pengujian: `tests/identity-tools.test.ts`, `tests/identity-tool-gating.test.ts`, `tests/identity-analysis-tools.test.ts`, `tests/identity-tool-picker.test.ts`.
+
 ## Platform tempat email/nomor terdaftar (holehe / ignorant)
 
 Untuk email: **holehe 1.61** (`scripts/holehe_lookup.py`), hanya kategori `social_media`, `medias`, `music`, `programing`, `productivity` (±45 situs). Modul pemulihan kata sandi (adobe, mail_ru, odnoklassniki, samsung) dan kategori sensitif/dewasa tidak dijalankan. Untuk nomor: **ignorant 1.2** (`scripts/ignorant_lookup.py`; Instagram, Snapchat, Amazon), memakai kode negara + nomor nasional dari `libphonenumber-js`.
@@ -127,7 +148,7 @@ mentah di node (`locationSignals`), lalu disimpulkan di `inferLocation`.
 - Kill switch `APIFY_LOCATION_PROFILING=false`. Daftar sumber aktif `APIFY_LOCATION_SOURCES` (`tiktok,youtube,linkedin,email-linkedin,whatsapp,telegram`; kosong = semua).
 - Batas biaya per run `APIFY_LOCATION_MAX_CHARGE_USD` (default 0,1; maks. 1).
 - Perkiraan biaya maksimum per pencarian: TikTok $0,072; Telegram $0,05; WhatsApp $0,006 per nomor; LinkedIn $0,004 per profil; email → LinkedIn $0,002 per email; YouTube $0,0013 per channel.
-- Semua run berjalan bersamaan di tahap akhir, bersama bot detector dan Google Maps. Satu sumber yang gagal tidak menghentikan yang lain, dan kegagalan tidak pernah dilaporkan sebagai hasil nihil.
+- Run berjalan dalam dua gelombang (lihat "Pemilih tool & preset"): TikTok, YouTube dan LinkedIn bersamaan dengan pivot; email → LinkedIn, WhatsApp, Telegram dan akun baru hasil pivot setelahnya, bersama bot detector dan Google Maps. Satu sumber yang gagal tidak menghentikan yang lain, dan kegagalan tidak pernah dilaporkan sebagai hasil nihil.
 
 **Jaringan.** Transport bersama ([apify-runs.ts](../../src/lib/tools/apify-runs.ts)) memulai run tanpa menahan koneksi (`waitForFinish=0`), lalu polling dengan tunggu ≤ 10 detik. Baca data diulang bila koneksi direset; start run maks. 2 kali. Runner Instagram mendapat perlakuan yang sama dan kini menerima status `TIMED-OUT` (data parsial) sesuai ejaan Apify; sebelumnya ditulis `TIMED_OUT` sehingga data parsial selalu dibuang. Pengukuran 2026-12-06 di jaringan pengembangan:
 - Request start yang ditahan 60 detik untuk actor lambat (TikTok, Telegram) selalu direset.

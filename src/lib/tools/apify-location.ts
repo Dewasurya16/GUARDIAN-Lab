@@ -33,7 +33,8 @@ export const TELEGRAM_ACTOR = "akula.marketing~Telegram-Get-Phone-Info";
 export const LOCATION_LIMITS = { profiles: 3, videos: 8, emails: 3, phones: 3 } as const;
 
 const SOURCE_KEYS = ["tiktok", "youtube", "linkedin", "email-linkedin", "whatsapp", "telegram"] as const;
-type SourceKey = (typeof SOURCE_KEYS)[number];
+export type LocationSourceKey = (typeof SOURCE_KEYS)[number];
+type SourceKey = LocationSourceKey;
 const RECYCLED = "Nomor prabayar dapat didaur ulang operator; akun bisa milik pengguna nomor sebelumnya.";
 
 export interface ApifyLocationOptions {
@@ -44,6 +45,13 @@ export interface ApifyLocationOptions {
   fetchImpl?: typeof fetch;
   now?: number;
   internalDomains?: string[];
+  /** Sources to run (selected tools); intersected with APIFY_LOCATION_SOURCES. Undefined: the server's set. */
+  sources?: readonly LocationSourceKey[];
+  /**
+   * Profile node ids an earlier wave already considered: not looked up again, and counted toward
+   * LOCATION_LIMITS.profiles, so both waves together stay within the per-source limit.
+   */
+  skipAccounts?: ReadonlySet<string>;
 }
 interface Context { report: IdentityReport; token: string; maxChargeUsd: number; checkedAt: string; signal?: AbortSignal; fetchImpl?: typeof fetch }
 interface Account { node: IdentityNode; key: string }
@@ -381,13 +389,19 @@ function chargeCap(env: Record<string, string | undefined>): number {
 export async function profileLocationsWithApify(report: IdentityReport, options: ApifyLocationOptions = {}): Promise<void> {
   const env = options.env ?? process.env;
   if (env.APIFY_LOCATION_PROFILING === "false") return;
-  const enabled = enabledSources(env);
+  const enabled = new Set([...enabledSources(env)].filter(key => !options.sources || options.sources.includes(key)));
   const internalDomains = options.internalDomains ?? [];
   const phones = enabled.has("whatsapp") || enabled.has("telegram") ? phoneContacts(report) : [];
   const jobs: ((ctx: Context) => Promise<void>)[] = [];
   const add = (key: SourceKey, items: unknown[], job: (ctx: Context) => Promise<void>) => { if (enabled.has(key) && items.length) jobs.push(job); };
-  const tiktok = accountsOn(report, tiktokHandle), youtube = accountsOn(report, youtubeChannel);
-  const linkedin = accountsOn(report, linkedinProfile).filter(a => !a.node.locationSignals?.length);
+  const skip = options.skipAccounts;
+  const fresh = (list: Account[]) => {
+    if (!skip) return list;
+    const done = Math.min(LOCATION_LIMITS.profiles, list.filter(a => skip.has(a.node.id)).length);
+    return list.filter(a => !skip.has(a.node.id)).slice(0, LOCATION_LIMITS.profiles - done);
+  };
+  const tiktok = fresh(accountsOn(report, tiktokHandle)), youtube = fresh(accountsOn(report, youtubeChannel));
+  const linkedin = fresh(accountsOn(report, linkedinProfile)).filter(a => !a.node.locationSignals?.length);
   const emails = enabled.has("email-linkedin") ? emailContacts(report, internalDomains) : [];
   add("tiktok", tiktok, ctx => lookupTikTok(ctx, tiktok));
   add("youtube", youtube, ctx => lookupYouTube(ctx, youtube));

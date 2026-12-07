@@ -117,3 +117,20 @@ describe("Apify instagram-bot-detector", () => {
     expect(fetchImpl).not.toHaveBeenCalled(); expect(r.sources).toEqual([]);
   });
 });
+
+describe("second wave of the bot detector", () => {
+  const ig = (n: number) => profile(`ig${n}`, `https://instagram.com/ig${n}`);
+
+  it("checks only new accounts, within what is left of the limit", async () => {
+    const r = report([1, 2, 3, 4, 5, 6].map(ig));
+    const fetchImpl = ok([]);
+    await detectInstagramBots(r, { config, fetchImpl, skipAccounts: new Set(["ig1", "ig2", "ig3", "ig4"]) });
+    expect(JSON.parse(String(fetchImpl.mock.calls[0]![1]!.body)).usernames).toEqual(["ig5"]);
+  });
+
+  it("makes no call when every account was handled", async () => {
+    const fetchImpl = ok([]);
+    await detectInstagramBots(report([ig(1)]), { config, fetchImpl, skipAccounts: new Set(["ig1"]) });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});

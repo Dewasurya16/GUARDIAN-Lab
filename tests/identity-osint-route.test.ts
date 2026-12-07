@@ -89,6 +89,11 @@ describe("identity endpoint access and audit", () => {
     expect(JSON.stringify(mocks.audit.mock.calls)).not.toContain(report.target);
     expect(mocks.audit.mock.calls[0]?.[0]).toMatchObject({ dataClassification: "internal_sensitive", metadata: { kind: "email", abuseHits: 0 } });
   });
+  it("audits the selected tool IDs and preset, not the queried values", async () => {
+    await POST(request({ target: "private@example.com", tools: ["contact_lookup", "holehe"] }));
+    expect(mocks.audit.mock.calls[0]?.[0].metadata).toMatchObject({ tools: ["contact_lookup", "holehe"], toolPreset: "custom" });
+    expect(JSON.stringify(mocks.audit.mock.calls)).not.toContain("private@example.com");
+  });
   it("adds a trust assessment after the abuse check", async () => {
     const body = await (await POST(request())).json();
     expect(mocks.abuse).toHaveBeenCalledOnce();

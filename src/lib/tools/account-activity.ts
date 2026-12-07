@@ -5,7 +5,11 @@ import { extractContactsFromHtml, extractPublishedContacts, isInternalEmailDomai
 import { publicAccountUrl, requestPublicAccount, type AccountRequest, type AccountResponse } from "./public-account-request";
 import { fetchSocialProviderActivity, loadSocialProviderConfig, socialAccountFromUrl, type SocialProviderConfig } from "./social-provider-activity";
 
-interface Options { signal?: AbortSignal; request?: AccountRequest; now?: number; internalDomains?: string[]; includeSocialProviders?: boolean; providerConfig?: SocialProviderConfig; fetchImpl?: typeof fetch }
+/**
+ * inspectPages=false (profile check not selected): only Instagram/X go to their providers; other pages are left unjudged.
+ * skipUnselectedProviders (tool picker): with providers off, Instagram/X are left unjudged too, with no "disabled" source.
+ */
+interface Options { signal?: AbortSignal; request?: AccountRequest; now?: number; internalDomains?: string[]; includeSocialProviders?: boolean; inspectPages?: boolean; skipUnselectedProviders?: boolean; providerConfig?: SocialProviderConfig; fetchImpl?: typeof fetch }
 const count=z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const github=z.object({login:z.string(),created_at:z.string().optional(),type:z.string().optional(),email:z.string().max(254).nullable().optional(),bio:z.string().max(5000).nullable().optional(),location:z.string().max(500).nullable().optional().catch(null)});
 const mastodon=z.object({id:z.string().regex(/^\d{1,40}$/),acct:z.string(),created_at:z.string(),statuses_count:count,url:z.string().url(),note:z.string().max(20000).optional(),fields:z.array(z.object({name:z.string().max(500),value:z.string().max(5000)})).max(20).optional()});
@@ -119,7 +123,12 @@ export async function enrichAccountActivity(report: IdentityReport,options:Optio
   const providerConfig=options.providerConfig??loadSocialProviderConfig();
   const paidEnabled=options.includeSocialProviders!==false;
   const signal=AbortSignal.any([AbortSignal.timeout(paidEnabled&&(providerConfig.apifyToken||providerConfig.twitterApiKey)?55000:20000),...(options.signal?[options.signal]:[])]);
-  const profiles=report.nodes.filter(n=>n.kind==="profile"&&n.url);
+  const skipSocial=!paidEnabled&&options.skipUnselectedProviders===true;
+  const profiles=report.nodes.filter(n=>{
+    if(n.kind!=="profile"||!n.url) return false;
+    const social=!!socialAccountFromUrl(n.url);
+    return social?!skipSocial:options.inspectPages!==false;
+  });
   const pending:IdentityNode[]=[];
   // Resolve the input handle even when scanner WAF/Unknown results omitted Instagram/X.
   // A direct candidate enters the graph only after the provider confirms its profile.
@@ -189,7 +198,7 @@ export async function enrichAccountActivity(report: IdentityReport,options:Optio
   report.edges=report.edges.filter(edge=>!removed.has(edge.from)&&!removed.has(edge.to));
   const unverified=report.nodes.filter(node=>node.kind==="profile"&&node.availability?.status==="unverified").length;
   report.filtering={checkedProfiles:checked,removedProfiles:profiles.filter(n=>removed.has(n.id)).length,unverifiedProfiles:unverified,uncheckedProfiles:queue.length};
-  if(profiles.length) report.sources.push({name:"Pemeriksaan profil & aktivitas",status:unverified?"limited":"ok",message:`${checked}/${profiles.length} profil diperiksa; ${report.filtering.removedProfiles} halaman kosong/tidak ditemukan dihapus. ${unverified} profil belum dapat dikonfirmasi. Data aktivitas memakai API publik yang didukung; data platform tertutup tidak ditebak.`});
+  if(profiles.length) report.sources.push({name:"Pemeriksaan profil & aktivitas",status:unverified?"limited":"ok",message:`${checked}/${profiles.length} profil diperiksa; ${report.filtering.removedProfiles} halaman kosong/tidak ditemukan dihapus. ${unverified} profil belum dapat dikonfirmasi. Data aktivitas memakai API publik yang didukung; data platform tertutup tidak ditebak.${options.inspectPages===false?" Cek halaman profil lain tidak dipilih.":""}`});
   for(const name of ["Apify / Instagram","TwitterAPI.io / X"] as const) {
     const diagnostics=profiles.map(n=>n.activityStatus).filter(d=>d?.provider===name);
     if(!diagnostics.length)continue;

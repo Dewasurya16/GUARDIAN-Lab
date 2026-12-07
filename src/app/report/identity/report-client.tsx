@@ -6,6 +6,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { EmailReportButton, htmlSource } from "@/components/reports/email-report-button";
 import { REASON_LABELS } from "@/features/identity-osint/instagram-bot-labels";
 import { KIND_LABEL, PROFILE_REPORT_STORAGE_KEY, STRENGTH_LABEL, buildIdentityProfile, type AccountStrength, type ProfileTally } from "@/features/identity-osint/profile";
+import { toolSelectionText } from "@/features/identity-osint/tools";
 import { isCorroborated, isValidAccount, type TrustAssessment, type TrustVerdict } from "@/features/identity-osint/trust-score";
 import type { IdentityAiReport, IdentityNode, IdentityReport, InstagramBotDetection } from "@/features/identity-osint/types";
 import { prepareIdentityReportForPrint, publicProfileRegions, trustForPrint } from "./report-data";
@@ -384,6 +385,7 @@ export function IdentityReportDocument({ report: original, trust, analyst }: { r
       <h2 className="pr-h2"><span className="pr-no">{num()}</span>Sumber data <small>{profile.sources.ok} dari {profile.sources.total} berhasil</small></h2>
       <div className="pr-table-wrap"><table className="pr-table"><thead><tr><th>Sumber</th><th>Status</th><th>Keterangan</th></tr></thead>
         <tbody>{report.sources.map(s => <tr key={s.name}><td><b>{s.name}</b></td><td><span className="pr-flag"><Dot tone={SOURCE_STATUS[s.status]?.tone ?? "neutral"} />{SOURCE_STATUS[s.status]?.text ?? s.status}</span></td><td>{s.message}</td></tr>)}</tbody></table></div>
+      {report.tools ? <p className="pr-note">{toolSelectionText(report.tools)}</p> : null}
       {report.notices.length ? <ul className="pr-steps">{report.notices.map(notice => <li key={notice}>{notice}</li>)}</ul> : null}
     </section>
 

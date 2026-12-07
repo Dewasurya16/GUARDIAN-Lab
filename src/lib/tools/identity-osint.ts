@@ -6,6 +6,7 @@ import { addEdge, addNode, expandEmail, expandPhone, isInternalEmailDomain, merg
 import type { IdentityKind, IdentityReport } from "@/features/identity-osint/types";
 import { checkRegistrations, type RegistrationOptions } from "./registration-check";
 import { runUserScanner, startUserScanner, type UserScannerOptions } from "./user-scanner";
+import { IDENTITY_TOOL_IDS, USERNAME_SEARCH_TOOLS, legacyTools, type IdentityToolId } from "@/features/identity-osint/tools";
 
 export { markCombinedCorroboration } from "@/features/identity-osint/graph-evidence";
 
@@ -20,8 +21,13 @@ export const IdentityRequestSchema = z.object({
   /** Optional extra inputs searched together with the target and joined into one graph. */
   email: z.string().trim().max(254).optional().transform(v => v || undefined),
   phone: z.string().trim().max(32).optional().transform(v => v || undefined),
-}).superRefine(({ target, kind, email, phone }, ctx) => {
+  /** Tools to run (picker). When given, the booleans above no longer select tools; see resolveIdentityTools. */
+  tools: z.array(z.enum(IDENTITY_TOOL_IDS)).max(40).optional().transform(v => v && [...new Set(v)]),
+}).superRefine(({ target, kind, email, phone, tools }, ctx) => {
   const resolved = resolveIdentityKind(target, kind);
+  if (tools && resolved === "username" && !tools.some(t => USERNAME_SEARCH_TOOLS.includes(t))) {
+    ctx.addIssue({ code: "custom", message: "Pilih minimal satu tool pencarian username: Maigret, Sherlock, atau user-scanner.", path: ["tools"] });
+  }
   if (email && !z.string().email().safeParse(email).success) ctx.addIssue({ code: "custom", message: "Format email tambahan tidak valid.", path: ["email"] });
   if (phone && (!/^\+?[\d\s().-]+$/.test(phone) || phone.replace(/\D/g, "").length < 7 || phone.replace(/\D/g, "").length > 15)) {
     ctx.addIssue({ code: "custom", message: "Nomor tambahan harus 7–15 digit, misalnya +6281234567890.", path: ["phone"] });
@@ -39,13 +45,24 @@ export const IdentityRequestSchema = z.object({
   }
 });
 
+/** The tools this request runs: `tools` when given, else what the legacy booleans selected (Telegram, MCP). */
+export function resolveIdentityTools(parsed: z.output<typeof IdentityRequestSchema>): ReadonlySet<IdentityToolId> {
+  return new Set(parsed.tools ?? legacyTools(parsed));
+}
+
 export function resolveIdentityKind(target: string, kind: "auto" | IdentityKind): IdentityKind {
   if (kind !== "auto") return kind;
   if (target.includes("@")) return "email";
   return /^\+?[\d\s().-]+$/.test(target) ? "phone" : "username";
 }
 
-interface LookupOptions extends MaigretOptions, Pick<ContactLookupOptions, "fetchImpl" | "resolveMx" | "gravatarApiKey" | "defaultCountry"> { internalDomains?: string[]; runSherlock?: MaigretOptions["run"]; registrations?: RegistrationOptions; userScanner?: UserScannerOptions }
+interface LookupOptions extends MaigretOptions, Pick<ContactLookupOptions, "fetchImpl" | "resolveMx" | "gravatarApiKey" | "defaultCountry"> {
+  internalDomains?: string[]; runSherlock?: MaigretOptions["run"]; registrations?: RegistrationOptions; userScanner?: UserScannerOptions;
+  /** Selected tools; undefined runs every tool. Registrations and user-scanner follow their own `enabled` options. */
+  tools?: ReadonlySet<IdentityToolId>;
+}
+const uses = (options: LookupOptions, tool: IdentityToolId) => !options.tools || options.tools.has(tool);
+const NO_EXPANSION: Expansion = { sources: [], searches: [] };
 
 /**
  * Search the primary target, then any extra email/phone into the SAME graph. Extra inputs get the
@@ -71,7 +88,7 @@ export async function lookupIdentity(input: z.input<typeof IdentityRequestSchema
     addEdge(report, "target", id, "dicari bersama (input analis)", "input");
     inputs.push({ kind: "email", value: email, nodeId: id });
     if (isInternalEmailDomain(email.split("@")[1]!, options.internalDomains)) report.sources.push({ name: "Email tambahan", status: "blocked", message: "Email domain internal tidak dikirim ke layanan publik." });
-    else tasks.push(expandEmail(report, id, email, contactOptions), checkRegistrations(report, id, { kind: "email", value: email }, options.registrations).then(() => ({ sources: [], searches: [] })),
+    else tasks.push(uses(options, "contact_lookup") ? expandEmail(report, id, email, contactOptions) : Promise.resolve(NO_EXPANSION), checkRegistrations(report, id, { kind: "email", value: email }, options.registrations).then(() => ({ sources: [], searches: [] })),
       runUserScanner(report, id, "email", email, options.userScanner, emailScan).then(() => ({ sources: [], searches: [] })));
   }
   if (parsed.phone) {
@@ -111,7 +128,9 @@ async function lookupSingle(parsed: z.output<typeof IdentityRequestSchema>, opti
     if (isInternalEmailDomain(target.split("@")[1]!, options.internalDomains)) return blocked("Email domain internal tidak dikirim ke layanan publik.");
     report.notices = ["Akun yang ditampilkan ditautkan ke email melalui Gravatar atau email publik GitHub. Email tidak diubah menjadi username dan Maigret/Sherlock tidak dijalankan. Hubungan ini perlu verifikasi analis."];
     const [expansion] = await Promise.all([
-      expandEmail(report, "target", target, { signal: options.signal, fetchImpl: options.fetchImpl, resolveMx: options.resolveMx, gravatarApiKey: options.gravatarApiKey, internalDomains: options.internalDomains }),
+      uses(options, "contact_lookup")
+        ? expandEmail(report, "target", target, { signal: options.signal, fetchImpl: options.fetchImpl, resolveMx: options.resolveMx, gravatarApiKey: options.gravatarApiKey, internalDomains: options.internalDomains })
+        : Promise.resolve(NO_EXPANSION),
       checkRegistrations(report, "target", { kind: "email", value: target }, options.registrations),
       runUserScanner(report, "target", "email", target, options.userScanner),
     ]);
@@ -138,11 +157,11 @@ async function lookupSingle(parsed: z.output<typeof IdentityRequestSchema>, opti
   report.searches = [{ label: "Web publik", url: "https://www.google.com/search?q=" + encodeURIComponent(query) }];
   // user-scanner runs in parallel with Maigret/Sherlock and is merged after their reports are combined.
   const userScan = startUserScanner("username", target, options.userScanner);
-  const results=await Promise.allSettled([
-    scanWithMaigret(structuredClone(report),options),
-    scanWithSherlock(structuredClone(report),{signal:options.signal,run:options.runSherlock}),
-  ]);
-  const reports=results.map((result,index)=>result.status==="fulfilled"?result.value:{...report,sources:[{name:index===0?"Maigret":"Sherlock",status:"unavailable" as const,message:"Mesin pencarian belum tersedia; hasil mesin lain tetap ditampilkan."}]});
+  // Only the selected engines run; a username search may also rely on user-scanner alone.
+  const engines = ([["Maigret", () => scanWithMaigret(structuredClone(report), options)], ["Sherlock", () => scanWithSherlock(structuredClone(report), { signal: options.signal, run: options.runSherlock })]] as const)
+    .filter(([name]) => uses(options, name === "Maigret" ? "maigret" : "sherlock"));
+  const results = await Promise.allSettled(engines.map(([, scan]) => scan()));
+  const reports = results.map((result, index) => result.status === "fulfilled" ? result.value : { ...report, sources: [{ name: engines[index]![0], status: "unavailable" as const, message: "Mesin pencarian belum tersedia; hasil mesin lain tetap ditampilkan." }] });
   const merged = mergeIdentityReports(report,reports);
   if (userScan) await runUserScanner(merged, "target", "username", target, options.userScanner, userScan);
   return merged;

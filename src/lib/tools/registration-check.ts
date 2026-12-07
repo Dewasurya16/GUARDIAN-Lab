@@ -21,7 +21,8 @@ const Result = z.object({
 export type RegistrationResult = z.infer<typeof Result>;
 export type RegistrationRunner = (contact: RegistrationContact, signal?: AbortSignal) => Promise<unknown>;
 export type RegistrationContact = { kind: "email"; value: string } | { kind: "phone"; meta: PhoneMetadata };
-export interface RegistrationOptions { enabled: boolean; run?: RegistrationRunner; signal?: AbortSignal }
+/** `email` (holehe) and `phone` (ignorant) default to true; a false one is skipped before any budget is used. */
+export interface RegistrationOptions { enabled: boolean; email?: boolean; phone?: boolean; run?: RegistrationRunner; signal?: AbortSignal }
 
 const NAMES: Record<string, string> = { twitter: "X (Twitter)", github: "GitHub", lastfm: "Last.fm", soundcloud: "SoundCloud", codepen: "CodePen", devrant: "devRant", anydo: "Any.do", vsco: "VSCO", replit: "Replit", teamtreehouse: "Treehouse", odnoklassniki: "OK.ru" };
 const HOST_ALIASES: Record<string, string> = { "x.com": "twitter.com", "fb.com": "facebook.com", "youtu.be": "youtube.com" };
@@ -61,6 +62,7 @@ const defaultRunner: RegistrationRunner = (contact, signal) => {
 /** Run one registration check for a contact node, within the per-request budget. */
 export async function checkRegistrations(report: IdentityReport, contactNodeId: string, contact: RegistrationContact, options?: RegistrationOptions): Promise<void> {
   if (!options?.enabled || process.env.IDENTITY_REGISTRATION_CHECKS === "false") return;
+  if (options[contact.kind] === false) return;
   const budget = report.registrations ??= { emails: 0, phones: 0, platforms: 0, skipped: 0 };
   const isEmail = contact.kind === "email";
   if ((isEmail ? budget.emails : budget.phones) >= (isEmail ? REGISTRATION_LIMITS.emails : REGISTRATION_LIMITS.phones)) { budget.skipped++; return; }

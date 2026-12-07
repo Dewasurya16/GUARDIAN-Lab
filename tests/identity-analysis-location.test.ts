@@ -24,9 +24,12 @@ describe("location profiling stage in the identity pipeline", () => {
     vi.stubEnv("INTERNAL_DOMAINS", "intra.go.id");
     const request = new AbortController();
     await runIdentityAnalysis({ target: "jane", includeSocialProviders: true, includeAi: false, includeRegistrations: false }, { signal: request.signal });
-    expect(seen.location).toHaveLength(1);
-    expect(seen.location[0]!.internalDomains).toContain("intra.go.id");
-    expect(seen.location[0]!.signal).toBe(request.signal);
+    // Two waves: account-based actors alongside the pivot, then everything the pivot may have added.
+    expect(seen.location).toHaveLength(2);
+    for (const call of seen.location) {
+      expect(call.internalDomains).toContain("intra.go.id");
+      expect(call.signal).toBe(request.signal);
+    }
   });
 
   it("does not spend Apify credits when paid providers are off", async () => {

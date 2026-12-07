@@ -214,3 +214,36 @@ describe("gating, budget and failures", () => {
     expect(started(fallback).map(s => s.params.get("maxTotalChargeUsd"))).toEqual(["0.1", "0.1"]);
   });
 });
+
+describe("waves: source subset and accounts an earlier wave handled", () => {
+  const tk = (n: number) => profile(`tk${n}`, `https://www.tiktok.com/@tk${n}`);
+  const tiktokRuns = (fetchImpl: ReturnType<typeof apify>) => started(fetchImpl).filter(r => r.actor === TIKTOK_ACTOR);
+
+  it("runs only the requested sources", async () => {
+    const r = report("phone", "+6281234567890", [tk(1), profile("y1", "https://www.youtube.com/@janechannel")]);
+    const fetchImpl = apify({});
+    await profileLocationsWithApify(r, { config, env, fetchImpl, now, sources: ["tiktok"] });
+    expect(started(fetchImpl).map(r => r.actor)).toEqual([TIKTOK_ACTOR]);
+  });
+
+  it("never runs a source the server disabled, even when requested", async () => {
+    const fetchImpl = apify({});
+    await profileLocationsWithApify(report("username", "jane", [tk(1)]), { config, env: { APIFY_LOCATION_SOURCES: "youtube" }, fetchImpl, now, sources: ["tiktok"] });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("looks up only new accounts, within what is left of the per-source limit", async () => {
+    const r = report("username", "jane", [tk(1), tk(2), tk(3), tk(4), tk(5)]);
+    const fetchImpl = apify({});
+    await profileLocationsWithApify(r, { config, env, fetchImpl, now, skipAccounts: new Set(["tk1", "tk2"]) });
+    expect(tiktokRuns(fetchImpl).map(run => run.input.profiles)).toEqual([["tk3"]]);
+  });
+
+  it("adds no run and no source when every account was handled", async () => {
+    const r = report("username", "jane", [tk(1), tk(2)]);
+    const fetchImpl = apify({});
+    await profileLocationsWithApify(r, { config, env, fetchImpl, now, skipAccounts: new Set(["tk1", "tk2"]) });
+    expect(tiktokRuns(fetchImpl)).toEqual([]);
+    expect(r.sources.find(s => s.name === "Lokasi TikTok (Apify)")).toBeUndefined();
+  });
+});
