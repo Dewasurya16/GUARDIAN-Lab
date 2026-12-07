@@ -1,5 +1,10 @@
 import crypto from "node:crypto";
+import { isIP } from "node:net";
 import { NextResponse } from "next/server";
+import {
+  getRecaptchaConfigStatus,
+  verifyRecaptchaToken,
+} from "@/lib/auth/recaptcha";
 import {
   INACTIVE_ACCOUNT_MESSAGE,
   LoginRequestSchema,
@@ -15,6 +20,20 @@ import { assuranceLevels, mfaGateReason } from "@/lib/auth/assurance";
 const NEXT_STEP = { mfa_required: "verify_mfa", mfa_enrollment_required: "enroll_mfa" } as const;
 
 export const runtime = "nodejs";
+
+function extractClientIp(request: Request): string | null {
+  const forwarded = request.headers.get("x-forwarded-for");
+  const candidate =
+    forwarded?.split(",", 1)[0]?.trim() ||
+    request.headers.get("x-real-ip")?.trim() ||
+    "";
+
+  if (!candidate) {
+    return null;
+  }
+
+  return isIP(candidate) ? candidate : null;
+}
 
 export async function POST(request: Request) {
   const requestId = `req_${crypto.randomUUID()}`;
@@ -91,6 +110,46 @@ export async function POST(request: Request) {
         },
         { status: 503 },
       );
+    }
+
+    const recaptchaStatus = getRecaptchaConfigStatus();
+    if (recaptchaStatus === "misconfigured") {
+      reqLogger.warn("Google reCAPTCHA configuration is incomplete on server");
+      return NextResponse.json(
+        {
+          error: {
+            code: "CAPTCHA_MISCONFIGURED",
+            message:
+              "Konfigurasi Google reCAPTCHA belum lengkap (pastikan Site Key dan Secret Key terisi di .env.local).",
+            requestId,
+          },
+        },
+        { status: 503, headers: { "Cache-Control": "no-store" } },
+      );
+    }
+
+    if (recaptchaStatus === "enabled") {
+      const captchaResult = await verifyRecaptchaToken({
+        token: parsed.data.recaptchaToken,
+        remoteIp: extractClientIp(request),
+      });
+
+      if (!captchaResult.ok) {
+        reqLogger.warn(
+          { captchaErrorCode: captchaResult.code },
+          "Login rejected by Google reCAPTCHA verification",
+        );
+        return NextResponse.json(
+          {
+            error: {
+              code: captchaResult.code,
+              message: captchaResult.message,
+              requestId,
+            },
+          },
+          { status: captchaResult.status, headers: { "Cache-Control": "no-store" } },
+        );
+      }
     }
 
     const supabase = await createSupabaseServerClient();

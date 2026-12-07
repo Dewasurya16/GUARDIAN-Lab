@@ -4,6 +4,10 @@ import { LoginForm } from "@/app/login/login-form";
 import { mfaGatePath } from "@/features/auth-mfa/mfa-state";
 import { emailVerificationPolicy } from "@/features/auth-otp/email-verification";
 import {
+  getRecaptchaConfigStatus,
+  getRecaptchaSiteKey,
+} from "@/lib/auth/recaptcha";
+import {
   INACTIVE_ACCOUNT_MESSAGE,
   getCurrentAnalystSession,
 } from "@/lib/auth/session";
@@ -47,12 +51,17 @@ export default async function LoginPage({
         ? INACTIVE_ACCOUNT_MESSAGE
         : undefined;
 
+  const recaptchaStatus = getRecaptchaConfigStatus();
+  const recaptchaSiteKey = recaptchaStatus === "enabled" ? getRecaptchaSiteKey() : null;
+
   return (
     <Login3DShell>
       <LoginForm
         supabaseReady={isSupabaseConfigured()}
         supabaseAdminReady={isSupabaseAdminConfigured()}
         simulationAllowed={isSimulationModeAllowed()}
+        recaptchaSiteKey={recaptchaSiteKey}
+        recaptchaMisconfigured={recaptchaStatus === "misconfigured"}
         initialNotice={initialNotice}
         initialSuccess={initialSuccess}
         initialMode={initialMode}

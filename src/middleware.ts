@@ -3,6 +3,7 @@ import {
   SIM_SESSION_COOKIE_NAME,
   resolveMiddlewareAccess,
 } from "@/lib/auth/middleware-guard";
+import { getRecaptchaSiteKey } from "@/lib/auth/recaptcha";
 import { isSupabaseConfigured } from "@/lib/db/connection-mode";
 import { buildContentSecurityPolicy, createNonce } from "@/lib/http/csp";
 import { publicOrigin } from "@/lib/http/same-origin";
@@ -33,7 +34,12 @@ export function middleware(request: NextRequest) {
   }
 
   const nonce = createNonce();
-  const csp = buildContentSecurityPolicy({ nonce, isDev: process.env.NODE_ENV !== "production" });
+  const allowRecaptcha = pathname === "/login" && getRecaptchaSiteKey() !== null;
+  const csp = buildContentSecurityPolicy({
+    nonce,
+    isDev: process.env.NODE_ENV !== "production",
+    allowRecaptcha,
+  });
   // Next.js reads the nonce from the request's CSP header and stamps it on its own inline scripts;
   // the root layout reads x-nonce for the theme and loader boot scripts.
   const requestHeaders = new Headers(request.headers);
