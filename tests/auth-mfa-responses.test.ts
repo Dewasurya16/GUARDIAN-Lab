@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { classifyMfaError } from "@/features/auth-mfa/mfa-errors";
-import { enrollResponse, recoveryConfirmResponse, recoveryRequestResponse, verifyTotpResponse, regenerateBackupCodesResponse } from "@/features/auth-mfa/mfa-responses";
+import { enrollResponse, recoveryConfirmResponse, recoveryRequestResponse, verifyTotpResponse, redeemBackupCodeResponse, regenerateBackupCodesResponse } from "@/features/auth-mfa/mfa-responses";
 
 describe("classifyMfaError", () => {
   it("separates a wrong code from a project setting and from an outage", () => {
@@ -96,5 +96,14 @@ describe("regenerateBackupCodesResponse", () => {
     expect(regenerateBackupCodesResponse({ ok: false, reason: "no_session" })).toMatchObject({ status: 401 });
     expect(regenerateBackupCodesResponse({ ok: false, reason: "not_enrolled" })).toMatchObject({ status: 409 });
     expect(regenerateBackupCodesResponse({ ok: false, reason: "rate_limited", retryAfterSeconds: 60 })).toMatchObject({ status: 429, retryAfterSeconds: 60 });
+  });
+});
+
+describe("redeemBackupCodeResponse", () => {
+  it("sends a recovered account to enrolment and names the code format on a typo", () => {
+    expect(redeemBackupCodeResponse({ outcome: "recovered" })).toEqual({ status: 200, body: { ok: true, next: "enroll" } });
+    expect(redeemBackupCodeResponse({ outcome: "invalid" })).toMatchObject({ status: 400, body: { error: { code: "BACKUP_CODE_INVALID" } } });
+    expect(JSON.stringify(redeemBackupCodeResponse({ outcome: "malformed" }))).toContain("ABCDE-FGHJK");
+    expect(redeemBackupCodeResponse({ outcome: "rate_limited", retryAfterSeconds: 300 })).toMatchObject({ status: 429, retryAfterSeconds: 300 });
   });
 });

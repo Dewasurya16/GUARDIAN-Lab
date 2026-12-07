@@ -2,6 +2,7 @@ import { verificationResponse } from "@/features/auth-otp/verification-response"
 import type {
   ConfirmReplacementResult,
   RecoveryConfirmResult,
+  RedeemBackupCodeResult,
   RegenerateBackupCodesResult,
   RecoveryRequestResult,
   StartEnrollmentResult,
@@ -120,5 +121,22 @@ export function regenerateBackupCodesResponse(result: RegenerateBackupCodesResul
       return fail(403, "MFA_STEP_UP_REQUIRED", "Masukkan kode authenticator dulu sebelum membuat kode cadangan baru.");
     case "rate_limited":
       return fail(429, "RATE_LIMITED", "Kode cadangan sudah terlalu sering dibuat. Coba lagi nanti.", result.retryAfterSeconds);
+  }
+}
+
+export function redeemBackupCodeResponse(result: RedeemBackupCodeResult): MfaResponse {
+  switch (result.outcome) {
+    case "recovered":
+      return { status: 200, body: { ok: true, next: "enroll" } };
+    case "invalid":
+      return fail(400, "BACKUP_CODE_INVALID", "Kode cadangan tidak cocok atau sudah pernah dipakai.");
+    case "malformed":
+      return fail(422, "VALIDATION_ERROR", "Kode cadangan terdiri dari 10 huruf dan angka, contoh ABCDE-FGHJK.");
+    case "no_session":
+      return NO_SESSION();
+    case "not_enrolled":
+      return fail(409, "MFA_NOT_ENROLLED", "Akun ini belum memiliki aplikasi authenticator. Muat ulang halaman untuk mendaftarkannya.");
+    case "rate_limited":
+      return fail(429, "RATE_LIMITED", "Terlalu banyak percobaan kode cadangan. Tunggu beberapa menit lalu coba lagi.", result.retryAfterSeconds);
   }
 }

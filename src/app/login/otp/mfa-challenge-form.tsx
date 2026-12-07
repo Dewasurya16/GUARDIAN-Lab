@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { startGuardianPageLoader } from "@/components/theme/guardian-loader-script";
 import { ErrorAlert, INLINE_LINK, InlineSpinner, PRIMARY_BUTTON } from "../auth-ui";
+import { BackupCodeForm } from "./backup-code-form";
 import { CODE_LENGTH } from "../email-code-input";
 import { OneTimeCodeField } from "../one-time-code-field";
 import { postJson } from "./client-api";
@@ -20,6 +21,7 @@ export function MfaChallengeForm({ next }: { next: string }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errorKey, setErrorKey] = useState(0);
+  const [useBackup, setUseBackup] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -62,6 +64,20 @@ export function MfaChallengeForm({ next }: { next: string }) {
     }
   }
 
+  if (useBackup) {
+    return (
+      <div className="space-y-4">
+        <BackupCodeForm next={next} />
+        <p className="text-center text-xs text-stone">
+          <button type="button" onClick={() => setUseBackup(false)} className={INLINE_LINK}>
+            Kembali ke kode authenticator
+          </button>
+        </p>
+        <SignOutButton />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
       <p id={HINT_ID} className="auth-field text-sm text-stone [text-wrap:pretty]">
@@ -98,11 +114,14 @@ export function MfaChallengeForm({ next }: { next: string }) {
         </button>
       </form>
 
-      <p className="text-center text-xs text-stone">
+      <div className="flex flex-col items-center gap-1 text-center text-xs text-stone">
+        <button type="button" onClick={() => setUseBackup(true)} disabled={submitting} className={INLINE_LINK}>
+          Pakai kode cadangan
+        </button>
         <Link href={`/login/otp/pemulihan?next=${encodeURIComponent(next)}`} className={INLINE_LINK}>
-          Tidak bisa membuka aplikasi authenticator?
+          Tidak punya kode cadangan? Pulihkan lewat email
         </Link>
-      </p>
+      </div>
 
       <SignOutButton disabled={submitting} />
     </div>

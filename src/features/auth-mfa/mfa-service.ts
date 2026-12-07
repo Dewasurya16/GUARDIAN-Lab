@@ -3,7 +3,7 @@ import { issueOtp, verifyOtp, type OtpDeps } from "@/features/auth-otp/service";
 import { isStepUpFresh } from "@/lib/auth/assurance";
 import type { AnalystRole } from "@/lib/db/database.types";
 import type { SecurityAlertKind } from "@/lib/email/security-alert";
-import { issueBackupCodes, type BackupCodeDeps } from "./backup-codes";
+import { hashBackupCode, issueBackupCodes, normalizeBackupCode, type BackupCodeDeps } from "./backup-codes";
 import { toQrImageSrc } from "./mfa-state";
 
 /** Shown as the account name in Google Authenticator and other apps. */
@@ -315,5 +315,44 @@ export async function confirmMfaRecovery(deps: MfaRecoveryDeps, input: { rawCode
       .catch(() => undefined);
   }
   await deps.port.securityAlert({ kind: "authenticator_recovered", userId: user.id, email: user.email });
+  return { outcome: "recovered" };
+}
+
+export type RedeemBackupCodeResult =
+  | { outcome: "recovered" | "invalid" | "malformed" | "no_session" | "not_enrolled" }
+  | { outcome: "rate_limited"; retryAfterSeconds: number };
+
+/**
+ * Supabase raises a session to aal2 only through its own TOTP verify, so a backup code cannot sign in by
+ * itself. It works as instant recovery instead: every TOTP factor goes and the next screen is a new
+ * enrolment (spec K1). No waiting period, unlike email: only an aal2 session ever saw these codes.
+ */
+export async function redeemBackupCode(
+  deps: BackupCodeDeps & { port: MfaPort },
+  input: { rawCode: string; rateLimit: RateLimitCheck },
+): Promise<RedeemBackupCodeResult> {
+  const code = normalizeBackupCode(input.rawCode);
+  if (!code) return { outcome: "malformed" };
+
+  const { port } = deps;
+  const user = await port.getUser();
+  if (!user) return { outcome: "no_session" };
+  const factors = totpFactors(await port.listFactors());
+  if (!factors.some((factor) => factor.status === "verified")) return { outcome: "not_enrolled" };
+
+  const limit = await input.rateLimit(user.id);
+  if (!limit.allowed) return { outcome: "rate_limited", retryAfterSeconds: limit.retryAfterSeconds };
+
+  if (!(await deps.store.redeem(user.id, hashBackupCode(user.id, code, deps.pepper)))) {
+    await port.audit({ action: "mfa_failed", userId: user.id, metadata: { method: "backup_code" } }).catch(() => undefined);
+    return { outcome: "invalid" };
+  }
+
+  await port.audit({ action: "mfa_backup_code_used", userId: user.id }).catch(() => undefined);
+  for (const factor of factors) {
+    await port.adminDeleteFactor(user.id, factor.id);
+    await port.audit({ action: "mfa_unenrolled", userId: user.id, metadata: { factorId: factor.id, reason: "backup_code" } }).catch(() => undefined);
+  }
+  await port.securityAlert({ kind: "backup_code_used", userId: user.id, email: user.email });
   return { outcome: "recovered" };
 }

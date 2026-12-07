@@ -318,8 +318,8 @@ export function SecurityClient({ simulation, authenticator, loadFailed, backupCo
 
       {!simulation ? (
         <p className="max-w-4xl text-xs text-stone [text-wrap:pretty]">
-          HP hilang dan tidak bisa masuk? Di layar kode saat masuk, pilih &quot;Tidak bisa membuka aplikasi authenticator?&quot; untuk
-          pemulihan lewat email, atau minta Admin SOC mereset authenticator Anda.
+          HP hilang dan tidak bisa masuk? Di layar kode saat masuk, pilih &quot;Pakai kode cadangan&quot;. Tanpa kode cadangan, pilih
+          pemulihan lewat email (berlaku 24 jam kemudian), atau minta Admin SOC mereset authenticator Anda.
         </p>
       ) : null}
       {stepUp.dialog}

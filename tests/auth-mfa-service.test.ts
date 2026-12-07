@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import type { BackupCodeStore } from "@/features/auth-mfa/backup-codes";
+import { hashBackupCode, type BackupCodeStore } from "@/features/auth-mfa/backup-codes";
 import {
   confirmMfaRecovery,
+  redeemBackupCode,
   regenerateBackupCodes,
   confirmTotpReplacement,
   startTotpReplacement,
@@ -424,5 +425,76 @@ describe("regenerateBackupCodes", () => {
       reason: "rate_limited",
       retryAfterSeconds: 120,
     });
+  });
+});
+
+describe("redeemBackupCode", () => {
+  const allow = () => ({ allowed: true, retryAfterSeconds: 0 });
+  const PEPPER = "p".repeat(32);
+  const GOOD = "ABCDE-FGHJK";
+
+  /** A store holding one unused code, with the same atomic "only once" rule as the database. */
+  function oneCodeStore() {
+    const unused = new Set([hashBackupCode(USER.id, "ABCDEFGHJK", PEPPER)]);
+    const store: BackupCodeStore = {
+      replaceAll: vi.fn(async () => {}),
+      redeem: vi.fn(async (_userId: string, hash: string) => unused.delete(hash)),
+      remaining: vi.fn(async () => unused.size),
+    };
+    return store;
+  }
+
+  const enrolled = () => fakePort({ factors: [{ id: "v1", factorType: "totp", status: "verified" }, { id: "u1", factorType: "totp", status: "unverified" }] });
+
+  it("removes every authenticator, audits and alerts, then sends the person to enrol a new one", async () => {
+    const { port, factors } = enrolled();
+    const store = oneCodeStore();
+    expect(await redeemBackupCode({ port, store, pepper: PEPPER }, { rawCode: "abcde fghjk", rateLimit: allow })).toEqual({ outcome: "recovered" });
+    expect(factors).toEqual([]);
+    expect(port.audit).toHaveBeenCalledWith({ action: "mfa_backup_code_used", userId: USER.id });
+    expect(port.audit).toHaveBeenCalledWith({ action: "mfa_unenrolled", userId: USER.id, metadata: { factorId: "v1", reason: "backup_code" } });
+    expect(port.securityAlert).toHaveBeenCalledWith({ kind: "backup_code_used", ...ALERT_TO });
+  });
+
+  it("accepts each code once, even when two requests race", async () => {
+    const store = oneCodeStore();
+    const deps = { port: enrolled().port, store, pepper: PEPPER };
+    const results = await Promise.all([
+      redeemBackupCode(deps, { rawCode: GOOD, rateLimit: allow }),
+      redeemBackupCode(deps, { rawCode: GOOD, rateLimit: allow }),
+    ]);
+    expect(results.map((r) => r.outcome).sort()).toEqual(["invalid", "recovered"]);
+  });
+
+  it("keeps the authenticator on a wrong code and audits the failure", async () => {
+    const { port, factors } = enrolled();
+    expect(await redeemBackupCode({ port, store: oneCodeStore(), pepper: PEPPER }, { rawCode: "ZZZZZ-ZZZZZ", rateLimit: allow })).toEqual({
+      outcome: "invalid",
+    });
+    expect(factors).toHaveLength(2);
+    expect(port.adminDeleteFactor).not.toHaveBeenCalled();
+    expect(port.audit).toHaveBeenCalledWith({ action: "mfa_failed", userId: USER.id, metadata: { method: "backup_code" } });
+  });
+
+  it("checks the format before spending a rate-limit slot, and honours the limit", async () => {
+    const store = oneCodeStore();
+    const rateLimit = vi.fn(allow);
+    expect(await redeemBackupCode({ port: enrolled().port, store, pepper: PEPPER }, { rawCode: "123456", rateLimit })).toEqual({ outcome: "malformed" });
+    expect(rateLimit).not.toHaveBeenCalled();
+    expect(
+      await redeemBackupCode({ port: enrolled().port, store, pepper: PEPPER }, { rawCode: GOOD, rateLimit: () => ({ allowed: false, retryAfterSeconds: 300 }) }),
+    ).toEqual({ outcome: "rate_limited", retryAfterSeconds: 300 });
+    expect(store.redeem).not.toHaveBeenCalled();
+  });
+
+  it("needs a session and an authenticator to recover", async () => {
+    const store = oneCodeStore();
+    expect(await redeemBackupCode({ port: fakePort({ user: null }).port, store, pepper: PEPPER }, { rawCode: GOOD, rateLimit: allow })).toEqual({
+      outcome: "no_session",
+    });
+    expect(await redeemBackupCode({ port: fakePort().port, store, pepper: PEPPER }, { rawCode: GOOD, rateLimit: allow })).toEqual({
+      outcome: "not_enrolled",
+    });
+    expect(store.redeem).not.toHaveBeenCalled();
   });
 });

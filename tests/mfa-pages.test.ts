@@ -56,7 +56,8 @@ describe("MfaChallengeForm", () => {
 
   it("links to email recovery, keeping next", () => {
     expect(html).toContain('href="/login/otp/pemulihan?next=%2Fdashboard%2Friwayat"');
-    expect(html).toContain("Tidak bisa membuka aplikasi authenticator?");
+    expect(html).toContain("Tidak punya kode cadangan? Pulihkan lewat email");
+    expect(html).toContain("Pakai kode cadangan");
   });
 
   it("names its actions and keeps them tappable", () => {
