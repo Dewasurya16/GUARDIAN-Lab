@@ -21,6 +21,15 @@ export interface MfaResponse<T extends object = object> {
 const fail = (status: number, code: string, message: string, retryAfterSeconds?: number): MfaResponse =>
   ({ status, body: { error: { code, message } }, ...(retryAfterSeconds ? { retryAfterSeconds } : {}) });
 
+/** 423 rather than 429: the account is locked, not the caller; waiting out a request quota will not help. */
+const LOCKED = (retryAfterSeconds: number) =>
+  fail(
+    423,
+    "MFA_LOCKED",
+    `Terlalu banyak kode salah. Verifikasi dikunci sementara. Pakai kode cadangan, atau tunggu ${Math.max(1, Math.ceil(retryAfterSeconds / 60))} menit.`,
+    retryAfterSeconds,
+  );
+
 const NO_SESSION = () => fail(401, "NO_SESSION", "Sesi masuk berakhir. Masuk kembali dengan email dan kata sandi.");
 
 export function enrollResponse(result: StartEnrollmentResult): MfaResponse {
@@ -47,6 +56,8 @@ export function verifyTotpResponse(result: VerifyTotpResult): MfaResponse {
       return fail(409, "MFA_NOT_ENROLLED", "Belum ada aplikasi authenticator yang terdaftar. Muat ulang halaman untuk mendaftarkannya.");
     case "rate_limited":
       return fail(429, "RATE_LIMITED", "Terlalu banyak percobaan kode. Tunggu sebentar lalu coba lagi.", result.retryAfterSeconds);
+    case "locked":
+      return LOCKED(result.retryAfterSeconds);
   }
 }
 

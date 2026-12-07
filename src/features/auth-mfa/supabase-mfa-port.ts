@@ -4,7 +4,7 @@ import { createSupabaseServerClient } from "@/lib/db/supabase-server";
 import { sendSecurityAlertEmail } from "@/lib/email/security-alert";
 import { createChildLogger } from "@/lib/logger";
 import { MfaNotEnabledError, classifyMfaError } from "./mfa-errors";
-import type { MfaPort } from "./mfa-service";
+import type { MfaPort, MfaUser } from "./mfa-service";
 
 const logger = createChildLogger({ component: "mfa" });
 
@@ -23,7 +23,7 @@ export async function createSupabaseMfaPort(context: { ipAddress: string | null;
   const supabase = await createSupabaseServerClient();
   const admin = createSupabaseAdminClient();
   let cachedSession: Promise<VerifiedSession> | null = null;
-  let cachedUser: Promise<{ id: string; email: string } | null> | null = null;
+  let cachedUser: Promise<MfaUser | null> | null = null;
 
   // One server-checked read per request: the user, the aal claim and the factor list all come from it.
   function verifiedSession() {
@@ -37,11 +37,12 @@ export async function createSupabaseMfaPort(context: { ipAddress: string | null;
     if (session.kind !== "signed_in" || !session.user.email) return null;
     const { data: profile, error: profileError } = await supabase
       .from("user_profiles")
-      .select("is_active")
+      .select("is_active, full_name, role")
       .eq("id", session.user.id)
       .maybeSingle();
     if (profileError) throw new Error(`Profile lookup failed: ${profileError.code ?? profileError.message}`);
-    return profile?.is_active ? { id: session.user.id, email: session.user.email } : null;
+    if (!profile?.is_active) return null;
+    return { id: session.user.id, email: session.user.email, fullName: profile.full_name || session.user.email, role: profile.role };
   }
 
   return {

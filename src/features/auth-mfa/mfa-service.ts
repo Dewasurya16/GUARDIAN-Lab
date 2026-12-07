@@ -1,5 +1,6 @@
 import { normalizeOtpInput, type OtpVerification } from "@/features/auth-otp/otp-code";
 import { issueOtp, verifyOtp, type OtpDeps } from "@/features/auth-otp/service";
+import type { AnalystRole } from "@/lib/db/database.types";
 import type { SecurityAlertKind } from "@/lib/email/security-alert";
 import { toQrImageSrc } from "./mfa-state";
 
@@ -28,7 +29,7 @@ export type MfaAuditAction =
 
 export interface MfaPort {
   /** The signed-in, active analyst, or null. */
-  getUser(): Promise<{ id: string; email: string } | null>;
+  getUser(): Promise<MfaUser | null>;
   getAssurance(): Promise<{ currentLevel: string | null; nextLevel: string | null }>;
   /** Every factor of the signed-in user, verified or not. */
   listFactors(): Promise<MfaFactor[]>;
@@ -40,6 +41,43 @@ export interface MfaPort {
   audit(entry: { action: MfaAuditAction; userId: string; metadata?: Record<string, string> }): Promise<void>;
   /** Emails the owner about a change to their sign-in; never throws. */
   securityAlert(event: { kind: SecurityAlertKind; userId: string; email: string; action?: { label: string; url: string } }): Promise<void>;
+}
+
+export interface MfaUser {
+  id: string;
+  email: string;
+  fullName: string;
+  role: AnalystRole;
+}
+
+/** The owner hears about a guessing run at this many wrong codes in one hour (spec K3). */
+export const FAILURE_ALERT_AT = 5;
+
+/**
+ * Wrong TOTP codes, counted apart from attempts. `lockedFor` is the seconds left on the lock, 0 when open.
+ * `notifySoc` reaches the SOC chat; it must never throw.
+ */
+export interface TotpFailureGuard {
+  lockedFor(userId: string): Promise<number>;
+  record(userId: string): Promise<{ hourlyFailures: number }>;
+  notifySoc(user: { fullName: string; email: string }, failures: number): Promise<void>;
+}
+
+type RateLimitCheck = (userId: string) => { allowed: boolean; retryAfterSeconds: number } | Promise<{ allowed: boolean; retryAfterSeconds: number }>;
+
+async function recordTotpFailure(port: MfaPort, failures: TotpFailureGuard, user: MfaUser, factorId: string): Promise<void> {
+  await port.audit({ action: "mfa_failed", userId: user.id, metadata: { factorId } }).catch(() => undefined);
+  const { hourlyFailures } = await failures.record(user.id);
+  // Equality, not >=: the alert goes out once per window, at the moment the run becomes suspicious.
+  if (hourlyFailures === FAILURE_ALERT_AT) {
+    await port.audit({ action: "mfa_failure_alert", userId: user.id, metadata: { failures: String(hourlyFailures) } }).catch(() => undefined);
+    await port.securityAlert({ kind: "totp_failures", userId: user.id, email: user.email });
+    await failures.notifySoc({ fullName: user.fullName, email: user.email }, hourlyFailures);
+  }
+  const lockedFor = await failures.lockedFor(user.id);
+  if (lockedFor > 0) {
+    await port.audit({ action: "mfa_locked", userId: user.id, metadata: { retryAfterSeconds: String(lockedFor) } }).catch(() => undefined);
+  }
 }
 
 const totpFactors = (factors: MfaFactor[]) => factors.filter((factor) => factor.factorType === "totp");
@@ -89,7 +127,8 @@ export type ConfirmReplacementResult =
   | { outcome: "no_session" }
   | { outcome: "step_up_required" }
   | { outcome: "no_factor" }
-  | { outcome: "rate_limited"; retryAfterSeconds: number };
+  | { outcome: "rate_limited"; retryAfterSeconds: number }
+  | { outcome: "locked"; retryAfterSeconds: number };
 
 /**
  * Removing the old factor with the service role also ends every session of the user (Supabase), this one
@@ -100,7 +139,8 @@ export async function confirmTotpReplacement(
   input: {
     factorId: string;
     rawCode: string;
-    rateLimit: (userId: string) => { allowed: boolean; retryAfterSeconds: number } | Promise<{ allowed: boolean; retryAfterSeconds: number }>;
+    rateLimit: RateLimitCheck;
+    failures: TotpFailureGuard;
   },
 ): Promise<ConfirmReplacementResult> {
   const code = normalizeOtpInput(input.rawCode);
@@ -110,6 +150,9 @@ export async function confirmTotpReplacement(
   if (!user) return { outcome: "no_session" };
   if ((await port.getAssurance()).currentLevel !== "aal2") return { outcome: "step_up_required" };
 
+  const lockedFor = await input.failures.lockedFor(user.id);
+  if (lockedFor > 0) return { outcome: "locked", retryAfterSeconds: lockedFor };
+
   const limit = await input.rateLimit(user.id);
   if (!limit.allowed) return { outcome: "rate_limited", retryAfterSeconds: limit.retryAfterSeconds };
 
@@ -118,7 +161,7 @@ export async function confirmTotpReplacement(
   if (!target) return { outcome: "no_factor" };
 
   if (!(await port.challengeAndVerify(target.id, code))) {
-    await port.audit({ action: "mfa_failed", userId: user.id, metadata: { factorId: target.id } }).catch(() => undefined);
+    await recordTotpFailure(port, input.failures, user, target.id);
     return { outcome: "invalid" };
   }
 
@@ -137,7 +180,8 @@ export type VerifyTotpResult =
   | { outcome: "malformed" }
   | { outcome: "no_session" }
   | { outcome: "no_factor" }
-  | { outcome: "rate_limited"; retryAfterSeconds: number };
+  | { outcome: "rate_limited"; retryAfterSeconds: number }
+  | { outcome: "locked"; retryAfterSeconds: number };
 
 export async function verifyTotpCode(
   port: MfaPort,
@@ -145,7 +189,8 @@ export async function verifyTotpCode(
     /** Set while enrolling (the new, unverified factor); omitted at sign-in (the verified one). */
     factorId?: string;
     rawCode: string;
-    rateLimit: (userId: string) => { allowed: boolean; retryAfterSeconds: number } | Promise<{ allowed: boolean; retryAfterSeconds: number }>;
+    rateLimit: RateLimitCheck;
+    failures: TotpFailureGuard;
   },
 ): Promise<VerifyTotpResult> {
   const code = normalizeOtpInput(input.rawCode);
@@ -153,6 +198,9 @@ export async function verifyTotpCode(
 
   const user = await port.getUser();
   if (!user) return { outcome: "no_session" };
+
+  const lockedFor = await input.failures.lockedFor(user.id);
+  if (lockedFor > 0) return { outcome: "locked", retryAfterSeconds: lockedFor };
 
   const limit = await input.rateLimit(user.id);
   if (!limit.allowed) return { outcome: "rate_limited", retryAfterSeconds: limit.retryAfterSeconds };
@@ -166,7 +214,7 @@ export async function verifyTotpCode(
   const accepted = await port.challengeAndVerify(target.id, code);
   const metadata = { factorId: target.id };
   if (!accepted) {
-    await port.audit({ action: "mfa_failed", userId: user.id, metadata }).catch(() => undefined);
+    await recordTotpFailure(port, input.failures, user, target.id);
     return { outcome: "invalid" };
   }
 

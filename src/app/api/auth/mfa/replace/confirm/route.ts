@@ -2,6 +2,7 @@ import { z } from "zod";
 import { confirmTotpReplacement } from "@/features/auth-mfa/mfa-service";
 import { replaceConfirmResponse } from "@/features/auth-mfa/mfa-responses";
 import { createSupabaseMfaPort } from "@/features/auth-mfa/supabase-mfa-port";
+import { createTotpFailureGuard } from "@/features/auth-mfa/totp-failure-guard";
 import { mfaVerifyRateLimiter } from "@/lib/auth/shared-rate-limiter";
 import { mfaError, mfaFailure, mfaJson, openMfaRequest, readJson } from "../../http";
 
@@ -27,6 +28,7 @@ export async function POST(request: Request) {
       rawCode: parsed.data.code,
       // Shares the sign-in budget: a second route must not double the guesses per user.
       rateLimit: (userId) => mfaVerifyRateLimiter.check(userId),
+      failures: createTotpFailureGuard(),
     });
     return mfaJson(replaceConfirmResponse(result), context.requestId);
   } catch (error) {

@@ -8,10 +8,24 @@ import {
   verifyTotpCode,
   type MfaFactor,
   type MfaPort,
+  type TotpFailureGuard,
 } from "@/features/auth-mfa/mfa-service";
 import { memoryOtpStore } from "./helpers/otp-memory-store";
 
-const USER = { id: "11111111-1111-4111-8111-111111111111", email: "sari@instansi.go.id" };
+const USER = { id: "11111111-1111-4111-8111-111111111111", email: "sari@instansi.go.id", fullName: "Sari Wulandari", role: "soc_analyst" as const };
+const ALERT_TO = { userId: USER.id, email: USER.email };
+
+/** Never locked; counts failures so a test can push the account to a threshold. */
+function failureGuard(start = 0, lockedAfter = Infinity) {
+  let failures = start;
+  const guard: TotpFailureGuard = {
+    lockedFor: vi.fn(async () => (failures >= lockedAfter ? 600 : 0)),
+    record: vi.fn(async () => ({ hourlyFailures: ++failures })),
+    notifySoc: vi.fn(async () => {}),
+  };
+  return guard;
+}
+const open = failureGuard();
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg"></svg>';
 const T0 = new Date("2026-12-07T10:00:00Z");
 
@@ -82,47 +96,87 @@ describe("verifyTotpCode", () => {
 
   it("activates a new factor and audits the enrolment", async () => {
     const { port } = fakePort({ factors: [{ id: "f9", factorType: "totp", status: "unverified" }] });
-    expect(await verifyTotpCode(port, { factorId: "f9", rawCode: "123 456", rateLimit: allow })).toEqual({ outcome: "verified", enrolled: true });
+    expect(await verifyTotpCode(port, { factorId: "f9", rawCode: "123 456", rateLimit: allow, failures: open })).toEqual({ outcome: "verified", enrolled: true });
     expect(port.audit).toHaveBeenCalledWith({ action: "mfa_enrolled", userId: USER.id, metadata: { factorId: "f9" } });
   });
 
   it("uses the verified factor at sign-in and audits the verification", async () => {
     const { port } = fakePort({ factors: [{ id: "v1", factorType: "totp", status: "verified" }] });
-    expect(await verifyTotpCode(port, { rawCode: "123456", rateLimit: allow })).toEqual({ outcome: "verified", enrolled: false });
+    expect(await verifyTotpCode(port, { rawCode: "123456", rateLimit: allow, failures: open })).toEqual({ outcome: "verified", enrolled: false });
     expect(port.challengeAndVerify).toHaveBeenCalledWith("v1", "123456");
     expect(port.audit).toHaveBeenCalledWith({ action: "mfa_verified", userId: USER.id, metadata: { factorId: "v1" } });
   });
 
   it("audits a wrong code as a failure", async () => {
     const { port } = fakePort({ factors: [{ id: "v1", factorType: "totp", status: "verified" }] });
-    expect(await verifyTotpCode(port, { rawCode: "000000", rateLimit: allow })).toEqual({ outcome: "invalid" });
+    expect(await verifyTotpCode(port, { rawCode: "000000", rateLimit: allow, failures: open })).toEqual({ outcome: "invalid" });
     expect(port.audit).toHaveBeenCalledWith({ action: "mfa_failed", userId: USER.id, metadata: { factorId: "v1" } });
   });
 
   it("will not verify a factor id that is not this user's", async () => {
     const { port } = fakePort({ factors: [{ id: "v1", factorType: "totp", status: "verified" }] });
-    expect(await verifyTotpCode(port, { factorId: "someone-else", rawCode: "123456", rateLimit: allow })).toEqual({ outcome: "no_factor" });
+    expect(await verifyTotpCode(port, { factorId: "someone-else", rawCode: "123456", rateLimit: allow, failures: open })).toEqual({ outcome: "no_factor" });
     expect(port.challengeAndVerify).not.toHaveBeenCalled();
   });
 
   it("checks the format before spending a rate-limit slot or calling Supabase", async () => {
     const { port } = fakePort({ factors: [{ id: "v1", factorType: "totp", status: "verified" }] });
     const rateLimit = vi.fn(allow);
-    expect(await verifyTotpCode(port, { rawCode: "12ab", rateLimit })).toEqual({ outcome: "malformed" });
+    expect(await verifyTotpCode(port, { rawCode: "12ab", rateLimit, failures: open })).toEqual({ outcome: "malformed" });
     expect(rateLimit).not.toHaveBeenCalled();
     expect(port.challengeAndVerify).not.toHaveBeenCalled();
   });
 
   it("stops at the per-user rate limit", async () => {
     const { port } = fakePort({ factors: [{ id: "v1", factorType: "totp", status: "verified" }] });
-    const result = await verifyTotpCode(port, { rawCode: "123456", rateLimit: () => ({ allowed: false, retryAfterSeconds: 90 }) });
+    const result = await verifyTotpCode(port, { rawCode: "123456", rateLimit: () => ({ allowed: false, retryAfterSeconds: 90 }), failures: open });
     expect(result).toEqual({ outcome: "rate_limited", retryAfterSeconds: 90 });
     expect(port.challengeAndVerify).not.toHaveBeenCalled();
   });
 
+  it("refuses while locked, without spending a rate-limit slot or asking Supabase", async () => {
+    const { port } = fakePort({ factors: [{ id: "v1", factorType: "totp", status: "verified" }] });
+    const rateLimit = vi.fn(allow);
+    const locked = failureGuard(15, 15);
+    expect(await verifyTotpCode(port, { rawCode: "123456", rateLimit, failures: locked })).toEqual({ outcome: "locked", retryAfterSeconds: 600 });
+    expect(rateLimit).not.toHaveBeenCalled();
+    expect(port.challengeAndVerify).not.toHaveBeenCalled();
+  });
+
+  it("alerts the owner, the audit log and the SOC chat exactly once, at the fifth failure", async () => {
+    const { port } = fakePort({ factors: [{ id: "v1", factorType: "totp", status: "verified" }] });
+    const guard = failureGuard(3);
+
+    await verifyTotpCode(port, { rawCode: "000000", rateLimit: allow, failures: guard });
+    expect(port.securityAlert).not.toHaveBeenCalled();
+
+    await verifyTotpCode(port, { rawCode: "000000", rateLimit: allow, failures: guard });
+    expect(port.securityAlert).toHaveBeenCalledWith({ kind: "totp_failures", ...ALERT_TO });
+    expect(port.audit).toHaveBeenCalledWith({ action: "mfa_failure_alert", userId: USER.id, metadata: { failures: "5" } });
+    expect(guard.notifySoc).toHaveBeenCalledWith({ fullName: USER.fullName, email: USER.email }, 5);
+
+    await verifyTotpCode(port, { rawCode: "000000", rateLimit: allow, failures: guard });
+    expect(port.securityAlert).toHaveBeenCalledTimes(1);
+    expect(guard.notifySoc).toHaveBeenCalledTimes(1);
+  });
+
+  it("audits the failure that locks the account", async () => {
+    const { port } = fakePort({ factors: [{ id: "v1", factorType: "totp", status: "verified" }] });
+    const guard = failureGuard(14, 15);
+    expect(await verifyTotpCode(port, { rawCode: "000000", rateLimit: allow, failures: guard })).toEqual({ outcome: "invalid" });
+    expect(port.audit).toHaveBeenCalledWith({ action: "mfa_locked", userId: USER.id, metadata: { retryAfterSeconds: "600" } });
+  });
+
+  it("does not count a right code as a failure", async () => {
+    const { port } = fakePort({ factors: [{ id: "v1", factorType: "totp", status: "verified" }] });
+    const guard = failureGuard();
+    await verifyTotpCode(port, { rawCode: "123456", rateLimit: allow, failures: guard });
+    expect(guard.record).not.toHaveBeenCalled();
+  });
+
   it("reports a missing session or a missing factor", async () => {
-    expect(await verifyTotpCode(fakePort({ user: null }).port, { rawCode: "123456", rateLimit: allow })).toEqual({ outcome: "no_session" });
-    expect(await verifyTotpCode(fakePort().port, { rawCode: "123456", rateLimit: allow })).toEqual({ outcome: "no_factor" });
+    expect(await verifyTotpCode(fakePort({ user: null }).port, { rawCode: "123456", rateLimit: allow, failures: open })).toEqual({ outcome: "no_session" });
+    expect(await verifyTotpCode(fakePort().port, { rawCode: "123456", rateLimit: allow, failures: open })).toEqual({ outcome: "no_factor" });
   });
 });
 
@@ -205,11 +259,11 @@ describe("security alert emails", () => {
   it("tells the owner when an authenticator is added, not on every sign-in", async () => {
     const { port } = fakePort();
     const started = await startTotpEnrollment(port, T0);
-    await verifyTotpCode(port, { factorId: started.ok ? started.factorId : "", rawCode: "123456", rateLimit: () => ({ allowed: true, retryAfterSeconds: 0 }) });
-    expect(port.securityAlert).toHaveBeenCalledWith({ kind: "authenticator_added", userId: USER.id, email: USER.email });
+    await verifyTotpCode(port, { factorId: started.ok ? started.factorId : "", rawCode: "123456", rateLimit: () => ({ allowed: true, retryAfterSeconds: 0 }), failures: open });
+    expect(port.securityAlert).toHaveBeenCalledWith({ kind: "authenticator_added", ...ALERT_TO });
 
     vi.mocked(port.securityAlert).mockClear();
-    await verifyTotpCode(port, { rawCode: "123456", rateLimit: () => ({ allowed: true, retryAfterSeconds: 0 }) });
+    await verifyTotpCode(port, { rawCode: "123456", rateLimit: () => ({ allowed: true, retryAfterSeconds: 0 }), failures: open });
     expect(port.securityAlert).not.toHaveBeenCalled();
   });
 
@@ -219,7 +273,7 @@ describe("security alert emails", () => {
     const deps = { port, otp: { store, pepper: "p".repeat(32), now: () => T0, generateCode: () => "654321" }, sendCode: vi.fn(async () => {}) };
     await requestMfaRecoveryCode(deps, { ipAddress: null });
     await confirmMfaRecovery(deps, { rawCode: "654321" });
-    expect(port.securityAlert).toHaveBeenCalledWith({ kind: "authenticator_recovered", userId: USER.id, email: USER.email });
+    expect(port.securityAlert).toHaveBeenCalledWith({ kind: "authenticator_recovered", ...ALERT_TO });
   });
 });
 
@@ -228,7 +282,7 @@ describe("replacing the authenticator with a new phone", () => {
 
   async function signedInAtAal2() {
     const env = fakePort({ factors: [{ id: "old", factorType: "totp", status: "verified" }] });
-    await verifyTotpCode(env.port, { rawCode: "123456", rateLimit: allow });
+    await verifyTotpCode(env.port, { rawCode: "123456", rateLimit: allow, failures: open });
     return env;
   }
 
@@ -252,7 +306,7 @@ describe("replacing the authenticator with a new phone", () => {
   it("keeps the old phone when the new code is wrong", async () => {
     const { port, factors } = await signedInAtAal2();
     await startTotpReplacement(port, T0);
-    expect(await confirmTotpReplacement(port, { factorId: "f1", rawCode: "000000", rateLimit: allow })).toEqual({ outcome: "invalid" });
+    expect(await confirmTotpReplacement(port, { factorId: "f1", rawCode: "000000", rateLimit: allow, failures: open })).toEqual({ outcome: "invalid" });
     expect(factors.find((f) => f.id === "old")).toBeDefined();
     expect(port.adminDeleteFactor).not.toHaveBeenCalled();
   });
@@ -260,23 +314,34 @@ describe("replacing the authenticator with a new phone", () => {
   it("removes the old phone only after the new one proves itself, then audits and alerts", async () => {
     const { port, factors } = await signedInAtAal2();
     await startTotpReplacement(port, T0);
-    expect(await confirmTotpReplacement(port, { factorId: "f1", rawCode: "123 456", rateLimit: allow })).toEqual({ outcome: "replaced" });
+    expect(await confirmTotpReplacement(port, { factorId: "f1", rawCode: "123 456", rateLimit: allow, failures: open })).toEqual({ outcome: "replaced" });
     expect(factors.map((f) => f.id)).toEqual(["f1"]);
     expect(port.adminDeleteFactor).toHaveBeenCalledWith(USER.id, "old");
     expect(port.audit).toHaveBeenCalledWith({ action: "mfa_unenrolled", userId: USER.id, metadata: { factorId: "old", reason: "device_replaced" } });
-    expect(port.securityAlert).toHaveBeenCalledWith({ kind: "authenticator_replaced", userId: USER.id, email: USER.email });
+    expect(port.securityAlert).toHaveBeenCalledWith({ kind: "authenticator_replaced", ...ALERT_TO });
   });
 
   it("refuses a factor id that is not this replacement's pending factor", async () => {
     const { port } = await signedInAtAal2();
-    expect(await confirmTotpReplacement(port, { factorId: "old", rawCode: "123456", rateLimit: allow })).toEqual({ outcome: "no_factor" });
-    expect(await confirmTotpReplacement(port, { factorId: "f1", rawCode: "12", rateLimit: allow })).toEqual({ outcome: "malformed" });
+    expect(await confirmTotpReplacement(port, { factorId: "old", rawCode: "123456", rateLimit: allow, failures: open })).toEqual({ outcome: "no_factor" });
+    expect(await confirmTotpReplacement(port, { factorId: "f1", rawCode: "12", rateLimit: allow, failures: open })).toEqual({ outcome: "malformed" });
+  });
+
+  it("counts a wrong new-phone code toward the failure lock, and honours the lock", async () => {
+    const { port } = await signedInAtAal2();
+    await startTotpReplacement(port, T0);
+    const guard = failureGuard();
+    await confirmTotpReplacement(port, { factorId: "f1", rawCode: "000000", rateLimit: allow, failures: guard });
+    expect(guard.record).toHaveBeenCalledWith(USER.id);
+
+    const locked = failureGuard(15, 15);
+    expect(await confirmTotpReplacement(port, { factorId: "f1", rawCode: "123456", rateLimit: allow, failures: locked })).toEqual({ outcome: "locked", retryAfterSeconds: 600 });
   });
 
   it("is rate limited like any other code check", async () => {
     const { port } = await signedInAtAal2();
     await startTotpReplacement(port, T0);
     const denied = () => ({ allowed: false, retryAfterSeconds: 30 });
-    expect(await confirmTotpReplacement(port, { factorId: "f1", rawCode: "123456", rateLimit: denied })).toEqual({ outcome: "rate_limited", retryAfterSeconds: 30 });
+    expect(await confirmTotpReplacement(port, { factorId: "f1", rawCode: "123456", rateLimit: denied, failures: open })).toEqual({ outcome: "rate_limited", retryAfterSeconds: 30 });
   });
 });

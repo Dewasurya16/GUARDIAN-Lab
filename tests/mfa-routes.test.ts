@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MfaFactor, MfaPort } from "@/features/auth-mfa/mfa-service";
 import { memoryOtpStore } from "./helpers/otp-memory-store";
 
-const USER = { id: "11111111-1111-4111-8111-111111111111", email: "sari@instansi.go.id" };
+const USER = { id: "11111111-1111-4111-8111-111111111111", email: "sari@instansi.go.id", fullName: "Sari Wulandari", role: "soc_analyst" as const };
 
 const state = vi.hoisted(() => ({
   configured: true,

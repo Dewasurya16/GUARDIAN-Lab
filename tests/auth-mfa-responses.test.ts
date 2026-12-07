@@ -40,6 +40,14 @@ describe("verifyTotpResponse", () => {
     });
   });
 
+  it("answers a locked account with 423, the minutes to wait, and the backup-code way out", () => {
+    const locked = verifyTotpResponse({ outcome: "locked", retryAfterSeconds: 610 });
+    expect(locked).toMatchObject({ status: 423, body: { error: { code: "MFA_LOCKED" } }, retryAfterSeconds: 610 });
+    expect(JSON.stringify(locked)).toContain("11 menit");
+    expect(JSON.stringify(locked)).toContain("kode cadangan");
+    expect(JSON.stringify(locked)).not.toContain("—");
+  });
+
   it("explains a wrong code with the usual cause: the phone clock", () => {
     expect(JSON.stringify(verifyTotpResponse({ outcome: "invalid" }))).toContain("jam");
   });

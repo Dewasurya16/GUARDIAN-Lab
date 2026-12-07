@@ -2,6 +2,7 @@ import { z } from "zod";
 import { verifyTotpCode } from "@/features/auth-mfa/mfa-service";
 import { verifyTotpResponse } from "@/features/auth-mfa/mfa-responses";
 import { createSupabaseMfaPort } from "@/features/auth-mfa/supabase-mfa-port";
+import { createTotpFailureGuard } from "@/features/auth-mfa/totp-failure-guard";
 import { mfaVerifyRateLimiter } from "@/lib/auth/shared-rate-limiter";
 import { mfaError, mfaFailure, mfaJson, openMfaRequest, readJson } from "../http";
 
@@ -27,6 +28,7 @@ export async function POST(request: Request) {
       factorId: parsed.data.factorId,
       rawCode: parsed.data.code,
       rateLimit: (userId) => mfaVerifyRateLimiter.check(userId),
+      failures: createTotpFailureGuard(),
     });
     return mfaJson(verifyTotpResponse(result), context.requestId);
   } catch (error) {
