@@ -99,11 +99,12 @@ export function StepUpDialog({ open, onVerified, onCancel }: StepUpDialogProps) 
           autoSubmit
         />
         {error ? <ErrorAlert key={errorKey} id={ERROR_ID} message={error} /> : null}
-        <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" onClick={() => ref.current?.close()} className={SECONDARY_BUTTON}>
+        {/* Reversed on phones so the main action sits on top, next to the code it confirms. */}
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <button type="button" onClick={() => ref.current?.close()} className={`${SECONDARY_BUTTON} w-full sm:w-auto`}>
             Batal
           </button>
-          <button type="submit" disabled={submitting || code.length !== 6} className={`${PRIMARY_BUTTON} w-auto`}>
+          <button type="submit" disabled={submitting || code.length !== 6} className={`${PRIMARY_BUTTON} sm:w-auto`}>
             {submitting ? <InlineSpinner /> : null}
             Konfirmasi
           </button>
