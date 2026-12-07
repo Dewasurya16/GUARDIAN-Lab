@@ -6,6 +6,7 @@ import { startGuardianPageLoader } from "@/components/theme/guardian-loader-scri
 import { ErrorAlert, InlineSpinner, PRIMARY_BUTTON } from "../../auth-ui";
 import { CODE_LENGTH } from "../../email-code-input";
 import { OneTimeCodeField } from "../../one-time-code-field";
+import { BackupCodesPanel } from "../backup-codes-panel";
 import { postJson } from "../client-api";
 import { ManualKey, QrFigure } from "../qr-figure";
 import { SignOutButton } from "../sign-out-button";
@@ -34,6 +35,7 @@ export function MfaEnrollForm({ next }: { next: string }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errorKey, setErrorKey] = useState(0);
+  const [backupCodes, setBackupCodes] = useState<string[] | null>(null);
   const requested = useRef(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
@@ -71,17 +73,26 @@ export function MfaEnrollForm({ next }: { next: string }) {
     void requestQr();
   }, [requestQr]);
 
+  function goNext() {
+    startGuardianPageLoader();
+    router.replace(next);
+    router.refresh();
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>, enrollment: Enrollment) {
     event.preventDefault();
     if (code.length !== CODE_LENGTH || submitting) return;
     setSubmitting(true);
     setError(null);
     try {
-      const result = await postJson("/api/auth/mfa/verify", { factorId: enrollment.factorId, code });
+      const result = await postJson<{ backupCodes?: string[] }>("/api/auth/mfa/verify", { factorId: enrollment.factorId, code });
       if (result.ok) {
-        startGuardianPageLoader();
-        router.replace(next);
-        router.refresh();
+        const codes = result.body.backupCodes;
+        if (Array.isArray(codes) && codes.length > 0) {
+          setBackupCodes(codes);
+          return;
+        }
+        goNext();
         return;
       }
       if (result.status === 401) {
@@ -101,6 +112,9 @@ export function MfaEnrollForm({ next }: { next: string }) {
   }
 
   const enrollment = load.phase === "ready" ? load.enrollment : null;
+
+  // The authenticator is already active here; the codes are the last step before the dashboard.
+  if (backupCodes) return <BackupCodesPanel codes={backupCodes} continueLabel="Lanjut ke Dashboard" onDone={goNext} />;
 
   return (
     <div className="grid gap-5 md:grid-cols-2 md:gap-x-8 md:gap-y-4">

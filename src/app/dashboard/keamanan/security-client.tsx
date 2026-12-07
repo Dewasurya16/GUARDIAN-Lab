@@ -9,6 +9,7 @@ import { ErrorAlert, PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/app/login/auth-u
 import { CODE_LENGTH } from "@/app/login/email-code-input";
 import { OneTimeCodeField } from "@/app/login/one-time-code-field";
 import { postJson } from "@/app/login/otp/client-api";
+import { BackupCodesPanel } from "@/app/login/otp/backup-codes-panel";
 import { ManualKey, QrFigure } from "@/app/login/otp/qr-figure";
 
 interface SecurityClientProps {
@@ -16,7 +17,11 @@ interface SecurityClientProps {
   /** The verified authenticator; null in simulation or when it could not be read. */
   authenticator: { addedAt: string | null } | null;
   loadFailed: boolean;
+  /** Unused backup codes; null when the count could not be read. */
+  backupCodesRemaining: number | null;
 }
+
+type BackupPhase = { step: "idle" } | { step: "generating" } | { step: "show"; codes: string[] };
 
 interface Replacement {
   factorId: string;
@@ -42,9 +47,35 @@ function formatAddedAt(iso: string | null): string {
   return `Dipasang ${date.toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" })} WIB`;
 }
 
-export function SecurityClient({ simulation, authenticator, loadFailed }: SecurityClientProps) {
+export function SecurityClient({ simulation, authenticator, loadFailed, backupCodesRemaining }: SecurityClientProps) {
   const router = useRouter();
   const stepUp = useStepUp();
+  const [backup, setBackup] = useState<BackupPhase>({ step: "idle" });
+  const [backupError, setBackupError] = useState<string | null>(null);
+
+  async function generateBackupCodes() {
+    setBackup({ step: "generating" });
+    setBackupError(null);
+    try {
+      const result = await stepUp.run(() => postJson<{ backupCodes?: string[] }>("/api/auth/mfa/backup-codes"), apiResultNeedsStepUp);
+      if (leaveIfSignedOut(result.status)) return;
+      const codes = result.body.backupCodes;
+      if (result.ok && Array.isArray(codes) && codes.length > 0) {
+        setBackup({ step: "show", codes });
+        return;
+      }
+      setBackup({ step: "idle" });
+      setBackupError(result.body.error?.message ?? "Kode cadangan belum bisa dibuat. Coba lagi.");
+    } catch {
+      setBackup({ step: "idle" });
+      setBackupError("Koneksi terputus saat membuat kode cadangan. Periksa jaringan lalu coba lagi.");
+    }
+  }
+
+  function finishBackupCodes() {
+    setBackup({ step: "idle" });
+    router.refresh();
+  }
   const [phase, setPhase] = useState<Phase>({ step: "idle" });
   const [code, setCode] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -242,6 +273,48 @@ export function SecurityClient({ simulation, authenticator, loadFailed }: Securi
         </h2>
         {body}
       </section>
+
+      {!simulation && authenticator && !loadFailed ? (
+        <section aria-labelledby="backup-codes-heading" className="max-w-4xl rounded-lg border border-hairline bg-surface p-5">
+          <h2 id="backup-codes-heading" className="mb-3 text-sm font-bold text-ink">
+            Kode Cadangan
+          </h2>
+          {backup.step === "show" ? (
+            <BackupCodesPanel codes={backup.codes} continueLabel="Selesai" onDone={finishBackupCodes} />
+          ) : (
+            <div className="space-y-3">
+              {backupCodesRemaining === 0 ? (
+                <p className="rounded-md border border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] px-3.5 py-2.5 text-sm text-[var(--status-warn-text)] [text-wrap:pretty]">
+                  Anda belum punya kode cadangan aktif. Buat sekarang agar tetap bisa masuk saat HP authenticator hilang.
+                </p>
+              ) : (
+                <p className="text-sm text-stone [text-wrap:pretty]">
+                  {backupCodesRemaining === null
+                    ? "Jumlah kode cadangan belum bisa dibaca."
+                    : `Sisa ${backupCodesRemaining} kode yang belum dipakai.`}{" "}
+                  Membuat set baru langsung membatalkan semua kode lama.
+                </p>
+              )}
+              {backupError ? <ErrorAlert id="backup-codes-error" message={backupError} /> : null}
+              <button
+                type="button"
+                onClick={() => void generateBackupCodes()}
+                disabled={backup.step === "generating"}
+                className={`${SECONDARY_BUTTON} w-full sm:w-auto`}
+              >
+                {backup.step === "generating" ? (
+                  <>
+                    <ButtonSpinner className="mr-2 h-4 w-4" />
+                    Membuat Kode...
+                  </>
+                ) : (
+                  "Buat Kode Cadangan Baru"
+                )}
+              </button>
+            </div>
+          )}
+        </section>
+      ) : null}
 
       {!simulation ? (
         <p className="max-w-4xl text-xs text-stone [text-wrap:pretty]">

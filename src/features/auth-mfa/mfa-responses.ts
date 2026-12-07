@@ -2,6 +2,7 @@ import { verificationResponse } from "@/features/auth-otp/verification-response"
 import type {
   ConfirmReplacementResult,
   RecoveryConfirmResult,
+  RegenerateBackupCodesResult,
   RecoveryRequestResult,
   StartEnrollmentResult,
   StartReplacementResult,
@@ -41,7 +42,10 @@ export function enrollResponse(result: StartEnrollmentResult): MfaResponse {
 export function verifyTotpResponse(result: VerifyTotpResult): MfaResponse {
   switch (result.outcome) {
     case "verified":
-      return { status: 200, body: { ok: true, enrolled: result.enrolled } };
+      return {
+        status: 200,
+        body: { ok: true, enrolled: result.enrolled, ...(result.backupCodes ? { backupCodes: result.backupCodes } : {}) },
+      };
     case "invalid":
       return fail(
         400,
@@ -102,5 +106,19 @@ export function replaceConfirmResponse(result: ConfirmReplacementResult): MfaRes
       return fail(409, "MFA_REPLACEMENT_EXPIRED", "Kode QR ini sudah tidak berlaku. Mulai ganti HP dari awal.");
     default:
       return verifyTotpResponse(result);
+  }
+}
+
+export function regenerateBackupCodesResponse(result: RegenerateBackupCodesResult): MfaResponse {
+  if (result.ok) return { status: 200, body: { ok: true, backupCodes: result.codes } };
+  switch (result.reason) {
+    case "no_session":
+      return NO_SESSION();
+    case "not_enrolled":
+      return fail(409, "MFA_NOT_ENROLLED", "Pasang aplikasi authenticator dulu sebelum membuat kode cadangan.");
+    case "step_up_required":
+      return fail(403, "MFA_STEP_UP_REQUIRED", "Masukkan kode authenticator dulu sebelum membuat kode cadangan baru.");
+    case "rate_limited":
+      return fail(429, "RATE_LIMITED", "Kode cadangan sudah terlalu sering dibuat. Coba lagi nanti.", result.retryAfterSeconds);
   }
 }

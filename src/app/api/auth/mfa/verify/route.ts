@@ -4,6 +4,7 @@ import { verifyTotpResponse } from "@/features/auth-mfa/mfa-responses";
 import { createSupabaseMfaPort } from "@/features/auth-mfa/supabase-mfa-port";
 import { createTotpFailureGuard } from "@/features/auth-mfa/totp-failure-guard";
 import { mfaVerifyRateLimiter } from "@/lib/auth/shared-rate-limiter";
+import { optionalBackupCodeDeps } from "../backup-deps";
 import { mfaError, mfaFailure, mfaJson, openMfaRequest, readJson } from "../http";
 
 export const runtime = "nodejs";
@@ -29,6 +30,9 @@ export async function POST(request: Request) {
       rawCode: parsed.data.code,
       rateLimit: (userId) => mfaVerifyRateLimiter.check(userId),
       failures: createTotpFailureGuard(),
+      backupCodes: parsed.data.factorId
+        ? optionalBackupCodeDeps((reason) => context.logger.warn({ reason }, "Backup codes unavailable; enrolment continues without them"))
+        : undefined,
     });
     return mfaJson(verifyTotpResponse(result), context.requestId);
   } catch (error) {

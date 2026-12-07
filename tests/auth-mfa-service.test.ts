@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
+import type { BackupCodeStore } from "@/features/auth-mfa/backup-codes";
 import {
   confirmMfaRecovery,
+  regenerateBackupCodes,
   confirmTotpReplacement,
   startTotpReplacement,
   requestMfaRecoveryCode,
@@ -26,6 +28,11 @@ function failureGuard(start = 0, lockedAfter = Infinity) {
   return guard;
 }
 const open = failureGuard();
+
+function backupStore() {
+  const store: BackupCodeStore = { replaceAll: vi.fn(async () => {}), redeem: vi.fn(async () => false), remaining: vi.fn(async () => 10) };
+  return { store, pepper: "p".repeat(32) };
+}
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg"></svg>';
 const T0 = new Date("2026-12-07T10:00:00Z");
 
@@ -100,6 +107,29 @@ describe("verifyTotpCode", () => {
     const { port } = fakePort({ factors: [{ id: "f9", factorType: "totp", status: "unverified" }] });
     expect(await verifyTotpCode(port, { factorId: "f9", rawCode: "123 456", rateLimit: allow, failures: open })).toEqual({ outcome: "verified", enrolled: true });
     expect(port.audit).toHaveBeenCalledWith({ action: "mfa_enrolled", userId: USER.id, metadata: { factorId: "f9" } });
+  });
+
+  it("hands out the first set of backup codes when an authenticator is enrolled, not at sign-in", async () => {
+    const { port } = fakePort({ factors: [{ id: "f9", factorType: "totp", status: "unverified" }] });
+    const backupCodes = backupStore();
+    const enrolled = await verifyTotpCode(port, { factorId: "f9", rawCode: "123456", rateLimit: allow, failures: open, backupCodes });
+    expect(enrolled).toMatchObject({ outcome: "verified", enrolled: true });
+    expect(enrolled.outcome === "verified" && enrolled.backupCodes).toHaveLength(10);
+    expect(backupCodes.store.replaceAll).toHaveBeenCalledTimes(1);
+
+    const signIn = await verifyTotpCode(port, { rawCode: "123456", rateLimit: allow, failures: open, backupCodes });
+    expect(signIn).toEqual({ outcome: "verified", enrolled: false });
+    expect(backupCodes.store.replaceAll).toHaveBeenCalledTimes(1);
+  });
+
+  it("still completes enrolment when the backup codes cannot be stored", async () => {
+    const { port } = fakePort({ factors: [{ id: "f9", factorType: "totp", status: "unverified" }] });
+    const backupCodes = backupStore();
+    vi.mocked(backupCodes.store.replaceAll).mockRejectedValueOnce(new Error("db down"));
+    expect(await verifyTotpCode(port, { factorId: "f9", rawCode: "123456", rateLimit: allow, failures: open, backupCodes })).toEqual({
+      outcome: "verified",
+      enrolled: true,
+    });
   });
 
   it("uses the verified factor at sign-in and audits the verification", async () => {
@@ -352,5 +382,47 @@ describe("replacing the authenticator with a new phone", () => {
     await startTotpReplacement(port, T0);
     const denied = () => ({ allowed: false, retryAfterSeconds: 30 });
     expect(await confirmTotpReplacement(port, { factorId: "f1", rawCode: "123456", rateLimit: denied, failures: open })).toEqual({ outcome: "rate_limited", retryAfterSeconds: 30 });
+  });
+});
+
+describe("regenerateBackupCodes", () => {
+  const allow = () => ({ allowed: true, retryAfterSeconds: 0 });
+
+  async function signedInAtAal2() {
+    const env = fakePort({ factors: [{ id: "v1", factorType: "totp", status: "verified" }] });
+    await verifyTotpCode(env.port, { rawCode: "123456", rateLimit: allow, failures: open });
+    return env;
+  }
+
+  it("replaces the set, audits it and tells the owner", async () => {
+    const { port } = await signedInAtAal2();
+    const deps = backupStore();
+    const result = await regenerateBackupCodes(port, deps, { now: T0, rateLimit: allow });
+    expect(result.ok && result.codes).toHaveLength(10);
+    expect(deps.store.replaceAll).toHaveBeenCalledWith(USER.id, expect.any(Array));
+    expect(port.audit).toHaveBeenCalledWith({ action: "mfa_backup_codes_generated", userId: USER.id });
+    expect(port.securityAlert).toHaveBeenCalledWith({ kind: "backup_codes_generated", ...ALERT_TO });
+  });
+
+  it("asks for a fresh code first, and refuses without an authenticator or a session", async () => {
+    const { port } = await signedInAtAal2();
+    const deps = backupStore();
+    expect(await regenerateBackupCodes(port, deps, { now: new Date(T0.getTime() + 6 * 60_000), rateLimit: allow })).toEqual({
+      ok: false,
+      reason: "step_up_required",
+    });
+    expect(await regenerateBackupCodes(fakePort().port, deps, { now: T0, rateLimit: allow })).toEqual({ ok: false, reason: "not_enrolled" });
+    expect(await regenerateBackupCodes(fakePort({ user: null }).port, deps, { now: T0, rateLimit: allow })).toEqual({ ok: false, reason: "no_session" });
+    expect(deps.store.replaceAll).not.toHaveBeenCalled();
+  });
+
+  it("is rate limited per user", async () => {
+    const { port } = await signedInAtAal2();
+    const deps = backupStore();
+    expect(await regenerateBackupCodes(port, deps, { now: T0, rateLimit: () => ({ allowed: false, retryAfterSeconds: 120 }) })).toEqual({
+      ok: false,
+      reason: "rate_limited",
+      retryAfterSeconds: 120,
+    });
   });
 });

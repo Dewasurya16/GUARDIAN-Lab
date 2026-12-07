@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { classifyMfaError } from "@/features/auth-mfa/mfa-errors";
-import { enrollResponse, recoveryConfirmResponse, recoveryRequestResponse, verifyTotpResponse } from "@/features/auth-mfa/mfa-responses";
+import { enrollResponse, recoveryConfirmResponse, recoveryRequestResponse, verifyTotpResponse, regenerateBackupCodesResponse } from "@/features/auth-mfa/mfa-responses";
 
 describe("classifyMfaError", () => {
   it("separates a wrong code from a project setting and from an outage", () => {
@@ -48,6 +48,14 @@ describe("verifyTotpResponse", () => {
     expect(JSON.stringify(locked)).not.toContain("—");
   });
 
+  it("passes a new enrolment's backup codes through, and adds nothing at sign-in", () => {
+    expect(verifyTotpResponse({ outcome: "verified", enrolled: true, backupCodes: ["ABCDE-FGHJK"] })).toEqual({
+      status: 200,
+      body: { ok: true, enrolled: true, backupCodes: ["ABCDE-FGHJK"] },
+    });
+    expect(verifyTotpResponse({ outcome: "verified", enrolled: false }).body).toEqual({ ok: true, enrolled: false });
+  });
+
   it("explains a wrong code with the usual cause: the phone clock", () => {
     expect(JSON.stringify(verifyTotpResponse({ outcome: "invalid" }))).toContain("jam");
   });
@@ -78,5 +86,15 @@ describe("recovery responses", () => {
       enrollResponse({ ok: false, reason: "already_enrolled" }),
     ];
     expect(JSON.stringify(all)).not.toContain("—");
+  });
+});
+
+describe("regenerateBackupCodesResponse", () => {
+  it("maps each outcome, using the step-up code the dialog listens for", () => {
+    expect(regenerateBackupCodesResponse({ ok: true, codes: ["ABCDE-FGHJK"] })).toEqual({ status: 200, body: { ok: true, backupCodes: ["ABCDE-FGHJK"] } });
+    expect(regenerateBackupCodesResponse({ ok: false, reason: "step_up_required" })).toMatchObject({ status: 403, body: { error: { code: "MFA_STEP_UP_REQUIRED" } } });
+    expect(regenerateBackupCodesResponse({ ok: false, reason: "no_session" })).toMatchObject({ status: 401 });
+    expect(regenerateBackupCodesResponse({ ok: false, reason: "not_enrolled" })).toMatchObject({ status: 409 });
+    expect(regenerateBackupCodesResponse({ ok: false, reason: "rate_limited", retryAfterSeconds: 60 })).toMatchObject({ status: 429, retryAfterSeconds: 60 });
   });
 });

@@ -3,6 +3,7 @@ import { issueOtp, verifyOtp, type OtpDeps } from "@/features/auth-otp/service";
 import { isStepUpFresh } from "@/lib/auth/assurance";
 import type { AnalystRole } from "@/lib/db/database.types";
 import type { SecurityAlertKind } from "@/lib/email/security-alert";
+import { issueBackupCodes, type BackupCodeDeps } from "./backup-codes";
 import { toQrImageSrc } from "./mfa-state";
 
 /** Shown as the account name in Google Authenticator and other apps. */
@@ -177,7 +178,7 @@ export async function confirmTotpReplacement(
 }
 
 export type VerifyTotpResult =
-  | { outcome: "verified"; enrolled: boolean }
+  | { outcome: "verified"; enrolled: boolean; backupCodes?: string[] }
   | { outcome: "invalid" }
   | { outcome: "malformed" }
   | { outcome: "no_session" }
@@ -193,6 +194,8 @@ export async function verifyTotpCode(
     rawCode: string;
     rateLimit: RateLimitCheck;
     failures: TotpFailureGuard;
+    /** Set by the verify route: a new enrolment comes back with its first set of backup codes. */
+    backupCodes?: BackupCodeDeps;
   },
 ): Promise<VerifyTotpResult> {
   const code = normalizeOtpInput(input.rawCode);
@@ -222,8 +225,39 @@ export async function verifyTotpCode(
 
   const enrolled = target.status !== "verified";
   await port.audit({ action: enrolled ? "mfa_enrolled" : "mfa_verified", userId: user.id, metadata }).catch(() => undefined);
-  if (enrolled) await port.securityAlert({ kind: "authenticator_added", userId: user.id, email: user.email });
-  return { outcome: "verified", enrolled };
+  if (!enrolled) return { outcome: "verified", enrolled };
+
+  await port.securityAlert({ kind: "authenticator_added", userId: user.id, email: user.email });
+  // The authenticator is already active; a storage failure must not undo that. The owner can make a set later.
+  const backupCodes = input.backupCodes ? await issueBackupCodes(input.backupCodes, user.id).catch(() => undefined) : undefined;
+  if (backupCodes) await port.audit({ action: "mfa_backup_codes_generated", userId: user.id }).catch(() => undefined);
+  return backupCodes ? { outcome: "verified", enrolled, backupCodes } : { outcome: "verified", enrolled };
+}
+
+export type RegenerateBackupCodesResult =
+  | { ok: true; codes: string[] }
+  | { ok: false; reason: "no_session" | "not_enrolled" | "step_up_required" }
+  | { ok: false; reason: "rate_limited"; retryAfterSeconds: number };
+
+/** A new set replaces the old one entirely, so it needs a fresh authenticator code like any sensitive change. */
+export async function regenerateBackupCodes(
+  port: MfaPort,
+  deps: BackupCodeDeps,
+  input: { now: Date; rateLimit: RateLimitCheck },
+): Promise<RegenerateBackupCodesResult> {
+  const user = await port.getUser();
+  if (!user) return { ok: false, reason: "no_session" };
+  if (!totpFactors(await port.listFactors()).some((factor) => factor.status === "verified")) return { ok: false, reason: "not_enrolled" };
+  const assurance = await port.getAssurance();
+  if (assurance.currentLevel !== "aal2" || !isStepUpFresh(assurance.totpVerifiedAt, input.now)) return { ok: false, reason: "step_up_required" };
+
+  const limit = await input.rateLimit(user.id);
+  if (!limit.allowed) return { ok: false, reason: "rate_limited", retryAfterSeconds: limit.retryAfterSeconds };
+
+  const codes = await issueBackupCodes(deps, user.id);
+  await port.audit({ action: "mfa_backup_codes_generated", userId: user.id }).catch(() => undefined);
+  await port.securityAlert({ kind: "backup_codes_generated", userId: user.id, email: user.email });
+  return { ok: true, codes };
 }
 
 export interface MfaRecoveryDeps {
