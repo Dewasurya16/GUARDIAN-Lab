@@ -222,6 +222,20 @@ export function deleteSimulationScanJob(id: string, storeFilePath: string = DEFA
   }, storeFilePath);
 }
 
+/** Removes every scan job row the predicate matches; returns how many were removed. */
+export function deleteSimulationScanJobsWhere(
+  matches: (job: SimScanJobRecord) => boolean,
+  storeFilePath: string = DEFAULT_SIM_STORE_PATH,
+): number {
+  assertNotProduction();
+  return mutateSimulationState((state) => {
+    const jobs = Array.isArray(state.scanJobs) ? state.scanJobs : [];
+    const next = jobs.filter((job) => !matches(job));
+    state.scanJobs = next;
+    return jobs.length - next.length;
+  }, storeFilePath);
+}
+
 export function listSimulationScanJobs(
   filters: { module?: string; queue?: string; limit?: number; requestedBy?: string } = {},
   storeFilePath: string = DEFAULT_SIM_STORE_PATH,
