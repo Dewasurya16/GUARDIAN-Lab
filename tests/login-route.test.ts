@@ -1,15 +1,24 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks=vi.hoisted(()=>({signIn:vi.fn(),signOut:vi.fn(),profile:vi.fn(),client:vi.fn(),configured:vi.fn(),simulation:vi.fn(),warn:vi.fn(),error:vi.fn()}));
+const mocks=vi.hoisted(()=>({signIn:vi.fn(),signOut:vi.fn(),profile:vi.fn(),client:vi.fn(),configured:vi.fn(),simulation:vi.fn(),warn:vi.fn(),error:vi.fn(),recaptchaStatus:vi.fn(),verifyRecaptcha:vi.fn()}));
 vi.mock("@/lib/db/connection-mode",()=>({isSupabaseConfigured:mocks.configured,isSimulationModeAllowed:mocks.simulation}));
 vi.mock("@/lib/db/supabase-server",()=>({createSupabaseServerClient:mocks.client}));
 vi.mock("@/lib/logger",()=>({createChildLogger:()=>({warn:mocks.warn,error:mocks.error})}));
+vi.mock("@/lib/auth/recaptcha",()=>({getRecaptchaConfigStatus:mocks.recaptchaStatus,verifyRecaptchaToken:mocks.verifyRecaptcha}));
 import { POST } from "@/app/api/auth/login/route";
 
 const request=(body:unknown={mode:"supabase",email:" admin@example.com ",password:"Correct Password! "})=>new Request("http://localhost/api/auth/login",{method:"POST",body:JSON.stringify(body)});
 beforeEach(()=>{
   mocks.configured.mockReturnValue(true);
   mocks.simulation.mockReturnValue(false);
+  mocks.recaptchaStatus.mockReturnValue("disabled");
+  mocks.verifyRecaptcha.mockResolvedValue({ok:true});
+  mocks.signIn.mockReset();
+  mocks.signOut.mockReset();
+  mocks.profile.mockReset();
+  mocks.warn.mockReset();
+  mocks.error.mockReset();
+  mocks.verifyRecaptcha.mockClear();
   mocks.signIn.mockResolvedValue({data:{user:{id:"admin-1"}},error:null});
   mocks.signOut.mockResolvedValue({error:null});
   mocks.profile.mockResolvedValue({data:{role:"admin",is_active:true},error:null});
@@ -72,5 +81,34 @@ describe("Supabase login error handling",()=>{
     const response=await POST(request({mode:"simulation",role:"admin"}));
     expect(response.status).toBe(403);
     expect(mocks.signIn).not.toHaveBeenCalled();
+  });
+  it("blocks Supabase login before calling signIn when reCAPTCHA is enabled and verification fails",async()=>{
+    mocks.recaptchaStatus.mockReturnValue("enabled");
+    mocks.verifyRecaptcha.mockResolvedValue({ok:false,status:400,code:"CAPTCHA_INVALID",message:"Verifikasi reCAPTCHA gagal."});
+    const response=await POST(request({mode:"supabase",email:"admin@example.com",password:"Correct Password!",recaptchaToken:"bad-token"}));
+    expect(response.status).toBe(400);
+    expect((await response.json()).error.code).toBe("CAPTCHA_INVALID");
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(mocks.signIn).not.toHaveBeenCalled();
+  });
+  it("fails closed with 503 when reCAPTCHA is half-configured on the server",async()=>{
+    mocks.recaptchaStatus.mockReturnValue("misconfigured");
+    const response=await POST(request());
+    expect(response.status).toBe(503);
+    expect((await response.json()).error.code).toBe("CAPTCHA_MISCONFIGURED");
+    expect(mocks.signIn).not.toHaveBeenCalled();
+  });
+  it("proceeds to Supabase signIn when reCAPTCHA verification succeeds",async()=>{
+    mocks.recaptchaStatus.mockReturnValue("enabled");
+    mocks.verifyRecaptcha.mockResolvedValue({ok:true});
+    const req=new Request("http://localhost/api/auth/login",{
+      method:"POST",
+      headers:{"x-forwarded-for":"203.0.113.42, 10.0.0.1"},
+      body:JSON.stringify({mode:"supabase",email:"admin@example.com",password:"Correct Password!",recaptchaToken:"good-token"}),
+    });
+    const response=await POST(req);
+    expect(response.status).toBe(200);
+    expect(mocks.verifyRecaptcha).toHaveBeenCalledWith({token:"good-token",remoteIp:"203.0.113.42"});
+    expect(mocks.signIn).toHaveBeenCalledTimes(1);
   });
 });

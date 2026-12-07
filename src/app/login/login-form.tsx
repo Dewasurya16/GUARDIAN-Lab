@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLoginStage } from "@/app/login/login-stage-context";
+import { RecaptchaWidget } from "@/components/auth/recaptcha-widget";
 import { startGuardianPageLoader } from "@/components/theme/guardian-loader-script";
 import type { AnalystRole } from "@/lib/db/database.types";
 
@@ -14,6 +15,8 @@ interface LoginFormProps {
   supabaseReady: boolean;
   supabaseAdminReady: boolean;
   simulationAllowed: boolean;
+  recaptchaSiteKey?: string | null;
+  recaptchaMisconfigured?: boolean;
   initialNotice?: string;
   initialMode?: AuthMode;
   redirectTarget: string;
@@ -109,6 +112,8 @@ export function LoginForm({
   supabaseReady,
   supabaseAdminReady,
   simulationAllowed,
+  recaptchaSiteKey = null,
+  recaptchaMisconfigured = false,
   initialNotice,
   initialMode = "login",
   redirectTarget,
@@ -119,6 +124,8 @@ export function LoginForm({
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [recaptchaToken, setRecaptchaToken] = useState<string | null>(null);
+  const [captchaResetSignal, setCaptchaResetSignal] = useState(0);
 
   const [regStep, setRegStep] = useState<RegisterStep>(1);
   const [stepDirection, setStepDirection] = useState<"forward" | "back">("forward");
@@ -153,14 +160,18 @@ export function LoginForm({
       return;
     }
     if (activeMode === "login") {
-      const filled = (EMAIL_SHAPE.test(email.trim()) ? 1 : 0) + (password.length >= 6 ? 1 : 0);
-      setCharge(filled * 0.3);
+      const captchaActive = Boolean(recaptchaSiteKey);
+      const filled =
+        (EMAIL_SHAPE.test(email.trim()) ? 1 : 0) +
+        (password.length >= 6 ? 1 : 0) +
+        (captchaActive && recaptchaToken ? 1 : 0);
+      setCharge(filled * (captchaActive ? 0.25 : 0.3));
       return;
     }
     const identity = (fullName.trim().length >= 2 ? 1 : 0) + (department.trim() ? 1 : 0);
     const account = (EMAIL_SHAPE.test(regEmail.trim()) ? 1 : 0) + rulesMet;
     setCharge(((identity + account) / 7) * 0.9);
-  }, [activeMode, email, password, fullName, department, regEmail, rulesMet, registered, setCharge]);
+  }, [activeMode, email, password, recaptchaSiteKey, recaptchaToken, fullName, department, regEmail, rulesMet, registered, setCharge]);
 
   function later(fn: () => void, ms: number) {
     timers.current.push(window.setTimeout(fn, prefersReducedMotion() ? 0 : ms));
@@ -179,6 +190,7 @@ export function LoginForm({
     setActiveMode(nextMode);
     setErrorMessage(null);
     setSuccessMessage(null);
+    setRecaptchaToken(null);
     if (nextMode === "register") {
       setRegStep(1);
       setStepDirection("forward");
@@ -217,6 +229,16 @@ export function LoginForm({
       showError("Kata sandi minimal 6 karakter.");
       return;
     }
+    if (recaptchaMisconfigured) {
+      showError(
+        "Konfigurasi Google reCAPTCHA belum lengkap. Pastikan Site Key dan Secret Key terisi di .env.local.",
+      );
+      return;
+    }
+    if (recaptchaSiteKey && !recaptchaToken) {
+      showError("Centang verifikasi reCAPTCHA terlebih dahulu sebelum masuk.");
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -227,11 +249,16 @@ export function LoginForm({
           mode: "supabase",
           email: email.trim(),
           password,
+          ...(recaptchaSiteKey ? { recaptchaToken: recaptchaToken ?? "" } : {}),
         }),
       });
 
       const body = (await response.json()) as { error?: { message?: string } };
       if (!response.ok) {
+        if (recaptchaSiteKey) {
+          setCaptchaResetSignal((signal) => signal + 1);
+          setRecaptchaToken(null);
+        }
         showError(body.error?.message ?? "Gagal masuk. Periksa kembali email dan kata sandi.");
         return;
       }
@@ -240,6 +267,10 @@ export function LoginForm({
       router.push(redirectTarget);
       router.refresh();
     } catch {
+      if (recaptchaSiteKey) {
+        setCaptchaResetSignal((signal) => signal + 1);
+        setRecaptchaToken(null);
+      }
       showError("Koneksi ke server autentikasi terputus. Coba ulangi beberapa saat lagi.");
     } finally {
       setSubmitting(false);
@@ -522,9 +553,48 @@ export function LoginForm({
               </p>
             ) : null}
 
+            {supabaseReady && recaptchaMisconfigured ? (
+              <div
+                role="alert"
+                className="rounded-md border border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] px-4 py-3 text-xs leading-relaxed text-[var(--status-warn-text)]"
+              >
+                <p className="font-semibold">Konfigurasi Google reCAPTCHA Belum Lengkap</p>
+                <p className="mt-1 opacity-90">
+                  Isi kedua kunci{" "}
+                  <code className="font-mono-data rounded border border-[var(--status-warn-border)] bg-surface px-1 text-ink">
+                    NEXT_PUBLIC_RECAPTCHA_SITE_KEY
+                  </code>{" "}
+                  dan{" "}
+                  <code className="font-mono-data rounded border border-[var(--status-warn-border)] bg-surface px-1 text-ink">
+                    RECAPTCHA_SECRET_KEY
+                  </code>{" "}
+                  pada{" "}
+                  <code className="font-mono-data rounded border border-[var(--status-warn-border)] bg-surface px-1 text-ink">
+                    .env.local
+                  </code>{" "}
+                  lalu restart server.
+                </p>
+              </div>
+            ) : null}
+
+            {supabaseReady && recaptchaSiteKey ? (
+              <Field>
+                <RecaptchaWidget
+                  siteKey={recaptchaSiteKey}
+                  resetSignal={captchaResetSignal}
+                  disabled={submitting}
+                  onTokenChange={setRecaptchaToken}
+                />
+              </Field>
+            ) : null}
+
             {errorAlert}
 
-            <button type="submit" disabled={submitting || !supabaseReady} className={PRIMARY_BUTTON}>
+            <button
+              type="submit"
+              disabled={submitting || !supabaseReady || recaptchaMisconfigured}
+              className={PRIMARY_BUTTON}
+            >
               {submitting ? (
                 <>
                   <InlineSpinner />

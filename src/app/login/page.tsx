@@ -2,6 +2,10 @@ import { redirect } from "next/navigation";
 import { Login3DShell } from "@/app/login/login-3d-shell";
 import { LoginForm } from "@/app/login/login-form";
 import {
+  getRecaptchaConfigStatus,
+  getRecaptchaSiteKey,
+} from "@/lib/auth/recaptcha";
+import {
   INACTIVE_ACCOUNT_MESSAGE,
   getCurrentAnalystSession,
 } from "@/lib/auth/session";
@@ -36,12 +40,17 @@ export default async function LoginPage({
         ? INACTIVE_ACCOUNT_MESSAGE
         : undefined;
 
+  const recaptchaStatus = getRecaptchaConfigStatus();
+  const recaptchaSiteKey = recaptchaStatus === "enabled" ? getRecaptchaSiteKey() : null;
+
   return (
     <Login3DShell>
       <LoginForm
         supabaseReady={isSupabaseConfigured()}
         supabaseAdminReady={isSupabaseAdminConfigured()}
         simulationAllowed={isSimulationModeAllowed()}
+        recaptchaSiteKey={recaptchaSiteKey}
+        recaptchaMisconfigured={recaptchaStatus === "misconfigured"}
         initialNotice={initialNotice}
         initialMode={initialMode}
         redirectTarget={safeNext}

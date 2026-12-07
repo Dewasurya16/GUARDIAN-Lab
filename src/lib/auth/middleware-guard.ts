@@ -15,6 +15,7 @@ export const LoginRequestSchema = z.discriminatedUnion("mode", [
     password: z
       .string()
       .min(6, "Kata sandi minimal 6 karakter."),
+    recaptchaToken: z.string().trim().max(4096).optional(),
   }),
   z.object({
     mode: z.literal("simulation"),
