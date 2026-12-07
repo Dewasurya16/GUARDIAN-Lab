@@ -2,7 +2,7 @@ import { z } from "zod";
 import { confirmMfaRecovery } from "@/features/auth-mfa/mfa-service";
 import { recoveryConfirmResponse } from "@/features/auth-mfa/mfa-responses";
 import { createSupabaseMfaPort } from "@/features/auth-mfa/supabase-mfa-port";
-import { emailCodeConfirmIpRateLimiter } from "@/lib/auth/shared-rate-limiter";
+import { mfaRecoveryConfirmIpRateLimiter } from "@/lib/auth/shared-rate-limiter";
 import { mfaError, mfaFailure, mfaJson, openMfaRequest, readJson } from "../../http";
 import { createMfaRecoveryDeps } from "../../recovery-deps";
 
@@ -14,7 +14,7 @@ export async function POST(request: Request) {
   const context = openMfaRequest(request, "/api/auth/mfa/recover/confirm");
   if (context instanceof Response) return context;
 
-  const limit = await emailCodeConfirmIpRateLimiter.check(context.ipAddress ?? "unknown-client");
+  const limit = await mfaRecoveryConfirmIpRateLimiter.check(context.ipAddress ?? "unknown-client");
   if (!limit.allowed) {
     return mfaError(429, "RATE_LIMITED", "Terlalu banyak percobaan kode. Tunggu beberapa saat lalu coba lagi.", context.requestId, limit.retryAfterSeconds);
   }

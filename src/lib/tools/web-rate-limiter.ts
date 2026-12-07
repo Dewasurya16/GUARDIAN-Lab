@@ -71,6 +71,16 @@ export class SlidingWindowRateLimiter {
     };
   }
 
+  /** Hits in the current window, without recording one. */
+  public count(key: string, now = Date.now()): { hits: number; retryAfterSeconds: number } {
+    const active = (this.buckets.get(key)?.timestamps ?? []).filter((ts) => ts > now - this.windowMs);
+    const oldest = active[0];
+    return {
+      hits: active.length,
+      retryAfterSeconds: oldest === undefined ? 0 : Math.max(1, Math.ceil((oldest + this.windowMs - now) / 1_000)),
+    };
+  }
+
   public reset(): void {
     this.buckets.clear();
   }

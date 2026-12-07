@@ -41,7 +41,7 @@ import { POST as verify } from "@/app/api/auth/mfa/verify/route";
 import { POST as replaceConfirm } from "@/app/api/auth/mfa/replace/confirm/route";
 import { POST as replaceStart } from "@/app/api/auth/mfa/replace/start/route";
 import {
-  emailCodeConfirmIpRateLimiter,
+  mfaRecoveryConfirmIpRateLimiter,
   mfaRecoverySendRateLimiter,
   mfaVerifyRateLimiter,
 } from "@/lib/auth/shared-rate-limiter";
@@ -60,7 +60,7 @@ function post(body: unknown = {}, headers: Record<string, string> = {}) {
 beforeEach(() => {
   mfaVerifyRateLimiter.reset();
   mfaRecoverySendRateLimiter.reset();
-  emailCodeConfirmIpRateLimiter.reset();
+  mfaRecoveryConfirmIpRateLimiter.reset();
   state.configured = true;
   state.notEnabled = false;
   state.store = memoryOtpStore({ now: new Date() }).store;
