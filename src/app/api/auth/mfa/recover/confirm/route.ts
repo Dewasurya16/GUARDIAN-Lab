@@ -26,7 +26,7 @@ export async function POST(request: Request) {
   try {
     const port = await createSupabaseMfaPort(context);
     const result = await confirmMfaRecovery(createMfaRecoveryDeps(port, context), { rawCode: parsed.data.code });
-    if (result.outcome === "recovered") context.logger.info("Authenticator removed by email recovery");
+    if (result.outcome === "scheduled") context.logger.info("Email recovery scheduled");
     return mfaJson(recoveryConfirmResponse(result), context.requestId);
   } catch (error) {
     return mfaFailure(error, context, "confirming recovery code");

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MfaFactor, MfaPort } from "@/features/auth-mfa/mfa-service";
 import { memoryOtpStore } from "./helpers/otp-memory-store";
+import { memoryRecoveryStore } from "./helpers/recovery-memory-store";
 
 const USER = { id: "11111111-1111-4111-8111-111111111111", email: "sari@instansi.go.id", fullName: "Sari Wulandari", role: "soc_analyst" as const };
 
@@ -8,6 +9,8 @@ const state = vi.hoisted(() => ({
   configured: true,
   port: null as unknown,
   store: null as unknown,
+  recovery: null as unknown,
+  clock: { now: new Date() },
   sendCode: null as unknown as (input: unknown) => Promise<void>,
   notEnabled: false,
 }));
@@ -26,6 +29,8 @@ vi.mock("@/features/auth-mfa/supabase-mfa-port", () => ({
   },
 }));
 vi.mock("@/features/auth-otp/supabase-store", () => ({ createSupabaseOtpStore: () => state.store }));
+vi.mock("@/features/auth-mfa/supabase-recovery-store", () => ({ createSupabaseRecoveryStore: () => state.recovery }));
+vi.mock("@/lib/email/config", () => ({ getEmailConfig: () => ({ appUrl: "https://guardians.example" }) }));
 vi.mock("@/features/auth-otp/config", () => ({ getOtpConfig: () => ({ pepper: "p".repeat(32) }) }));
 vi.mock("@/features/auth-otp/otp-code", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/features/auth-otp/otp-code")>();
@@ -35,12 +40,16 @@ vi.mock("@/lib/email/otp-code", () => ({ sendOtpCodeEmail: (input: unknown) => s
 vi.mock("@/lib/logger", () => ({ createChildLogger: () => ({ warn: vi.fn(), error: vi.fn(), info: vi.fn() }) }));
 
 import { POST as enroll } from "@/app/api/auth/mfa/enroll/route";
+import { POST as recoverCancel } from "@/app/api/auth/mfa/recover/cancel/route";
+import { POST as recoverComplete } from "@/app/api/auth/mfa/recover/complete/route";
 import { POST as recoverConfirm } from "@/app/api/auth/mfa/recover/confirm/route";
+import { GET as recoverStatus } from "@/app/api/auth/mfa/recover/status/route";
 import { POST as recoverSend } from "@/app/api/auth/mfa/recover/send/route";
 import { POST as verify } from "@/app/api/auth/mfa/verify/route";
 import { POST as replaceConfirm } from "@/app/api/auth/mfa/replace/confirm/route";
 import { POST as replaceStart } from "@/app/api/auth/mfa/replace/start/route";
 import {
+  mfaRecoveryCancelIpRateLimiter,
   mfaRecoveryConfirmIpRateLimiter,
   mfaRecoverySendRateLimiter,
   mfaVerifyRateLimiter,
@@ -61,9 +70,12 @@ beforeEach(() => {
   mfaVerifyRateLimiter.reset();
   mfaRecoverySendRateLimiter.reset();
   mfaRecoveryConfirmIpRateLimiter.reset();
+  mfaRecoveryCancelIpRateLimiter.reset();
   state.configured = true;
   state.notEnabled = false;
+  state.clock = { now: new Date() };
   state.store = memoryOtpStore({ now: new Date() }).store;
+  state.recovery = memoryRecoveryStore(state.clock, { [USER.id]: USER.email }).store;
   state.sendCode = vi.fn(async () => {});
   factors = [];
   port = {
@@ -139,7 +151,7 @@ describe("POST /api/auth/mfa/verify", () => {
 });
 
 describe("MFA recovery routes", () => {
-  it("sends a recovery code to the session's address, then removes the authenticator after the right code", async () => {
+  it("sends a recovery code to the session's address, schedules the removal, and removes it only after 24 hours", async () => {
     factors = [{ id: "v1", factorType: "totp", status: "verified" }];
 
     const sent = await recoverSend(post());
@@ -147,9 +159,44 @@ describe("MFA recovery routes", () => {
     expect(state.sendCode).toHaveBeenCalledWith(expect.objectContaining({ to: USER.email, code: "654321", purpose: "mfa_recovery" }));
 
     const confirmed = await recoverConfirm(post({ code: "654321" }));
-    expect(confirmed.status).toBe(200);
-    expect(await confirmed.json()).toMatchObject({ ok: true, next: "enroll" });
+    expect(confirmed.status).toBe(202);
+    expect(await confirmed.json()).toMatchObject({ ok: true, next: "scheduled" });
+    expect(factors).toHaveLength(1);
+
+    const early = await recoverComplete(post());
+    expect(early.status).toBe(409);
+    expect((await early.json()).error.code).toBe("RECOVERY_NOT_READY");
+
+    state.clock.now = new Date(state.clock.now.getTime() + 24 * 3_600_000);
+    const status = await (await recoverStatus(new Request("http://localhost:3000/api/auth/mfa/recover/status"))).json();
+    expect(status).toMatchObject({ state: "pending" });
+
+    const done = await recoverComplete(post());
+    expect(done.status).toBe(200);
+    expect(await done.json()).toMatchObject({ ok: true, next: "enroll" });
     expect(factors).toEqual([]);
+  });
+
+  it("cancels a scheduled recovery from the emailed link, without a session", async () => {
+    factors = [{ id: "v1", factorType: "totp", status: "verified" }];
+    await recoverSend(post());
+    await recoverConfirm(post({ code: "654321" }));
+    const alert = vi.mocked(port.securityAlert).mock.calls.find(([event]) => event.kind === "recovery_scheduled")![0];
+    const token = alert.action!.url.split("#token=")[1]!;
+
+    vi.mocked(port.getUser).mockResolvedValue(null);
+    const cancelled = await recoverCancel(post({ token }));
+    expect(cancelled.status).toBe(200);
+    expect((await recoverCancel(post({ token }))).status).toBe(404);
+  });
+
+  it("blocks email recovery for admins", async () => {
+    factors = [{ id: "v1", factorType: "totp", status: "verified" }];
+    vi.mocked(port.getUser).mockResolvedValue({ ...USER, role: "admin" });
+    const sent = await recoverSend(post());
+    expect(sent.status).toBe(409);
+    expect((await sent.json()).error.code).toBe("ADMIN_RECOVERY_BLOCKED");
+    expect(state.sendCode).not.toHaveBeenCalled();
   });
 
   it("ignores any address in the body", async () => {

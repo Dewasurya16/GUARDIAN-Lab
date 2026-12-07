@@ -71,7 +71,11 @@ describe("recovery responses", () => {
   });
 
   it("maps confirming, reusing the email-code messages for code failures", () => {
-    expect(recoveryConfirmResponse({ outcome: "recovered" })).toEqual({ status: 200, body: { ok: true, next: "enroll" } });
+    expect(recoveryConfirmResponse({ outcome: "scheduled", executeAfter: new Date("2026-12-09T10:00:00Z") })).toEqual({
+      status: 202,
+      body: { ok: true, next: "scheduled", executeAfter: "2026-12-09T10:00:00.000Z" },
+    });
+    expect(recoveryConfirmResponse({ outcome: "admin_blocked" })).toMatchObject({ status: 409, body: { error: { code: "ADMIN_RECOVERY_BLOCKED" } } });
     expect(recoveryConfirmResponse({ outcome: "no_session" })).toMatchObject({ status: 401 });
     expect(recoveryConfirmResponse({ outcome: "invalid", attemptsRemaining: 2 })).toMatchObject({ status: 400, body: { error: { code: "OTP_INVALID", attemptsRemaining: 2 } } });
     expect(recoveryConfirmResponse({ outcome: "expired" })).toMatchObject({ status: 410 });

@@ -14,6 +14,7 @@ import {
   type TotpFailureGuard,
 } from "@/features/auth-mfa/mfa-service";
 import { memoryOtpStore } from "./helpers/otp-memory-store";
+import { memoryRecoveryStore } from "./helpers/recovery-memory-store";
 
 const USER = { id: "11111111-1111-4111-8111-111111111111", email: "sari@instansi.go.id", fullName: "Sari Wulandari", role: "soc_analyst" as const };
 const ALERT_TO = { userId: USER.id, email: USER.email };
@@ -218,7 +219,19 @@ describe("MFA recovery by email", () => {
     const clock = { now: T0 };
     const { store } = memoryOtpStore(clock);
     const sendCode = vi.fn(async () => {});
-    return { clock, sendCode, deps: { port, otp: { store, pepper: "p".repeat(32), now: () => clock.now, generateCode: () => "654321" }, sendCode } };
+    const recovery = memoryRecoveryStore(clock).store;
+    return {
+      clock,
+      sendCode,
+      deps: {
+        port,
+        otp: { store, pepper: "p".repeat(32), now: () => clock.now, generateCode: () => "654321" },
+        sendCode,
+        recovery,
+        cancelUrl: (token: string) => `https://guardians.example/login/otp/batal-pemulihan#token=${token}`,
+        context: { ipAddress: "203.0.113.7", device: "Chrome di Windows" },
+      },
+    };
   }
 
   it("sends the code to the signed-in account's own address", async () => {
@@ -248,21 +261,23 @@ describe("MFA recovery by email", () => {
     expect(await requestMfaRecoveryCode(deps, { ipAddress: null })).toEqual({ status: "send_failed" });
   });
 
-  it("removes every authenticator with the service role after the right code, and audits it", async () => {
-    const { port, factors } = fakePort({
-      factors: [
-        { id: "v1", factorType: "totp", status: "verified" },
-        { id: "u1", factorType: "totp", status: "unverified" },
-      ],
-    });
+  it("schedules the removal 24 hours out after the right code, and keeps the authenticator until then", async () => {
+    const { port, factors } = fakePort({ factors: [{ id: "v1", factorType: "totp", status: "verified" }] });
     const { deps } = recoveryDeps(port);
     await requestMfaRecoveryCode(deps, { ipAddress: null });
 
-    expect(await confirmMfaRecovery(deps, { rawCode: "654321" })).toEqual({ outcome: "recovered" });
-    expect(factors).toEqual([]);
-    expect(port.adminDeleteFactor).toHaveBeenCalledWith(USER.id, "v1");
-    expect(port.audit).toHaveBeenCalledWith({ action: "mfa_recovery_used", userId: USER.id });
-    expect(port.audit).toHaveBeenCalledWith({ action: "mfa_unenrolled", userId: USER.id, metadata: { factorId: "v1", reason: "email_recovery" } });
+    expect(await confirmMfaRecovery(deps, { rawCode: "654321" })).toEqual({
+      outcome: "scheduled",
+      executeAfter: new Date(T0.getTime() + 24 * 3_600_000),
+    });
+    expect(factors).toHaveLength(1);
+    expect(port.adminDeleteFactor).not.toHaveBeenCalled();
+    expect(port.audit).toHaveBeenCalledWith({ action: "mfa_recovery_scheduled", userId: USER.id });
+    expect(port.securityAlert).toHaveBeenCalledWith({
+      kind: "recovery_scheduled",
+      ...ALERT_TO,
+      action: { label: "Batalkan Pemulihan", url: expect.stringMatching(/batal-pemulihan#token=[A-Za-z0-9_-]{43}$/) },
+    });
   });
 
   it("keeps the authenticator when the recovery code is wrong", async () => {
@@ -300,13 +315,20 @@ describe("security alert emails", () => {
     expect(port.securityAlert).not.toHaveBeenCalled();
   });
 
-  it("tells the owner when email recovery removed the authenticator", async () => {
+  it("tells the owner when email recovery schedules a removal", async () => {
     const { port } = fakePort({ factors: [{ id: "f9", factorType: "totp", status: "verified" }] });
-    const { store } = memoryOtpStore({ now: T0 });
-    const deps = { port, otp: { store, pepper: "p".repeat(32), now: () => T0, generateCode: () => "654321" }, sendCode: vi.fn(async () => {}) };
+    const clock = { now: T0 };
+    const deps = {
+      port,
+      otp: { store: memoryOtpStore(clock).store, pepper: "p".repeat(32), now: () => T0, generateCode: () => "654321" },
+      sendCode: vi.fn(async () => {}),
+      recovery: memoryRecoveryStore(clock).store,
+      cancelUrl: () => null,
+      context: { ipAddress: null, device: "Perangkat tidak dikenali" },
+    };
     await requestMfaRecoveryCode(deps, { ipAddress: null });
     await confirmMfaRecovery(deps, { rawCode: "654321" });
-    expect(port.securityAlert).toHaveBeenCalledWith({ kind: "authenticator_recovered", ...ALERT_TO });
+    expect(port.securityAlert).toHaveBeenCalledWith({ kind: "recovery_scheduled", ...ALERT_TO });
   });
 });
 

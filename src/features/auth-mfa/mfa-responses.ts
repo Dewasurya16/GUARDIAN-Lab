@@ -1,6 +1,8 @@
 import { verificationResponse } from "@/features/auth-otp/verification-response";
 import type {
+  CompleteRecoveryResult,
   ConfirmReplacementResult,
+  RecoveryStatusResult,
   RecoveryConfirmResult,
   RedeemBackupCodeResult,
   RegenerateBackupCodesResult,
@@ -31,6 +33,15 @@ const LOCKED = (retryAfterSeconds: number) =>
     `Terlalu banyak kode salah. Verifikasi dikunci sementara. Pakai kode cadangan, atau tunggu ${Math.max(1, Math.ceil(retryAfterSeconds / 60))} menit.`,
     retryAfterSeconds,
   );
+
+const ADMIN_BLOCKED = () =>
+  fail(
+    409,
+    "ADMIN_RECOVERY_BLOCKED",
+    "Akun admin tidak bisa dipulihkan lewat email. Pakai kode cadangan, atau minta admin lain mereset authenticator Anda.",
+  );
+
+const RECOVERY_NOT_FOUND = (message: string) => fail(404, "RECOVERY_NOT_FOUND", message);
 
 const NO_SESSION = () => fail(401, "NO_SESSION", "Sesi masuk berakhir. Masuk kembali dengan email dan kata sandi.");
 
@@ -76,15 +87,49 @@ export function recoveryRequestResponse(result: RecoveryRequestResult): MfaRespo
       return NO_SESSION();
     case "not_enrolled":
       return fail(409, "MFA_NOT_ENROLLED", "Akun ini belum memiliki aplikasi authenticator, jadi tidak ada yang perlu dipulihkan.");
+    case "admin_blocked":
+      return ADMIN_BLOCKED();
     case "send_failed":
       return fail(503, "EMAIL_SEND_FAILED", "Kode belum bisa dikirim karena layanan email sedang bermasalah. Coba lagi dalam 1 menit.");
   }
 }
 
 export function recoveryConfirmResponse(result: RecoveryConfirmResult): MfaResponse {
-  if (result.outcome === "recovered") return { status: 200, body: { ok: true, next: "enroll" } };
+  if (result.outcome === "scheduled") {
+    return { status: 202, body: { ok: true, next: "scheduled", executeAfter: result.executeAfter.toISOString() } };
+  }
   if (result.outcome === "no_session") return NO_SESSION();
+  if (result.outcome === "admin_blocked") return ADMIN_BLOCKED();
   return verificationResponse(result);
+}
+
+export function recoveryStatusResponse(result: RecoveryStatusResult): MfaResponse {
+  if (result.state === "no_session") return NO_SESSION();
+  if (result.state === "pending") {
+    return { status: 200, body: { state: "pending", executeAfter: result.executeAfter.toISOString(), ready: result.ready } };
+  }
+  return { status: 200, body: { state: result.state } };
+}
+
+export function completeRecoveryResponse(result: CompleteRecoveryResult): MfaResponse {
+  switch (result.outcome) {
+    case "recovered":
+      return { status: 200, body: { ok: true, next: "enroll" } };
+    case "not_ready":
+      return fail(409, "RECOVERY_NOT_READY", "Pemulihan belum bisa diselesaikan. Tunggu sampai waktu yang tertera, lalu coba lagi.");
+    case "none":
+      return RECOVERY_NOT_FOUND("Tidak ada pemulihan yang sedang dijadwalkan. Minta kode pemulihan baru.");
+    case "no_session":
+      return NO_SESSION();
+    case "admin_blocked":
+      return ADMIN_BLOCKED();
+  }
+}
+
+export function cancelRecoveryResponse(result: "cancelled" | "not_found" | "no_session"): MfaResponse {
+  if (result === "cancelled") return { status: 200, body: { ok: true } };
+  if (result === "no_session") return NO_SESSION();
+  return RECOVERY_NOT_FOUND("Tautan pembatalan tidak berlaku atau sudah dipakai.");
 }
 
 const STEP_UP = () =>

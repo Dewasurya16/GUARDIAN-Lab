@@ -5,6 +5,7 @@ import type { AnalystRole } from "@/lib/db/database.types";
 import type { SecurityAlertKind } from "@/lib/email/security-alert";
 import { hashBackupCode, issueBackupCodes, normalizeBackupCode, type BackupCodeDeps } from "./backup-codes";
 import { toQrImageSrc } from "./mfa-state";
+import { hashCancelToken, newCancelToken, type RecoveryStore } from "./recovery-schedule";
 
 /** Shown as the account name in Google Authenticator and other apps. */
 export const TOTP_ISSUER = "GUARDIANS";
@@ -264,6 +265,10 @@ export interface MfaRecoveryDeps {
   port: MfaPort;
   otp: OtpDeps;
   sendCode(input: { to: string; code: string; expiresAt: Date }): Promise<void>;
+  recovery: RecoveryStore;
+  /** The cancel link for the email, or null when the app URL is not configured. */
+  cancelUrl(token: string): string | null;
+  context: { ipAddress: string | null; device: string };
 }
 
 export type RecoveryRequestResult =
@@ -271,12 +276,15 @@ export type RecoveryRequestResult =
   | { status: "cooldown"; retryAfterSeconds: number }
   | { status: "no_session" }
   | { status: "not_enrolled" }
+  | { status: "admin_blocked" }
   | { status: "send_failed" };
 
 /** The address comes from the session, never from the request, so nobody can aim a recovery at someone else. */
 export async function requestMfaRecoveryCode(deps: MfaRecoveryDeps, input: { ipAddress: string | null }): Promise<RecoveryRequestResult> {
   const user = await deps.port.getUser();
   if (!user) return { status: "no_session" };
+  // An admin's mailbox must not be one step from the admin console: backup codes or another admin (spec K2).
+  if (user.role === "admin") return { status: "admin_blocked" };
   if (!totpFactors(await deps.port.listFactors()).some((factor) => factor.status === "verified")) return { status: "not_enrolled" };
 
   const issued = await issueOtp(deps.otp, { userId: user.id, purpose: "mfa_recovery", ipAddress: input.ipAddress });
@@ -291,31 +299,103 @@ export async function requestMfaRecoveryCode(deps: MfaRecoveryDeps, input: { ipA
 }
 
 export type RecoveryConfirmResult =
-  | { outcome: "recovered" }
+  | { outcome: "scheduled"; executeAfter: Date }
   | { outcome: "no_session" }
+  | { outcome: "admin_blocked" }
   | { outcome: "malformed" }
   | Exclude<OtpVerification, { outcome: "valid" }>;
 
 /**
- * Two proofs before an authenticator is removed: the password (this aal1 session) and the mailbox (the code).
- * Every TOTP factor goes, so the next screen is a fresh enrolment and the lost phone stops working.
+ * Two proofs (the password behind this aal1 session, and the mailbox) only start a 24-hour clock. The owner
+ * gets an email with a cancel link, and any successful authenticator sign-in in the meantime cancels it too.
  */
 export async function confirmMfaRecovery(deps: MfaRecoveryDeps, input: { rawCode: string }): Promise<RecoveryConfirmResult> {
   const user = await deps.port.getUser();
   if (!user) return { outcome: "no_session" };
+  if (user.role === "admin") return { outcome: "admin_blocked" };
 
   const result = await verifyOtp(deps.otp, { userId: user.id, purpose: "mfa_recovery", rawCode: input.rawCode });
   if (result.outcome !== "valid") return result;
 
-  await deps.port.audit({ action: "mfa_recovery_used", userId: user.id }).catch(() => undefined);
-  for (const factor of totpFactors(await deps.port.listFactors())) {
-    await deps.port.adminDeleteFactor(user.id, factor.id);
-    await deps.port
-      .audit({ action: "mfa_unenrolled", userId: user.id, metadata: { factorId: factor.id, reason: "email_recovery" } })
-      .catch(() => undefined);
+  const cancel = newCancelToken();
+  const { executeAfter } = await deps.recovery.schedule({
+    userId: user.id,
+    cancelTokenHash: cancel.hash,
+    ipAddress: deps.context.ipAddress,
+    device: deps.context.device,
+  });
+  await deps.port.audit({ action: "mfa_recovery_scheduled", userId: user.id }).catch(() => undefined);
+  const url = deps.cancelUrl(cancel.token);
+  await deps.port.securityAlert({
+    kind: "recovery_scheduled",
+    userId: user.id,
+    email: user.email,
+    ...(url ? { action: { label: "Batalkan Pemulihan", url } } : {}),
+  });
+  return { outcome: "scheduled", executeAfter };
+}
+
+type RecoveryPorts = Pick<MfaRecoveryDeps, "port" | "recovery">;
+
+export type RecoveryStatusResult =
+  | { state: "none" }
+  | { state: "pending"; executeAfter: Date; ready: boolean }
+  | { state: "admin_blocked" }
+  | { state: "no_session" };
+
+/** For the page only: whether the button is shown. completeMfaRecovery asks the database clock again. */
+export async function recoveryStatus(deps: RecoveryPorts, now: Date = new Date()): Promise<RecoveryStatusResult> {
+  const user = await deps.port.getUser();
+  if (!user) return { state: "no_session" };
+  if (user.role === "admin") return { state: "admin_blocked" };
+  const status = await deps.recovery.status(user.id);
+  if (status.state === "none") return status;
+  return { state: "pending", executeAfter: status.executeAfter, ready: status.executeAfter.getTime() <= now.getTime() };
+}
+
+export type CompleteRecoveryResult = { outcome: "recovered" | "not_ready" | "none" | "no_session" | "admin_blocked" };
+
+/**
+ * The request is marked completed before the factors go, under the database's row lock, so two presses
+ * cannot both run it. If Supabase then fails to delete a factor the error reaches the person, and an admin
+ * reset is the way forward; that is rarer and safer than letting a request complete twice.
+ */
+export async function completeMfaRecovery(deps: RecoveryPorts): Promise<CompleteRecoveryResult> {
+  const { port } = deps;
+  const user = await port.getUser();
+  if (!user) return { outcome: "no_session" };
+  if (user.role === "admin") return { outcome: "admin_blocked" };
+
+  const completed = await deps.recovery.complete(user.id);
+  if (completed !== "completed") return { outcome: completed };
+
+  await port.audit({ action: "mfa_recovery_used", userId: user.id }).catch(() => undefined);
+  for (const factor of totpFactors(await port.listFactors())) {
+    await port.adminDeleteFactor(user.id, factor.id);
+    await port.audit({ action: "mfa_unenrolled", userId: user.id, metadata: { factorId: factor.id, reason: "email_recovery" } }).catch(() => undefined);
   }
-  await deps.port.securityAlert({ kind: "authenticator_recovered", userId: user.id, email: user.email });
+  await port.securityAlert({ kind: "authenticator_recovered", userId: user.id, email: user.email });
   return { outcome: "recovered" };
+}
+
+/** From the emailed link: no session, so the token alone names the request. Wrong and used tokens look alike. */
+export async function cancelRecoveryByToken(deps: RecoveryPorts, rawToken: string): Promise<"cancelled" | "not_found"> {
+  const hash = hashCancelToken(rawToken);
+  if (!hash) return "not_found";
+  const owner = await deps.recovery.cancelByToken(hash);
+  if (!owner) return "not_found";
+  await deps.port.audit({ action: "mfa_recovery_cancelled", userId: owner.userId, metadata: { reason: "token" } }).catch(() => undefined);
+  if (owner.email) await deps.port.securityAlert({ kind: "recovery_cancelled", userId: owner.userId, email: owner.email });
+  return "cancelled";
+}
+
+export async function cancelOwnRecovery(deps: RecoveryPorts): Promise<"cancelled" | "not_found" | "no_session"> {
+  const user = await deps.port.getUser();
+  if (!user) return "no_session";
+  if (!(await deps.recovery.cancelPending(user.id))) return "not_found";
+  await deps.port.audit({ action: "mfa_recovery_cancelled", userId: user.id, metadata: { reason: "user" } }).catch(() => undefined);
+  await deps.port.securityAlert({ kind: "recovery_cancelled", userId: user.id, email: user.email });
+  return "cancelled";
 }
 
 export type RedeemBackupCodeResult =
