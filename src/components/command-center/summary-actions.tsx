@@ -5,6 +5,7 @@ import { useState } from "react";
 import { askNaraToSay } from "@/components/assistant/nara/events";
 import { rememberedBriefing } from "@/components/command-center/ai-briefing-card";
 import type { PlainSummary } from "@/components/command-center/plain-language";
+import { pdfSource } from "@/components/reports/email-report-button";
 import type { CommandStats } from "@/features/command-center/stats";
 
 type Feedback = { tone: "ok" | "error"; text: string; linkTelegram?: boolean } | null;
@@ -71,19 +72,24 @@ export function SummaryActions({ stats, summary }: { stats: CommandStats; summar
     setBusy("email");
     setFeedback(null);
     try {
+      // The attachment is the exact file "Unduh PDF" saves, so both routes give the same report.
+      const { fileName, contentBase64 } = await pdfSource(async () => {
+        const { buildSummaryOfficialPdf } = await import("@/lib/reports/official-pdf");
+        return buildSummaryOfficialPdf({ stats, summary, briefing: rememberedBriefing(days) });
+      })();
       const response = await fetch("/api/dashboard/command/briefing/email", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ days }),
+        body: JSON.stringify({ days, pdf: { fileName, contentBase64 } }),
       });
       const body = (await response.json().catch(() => ({}))) as { data?: { to?: string }; error?: { message?: string } };
       if (!response.ok) {
         setFeedback({ tone: "error", text: body.error?.message ?? "Ringkasan gagal dikirim ke email." });
         return;
       }
-      setFeedback({ tone: "ok", text: `Ringkasan terkirim ke ${body.data?.to ?? "email Anda"}.` });
+      setFeedback({ tone: "ok", text: `Ringkasan dan PDF-nya terkirim ke ${body.data?.to ?? "email Anda"}.` });
     } catch {
-      setFeedback({ tone: "error", text: "Ringkasan gagal dikirim ke email. Periksa koneksi lalu coba lagi." });
+      setFeedback({ tone: "error", text: "Ringkasan gagal disiapkan atau dikirim ke email. Periksa koneksi lalu coba lagi." });
     } finally {
       setBusy(null);
     }

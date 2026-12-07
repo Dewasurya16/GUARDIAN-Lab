@@ -10,6 +10,8 @@ import {
 import {
   clampPointerParallax,
   computeSmoothBlendFactor,
+  resolveStageQuality,
+  scrollFraction,
 } from "@/components/three/scene-math";
 
 interface LusionStageCanvasProps {
@@ -215,14 +217,17 @@ export function LusionStageCanvas({
     const host = hostRef.current;
     if (!host) return;
 
-    // Full-screen WebGL at DPR 2 + MSAA is the main GPU cost on laptops; cap it.
-    const devicePixelRatio = window.devicePixelRatio || 1;
-    const cappedPixelRatio = Math.min(devicePixelRatio, 1.25);
+    const quality = resolveStageQuality({
+      devicePixelRatio: window.devicePixelRatio || 1,
+      coarsePointer: window.matchMedia("(pointer: coarse)").matches,
+      cores: navigator.hardwareConcurrency,
+    });
+    const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
-        antialias: devicePixelRatio < 1.25,
+        antialias: quality.antialias,
         alpha: false,
         powerPreference: "default",
       });
@@ -241,7 +246,7 @@ export function LusionStageCanvas({
     const initSpec = specs[themeRef.current];
     const currentBgColor = initSpec.bg.clone();
 
-    renderer.setPixelRatio(cappedPixelRatio);
+    renderer.setPixelRatio(quality.pixelRatio);
     renderer.setSize(width, height);
     renderer.setClearColor(currentBgColor, 1);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -369,7 +374,7 @@ export function LusionStageCanvas({
     reactorRig.position.set(isDesktop ? 2.25 : 0, isDesktop ? 0.1 : -1.15, 0);
     scene.add(reactorRig);
 
-    const fluidGeo = new THREE.IcosahedronGeometry(1.04, 4);
+    const fluidGeo = new THREE.IcosahedronGeometry(1.04, quality.fluidDetail);
     const posAttr = fluidGeo.attributes.position as THREE.BufferAttribute;
     const baseFluidPositions = new Float32Array(posAttr.array.length);
     baseFluidPositions.set(posAttr.array);
@@ -586,7 +591,7 @@ export function LusionStageCanvas({
     // =========================================================================
     // 6. HYPERSPACE WARP STARFIELD (Flies Toward Camera on Scroll)
     // =========================================================================
-    const starCount = 320;
+    const starCount = quality.starCount;
     const starPositions = new Float32Array(starCount * 3);
     for (let i = 0; i < starCount; i += 1) {
       const angle = i * 2.3999632297;
@@ -641,13 +646,20 @@ export function LusionStageCanvas({
       document.body.style.cursor = hovering ? "pointer" : "";
     };
 
-    const updateScroll = () => {
-      const maxScroll = Math.max(
-        document.documentElement.scrollHeight - window.innerHeight,
-        1,
-      );
-      scrollTarget = clamp01(window.scrollY / maxScroll);
+    // Reading scrollHeight inside the scroll handler forced a synchronous layout on every scroll
+    // event (15% of main-thread time on a throttled phone); measure it only when the page resizes.
+    let maxScroll = 0;
+    const measureMaxScroll = () => {
+      maxScroll = document.documentElement.scrollHeight - window.innerHeight;
     };
+    const updateScroll = () => {
+      scrollTarget = scrollFraction(window.scrollY, maxScroll);
+    };
+    const pageSizeObserver = new ResizeObserver(() => {
+      measureMaxScroll();
+      updateScroll();
+    });
+    pageSizeObserver.observe(document.body);
 
     const handlePointerMove = (event: MouseEvent) => {
       const nx = (event.clientX / Math.max(window.innerWidth, 1)) * 2 - 1;
@@ -689,8 +701,10 @@ export function LusionStageCanvas({
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
       renderer.render(scene, camera);
+      measureMaxScroll();
     };
 
+    measureMaxScroll();
     updateScroll();
     window.addEventListener("scroll", updateScroll, { passive: true });
     window.addEventListener("mousemove", handlePointerMove, { passive: true });
@@ -699,7 +713,6 @@ export function LusionStageCanvas({
     window.addEventListener("resize", handleResize);
 
     fireShockwave();
-    renderer.render(scene, camera);
 
     const scratchLightColor = new THREE.Color();
     const blendThemeMaterials = (blend: number) => {
@@ -815,8 +828,8 @@ export function LusionStageCanvas({
     let autoPulseTimer = 0;
     let chargeSmooth = 0;
     let lastFrameTime = 0;
-    // ~50 fps ceiling keeps motion smooth while freeing GPU time for the UI thread.
-    const MIN_FRAME_INTERVAL_MS = 20;
+    // ~50 fps ceiling (30 in lite mode) keeps motion smooth while freeing time for the UI thread.
+    const MIN_FRAME_INTERVAL_MS = quality.frameIntervalMs;
 
     const animate = (now: number) => {
       frameId = window.requestAnimationFrame(animate);
@@ -835,8 +848,7 @@ export function LusionStageCanvas({
       const deltaMs = lastFrameTime > 0 ? now - lastFrameTime : 20;
       lastFrameTime = now;
 
-      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      const themeAlpha = reducedMotion
+      const themeAlpha = reducedMotionQuery.matches
         ? 1
         : computeSmoothBlendFactor(deltaMs, 14);
       blendThemeMaterials(themeAlpha);
@@ -1025,12 +1037,23 @@ export function LusionStageCanvas({
       renderer.render(scene, camera);
     };
 
-    frameId = window.requestAnimationFrame(animate);
+    // A synchronous first render compiles every shader and blocks the main thread (about 1s on a
+    // throttled phone, while the page hydrates). Compile in the background, then start the loop.
+    let disposed = false;
+    // The canvas is opaque (alpha: false): until the first frame it would show black. Clearing draws
+    // the theme background without compiling any shader.
+    renderer.clear();
+    const startLoop = () => {
+      if (!disposed) frameId = window.requestAnimationFrame(animate);
+    };
+    renderer.compileAsync(scene, camera).then(startLoop, startLoop);
 
     return () => {
+      disposed = true;
       window.cancelAnimationFrame(frameId);
       setReactorCursor(false);
       window.removeEventListener("scroll", updateScroll);
+      pageSizeObserver.disconnect();
       window.removeEventListener("mousemove", handlePointerMove);
       window.removeEventListener("pointerdown", handlePointerDown);
       window.removeEventListener("click", handleWindowClick);

@@ -100,3 +100,42 @@ export function computeSmoothBlendFactor(deltaMs: number, speed = 6.2): number {
   const clampedSeconds = Math.min(deltaMs, 100) / 1000;
   return 1 - Math.exp(-clampedSeconds * speed);
 }
+
+export interface StageQuality {
+  lite: boolean;
+  pixelRatio: number;
+  antialias: boolean;
+  frameIntervalMs: number;
+  fluidDetail: number;
+  starCount: number;
+}
+
+/**
+ * Phones throttle under the full scene (measured: 12-17 fps while scrolling the landing page on
+ * CPU-throttled mobile profiles), so touch devices and machines with 4 or fewer threads get a lighter
+ * scene: 1x resolution, ~30 fps, a coarser morphing core and half the stars.
+ */
+export function resolveStageQuality(env: {
+  devicePixelRatio: number;
+  coarsePointer: boolean;
+  cores: number | undefined;
+}): StageQuality {
+  const dpr = Number.isFinite(env.devicePixelRatio) && env.devicePixelRatio > 0 ? env.devicePixelRatio : 1;
+  const lite = env.coarsePointer || (env.cores !== undefined && env.cores <= 4);
+  if (lite) {
+    return { lite, pixelRatio: 1, antialias: false, frameIntervalMs: 33, fluidDetail: 2, starCount: 160 };
+  }
+  return {
+    lite,
+    pixelRatio: Math.min(dpr, 1.25),
+    antialias: dpr < 1.25,
+    frameIntervalMs: 20,
+    fluidDetail: 4,
+    starCount: 320,
+  };
+}
+
+export function scrollFraction(scrollY: number, maxScroll: number): number {
+  if (maxScroll <= 0) return scrollY > 0 ? 1 : 0;
+  return Math.min(1, Math.max(0, scrollY / maxScroll));
+}

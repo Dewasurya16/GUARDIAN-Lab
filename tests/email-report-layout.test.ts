@@ -8,8 +8,8 @@ import { EmailReportButton } from "@/components/reports/email-report-button";
 (globalThis as typeof globalThis & { React?: typeof React }).React = React;
 
 const DUMMY_SOURCE = async () => ({
-  format: "html" as const,
-  fileName: "laporan.html",
+  format: "pdf" as const,
+  fileName: "laporan.pdf",
   contentBase64: "",
 });
 
@@ -49,7 +49,7 @@ describe("EmailReportButton & Module Export Toolbar Layout", () => {
     );
 
     const headerStart = source.indexOf("Modul 05 // Unified Web Security Command");
-    const exportSectionStart = source.indexOf("Export PDF (Cetak)");
+    const exportSectionStart = source.indexOf("<PdfDownloadButton");
     expect(headerStart).toBeGreaterThan(-1);
     expect(exportSectionStart).toBeGreaterThan(headerStart);
 

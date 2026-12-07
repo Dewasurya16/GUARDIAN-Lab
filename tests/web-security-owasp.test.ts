@@ -460,12 +460,14 @@ describe("OWASP Web Security Standards Engine (src/lib/tools/web-security-standa
     expect(ipv6Opts.servername).toBeUndefined();
   });
 
-  it("verifies GUARDIANS own next.config.ts includes OWASP object-src, COOP, CORP, and X-XSS-Protection: 0", () => {
+  it("verifies GUARDIANS own headers include OWASP object-src, COOP, CORP, and X-XSS-Protection: 0", () => {
     const nextConfigSource = fs.readFileSync(
       path.join(process.cwd(), "next.config.ts"),
       "utf8",
     );
-    expect(nextConfigSource).toContain("object-src 'none'");
+    // The CSP moved to a per-request policy (nonce) built in src/lib/http/csp.ts.
+    const cspSource = fs.readFileSync(path.join(process.cwd(), "src/lib/http/csp.ts"), "utf8");
+    expect(cspSource).toContain("object-src 'none'");
     expect(nextConfigSource).toContain("Cross-Origin-Opener-Policy");
     expect(nextConfigSource).toContain("Cross-Origin-Resource-Policy");
     expect(nextConfigSource).toContain("X-XSS-Protection");

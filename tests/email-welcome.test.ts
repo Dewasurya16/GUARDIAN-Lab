@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { safeReportFileName } from "@/components/reports/html-snapshot";
+import { safeReportFileName } from "@/components/reports/report-file";
 import { setEmailTransportForTests } from "@/lib/email/client";
 import { resetEmailConfigCache } from "@/lib/email/config";
 import { renderEmail } from "@/lib/email/layout";
@@ -47,7 +47,7 @@ describe("buildWelcomeEmail", () => {
     expect(email.html).toContain("Sari &lt;b&gt;Wulandari&lt;/b&gt;");
     expect(email.html).toContain("Analis SOC");
     expect(email.html).toContain("https://guardians.my.id/login");
-    expect(email.html).toContain('src="https://guardians.my.id/brand/guardians-mark-email.png"');
+    expect(email.html).toContain('src="cid:guardians-logo"');
     expect(email.html).toContain('alt="GUARDIANS"');
     expect(email.text).toContain("Tidak merasa mendaftar?");
   });
@@ -76,8 +76,8 @@ describe("sendWelcomeEmail", () => {
 
 describe("safeReportFileName", () => {
   it("keeps only characters the report route accepts", () => {
-    expect(safeReportFileName("Profil OSINT andi@mail.com 2026-12-06", "html")).toBe("Profil_OSINT_andi_mail.com_2026-12-06.html");
-    expect(safeReportFileName("../../etc", "pdf")).toBe("etc.pdf");
-    expect(safeReportFileName("???", "pdf")).toBe("Laporan_GUARDIANS.pdf");
+    expect(safeReportFileName("Profil OSINT andi@mail.com 2026-12-06")).toBe("Profil_OSINT_andi_mail.com_2026-12-06.pdf");
+    expect(safeReportFileName("../../etc")).toBe("etc.pdf");
+    expect(safeReportFileName("???")).toBe("Laporan_GUARDIANS.pdf");
   });
 });

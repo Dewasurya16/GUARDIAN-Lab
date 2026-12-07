@@ -1,6 +1,7 @@
 # Email via Resend: Capability Spec
 
 Status: disetujui 2026-12-06, diimplementasikan (lihat Catatan Implementasi)
+Revisi 2026-12-06: briefing harian terjadwal (outcome 4, E7, `EMAIL_BRIEFING_TIME`) dihapus atas permintaan pengguna karena terasa spam. Ringkasan kini hanya lewat tombol "Ke Email" dan melampirkan PDF resmi yang sama dengan "Unduh PDF". Logo email disematkan inline (cid), bukan gambar dari `APP_URL`.
 Tanggal: 2026-12-06
 
 ## 1. Outcome & Actors

@@ -5,20 +5,8 @@ const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * Every recipient comes from here, never from a request body (spec E1).
- * Simulation mode has no real mailboxes, so it yields no one.
- */
-export async function activeAnalystEmails(): Promise<string[]> {
-  if (!isSupabaseConfigured()) return [];
-  const { data, error } = await createSupabaseAdminClient()
-    .from("user_profiles")
-    .select("email")
-    .eq("is_active", true);
-  if (error) throw new Error(`Failed to read active analysts: ${error.message}`);
-  return cleanEmails(data ?? []);
-}
-
-/**
+ * Every recipient comes from here, never from a request body (spec E1); simulation mode has no real
+ * mailboxes, so it yields no one.
  * Case alerts go to active admins and to the analyst whose scan triggered them, because analysts
  * only see their own cases. `ownerId` comes from the session or the scan row, never from a body.
  */

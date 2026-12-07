@@ -2,14 +2,16 @@
 
 import "./report.css";
 import Link from "next/link";
-import React, { useEffect, useRef, useState } from "react";
-import { EmailReportButton, htmlSource } from "@/components/reports/email-report-button";
+import React, { useEffect, useState } from "react";
+import { GuardiansLogoMark } from "@/components/brand/guardians-logo";
+import { EmailReportButton, pdfSource } from "@/components/reports/email-report-button";
+import { PdfDownloadButton } from "@/components/reports/pdf-download-button";
 import { REASON_LABELS } from "@/features/identity-osint/instagram-bot-labels";
 import { KIND_LABEL, PROFILE_REPORT_STORAGE_KEY, STRENGTH_LABEL, buildIdentityProfile, type AccountStrength, type ProfileTally } from "@/features/identity-osint/profile";
 import { toolSelectionText } from "@/features/identity-osint/tools";
 import { isCorroborated, isValidAccount, type TrustAssessment, type TrustVerdict } from "@/features/identity-osint/trust-score";
 import type { IdentityAiReport, IdentityNode, IdentityReport, InstagramBotDetection } from "@/features/identity-osint/types";
-import { prepareIdentityReportForPrint, publicProfileRegions, trustForPrint } from "./report-data";
+import { prepareIdentityReportForPrint, publicProfileRegions, trustForPrint } from "@/features/identity-osint/print-data";
 
 type Tone = "good" | "warning" | "serious" | "critical" | "neutral";
 /** Status colours never stand alone: every tone ships with a glyph and a text label. */
@@ -210,7 +212,13 @@ export function IdentityReportDocument({ report: original, trust, analyst }: { r
   const num = () => String(++no).padStart(2, "0");
   return <article className="pr-paper">
     <header className="pr-cover">
-      <div className="pr-brand"><span>GUARDIAN Lab · Identity OSINT</span><span>Rahasia — untuk analis</span></div>
+      <div className="pr-brand">
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+          <GuardiansLogoMark size={18} style={{ color: "#5eead4" }} />
+          GUARDIANS · Identity OSINT
+        </span>
+        <span>Rahasia · untuk analis</span>
+      </div>
       <h1>{profile.target}</h1>
       <p className="pr-sub">Laporan profil OSINT · {KIND_LABEL[profile.kind]}</p>
       <div className="pr-cover-row">
@@ -403,10 +411,15 @@ function isReport(value: unknown): value is IdentityReport {
   return typeof r.target === "string" && ["username", "email", "phone"].includes(r.kind as string) && Array.isArray(r.nodes) && Array.isArray(r.edges) && Array.isArray(r.sources);
 }
 
+// jsPDF is large; it loads only when someone asks for the report.
+async function buildIdentityPdf(report: IdentityReport, trust: TrustAssessment | null, analyst: string) {
+  const { buildIdentityOfficialPdf } = await import("@/lib/reports/identity-pdf");
+  return buildIdentityOfficialPdf({ report, trust, analyst });
+}
+
 /** Reads the report handed over by the OSINT workspace (sessionStorage, same tab group) and renders the printable profile. */
 export function IdentityReportClient({ analyst }: { analyst: string }) {
   const [state, setState] = useState<{ status: "loading" } | { status: "missing" } | { status: "ready"; report: IdentityReport }>({ status: "loading" });
-  const screenRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     try {
       let raw = window.sessionStorage.getItem(PROFILE_REPORT_STORAGE_KEY);
@@ -430,11 +443,11 @@ export function IdentityReportClient({ analyst }: { analyst: string }) {
   const { report } = state;
   // Reports assessed under older rules are scored again, so removed factors never reappear in print.
   const trust = trustForPrint(report);
-  return <div ref={screenRef} className="pr-screen">
+  return <div className="pr-screen">
     <div className="pr-toolbar no-print">
-      <p>Pratinjau laporan A4. Pilih <b>Simpan sebagai PDF</b>, lalu pada dialog cetak pilih tujuan &quot;Save as PDF / Simpan sebagai PDF&quot; dan aktifkan &quot;Grafik latar belakang&quot;.</p>
-      <button type="button" className="pr-btn pr-btn-primary" onClick={() => window.print()}>Simpan sebagai PDF</button>
-      <EmailReportButton kind="identity" variant="paper" className="pr-btn" source={htmlSource(() => screenRef.current, () => document.title)} />
+      <p>Pratinjau laporan. <b>Unduh PDF</b> menyimpan laporan resmi GUARDIANS, file yang sama dengan lampiran email.</p>
+      <PdfDownloadButton variant="paper" className="pr-btn pr-btn-primary" build={() => buildIdentityPdf(report, trust, analyst)} />
+      <EmailReportButton kind="identity" variant="paper" className="pr-btn" label="Kirim PDF ke Email Saya" source={pdfSource(() => buildIdentityPdf(report, trust, analyst))} />
       <button type="button" className="pr-btn" onClick={() => window.close()}>Tutup</button>
     </div>
     <IdentityReportDocument report={report} trust={trust} analyst={analyst} />

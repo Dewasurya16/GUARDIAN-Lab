@@ -237,7 +237,7 @@ export function ThemeToggle({
               ? "Ganti ke Mode Gelap (Alt + T)"
               : "Ganti ke Mode Terang (Alt + T)"
           }
-          className="inline-flex min-h-11 items-center gap-2 bg-surface pr-3 pl-3.5 text-xs font-semibold tracking-[0.14em] text-ink uppercase transition hover:bg-tag"
+          className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 bg-surface pr-3 pl-3.5 text-xs font-semibold tracking-[0.14em] text-ink uppercase transition hover:bg-tag"
         >
           {activeGlyph}
           <span className={compact ? "hidden md:inline" : ""}>{activeLabel}</span>

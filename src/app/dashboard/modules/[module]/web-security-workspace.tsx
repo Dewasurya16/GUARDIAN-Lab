@@ -13,7 +13,8 @@ import {
   EmptyStatePanel,
   ErrorStatePanel,
 } from "@/components/ui/state-views";
-import { EmailReportButton, htmlSource } from "@/components/reports/email-report-button";
+import { EmailReportButton, pdfSource } from "@/components/reports/email-report-button";
+import { PdfDownloadButton } from "@/components/reports/pdf-download-button";
 import { DeepLinkScanNotice } from "@/components/scan-history/deep-link-banner";
 import {
   ModuleVisualStage,
@@ -39,6 +40,12 @@ interface LastFailedRequest {
   tab: WebScanType;
   endpoint: string;
   payload: Record<string, unknown>;
+}
+
+// jsPDF is large; it loads only when someone asks for the report.
+async function buildWebSecurityPdf(bundle: UnifiedWebSecurityScanBundle) {
+  const { buildWebSecurityOfficialPdf } = await import("@/lib/reports/web-security-pdf");
+  return buildWebSecurityOfficialPdf(bundle);
 }
 
 async function parseJsonSafely<T>(response: Response): Promise<T | null> {
@@ -167,7 +174,6 @@ function buildMarkdownReport(bundle: UnifiedWebSecurityScanBundle): string {
 export function WebSecurityWorkspace({ queueName }: { queueName: string }) {
   const [activeTab, setActiveTab] = useState<WebScanType>("website");
 
-  const reportRootRef = useRef<HTMLDivElement>(null);
   const [websiteUrl, setWebsiteUrl] = useState("");
   const [includeThreatIntel, setIncludeThreatIntel] = useState(true);
   const [threatMode, setThreatMode] = useState<"single" | "bulk">("single");
@@ -417,11 +423,6 @@ export function WebSecurityWorkspace({ queueName }: { queueName: string }) {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  function handleExportPrintPdf() {
-    if (!activeBundle) return;
-    window.print();
-  }
-
   const activeThreatDetail = activeBundle?.threatBatch
     ? selectedBatchDetail
     : activeBundle?.threatIntel ?? null;
@@ -434,7 +435,7 @@ export function WebSecurityWorkspace({ queueName }: { queueName: string }) {
       : "Siap audit pasif OWASP, SSL/TLS, & reputasi IOC";
 
   return (
-    <div ref={reportRootRef} className="space-y-6">
+    <div className="space-y-6">
       {/* Print-only executive header */}
       {activeBundle ? (
         <div className="hidden border-b border-slate-300 pb-4 print:block">
@@ -530,20 +531,18 @@ export function WebSecurityWorkspace({ queueName }: { queueName: string }) {
                 >
                   Export CSV
                 </button>
-                <button
-                  type="button"
-                  onClick={handleExportPrintPdf}
-                  className="btn-editorial-primary inline-flex min-h-11 items-center rounded-md px-3.5 text-xs font-bold transition"
-                >
-                  Export PDF (Cetak)
-                </button>
+                <PdfDownloadButton
+                  build={() => buildWebSecurityPdf(activeBundle)}
+                  className="btn-editorial-primary inline-flex min-h-11 items-center gap-2 rounded-md px-3.5 text-xs font-bold transition disabled:opacity-60"
+                />
               </div>
 
               <div className="border-t border-hairline pt-3 xl:border-t-0 xl:border-l xl:pt-0 xl:pl-4">
                 <EmailReportButton
                   kind="web_security"
                   layout="inline"
-                  source={htmlSource(() => reportRootRef.current, `Laporan Keamanan Web ${activeBundle.targetLabel}`)}
+                  label="Kirim PDF ke Email Saya"
+                  source={pdfSource(() => buildWebSecurityPdf(activeBundle))}
                   className="btn-editorial-secondary inline-flex min-h-11 items-center gap-2 rounded-md px-3.5 text-xs font-semibold transition disabled:opacity-60"
                 />
               </div>

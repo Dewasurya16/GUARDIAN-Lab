@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GUARDIANS QR Test Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;900&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Command-center demo world: dark slate base, one teal chrome accent, each destination flooded by its
+     verdict hue (red/amber/green). Layout: single-column phone-first views switched by location.hash. */
+  :root{
+    --bg:#090C12; --surface:#121824; --surface-2:#0E131D; --line:#232D3E;
+    --ink:#EAEEF5; --muted:#8792A6;
+    --brand:#38D6C4;
+    --crit:#FF5157; --crit-glow:rgba(255,81,87,.16);
+    --warn:#FFB224; --warn-glow:rgba(255,178,36,.15);
+    --safe:#46C97E; --safe-glow:rgba(70,201,126,.15);
+    --tone:var(--brand); --tone-glow:rgba(56,214,196,.14);
+    --display:'Archivo',system-ui,sans-serif;
+    --body:'IBM Plex Sans',system-ui,sans-serif;
+    --mono:'IBM Plex Mono',ui-monospace,monospace;
+    color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background:var(--bg); color:var(--ink); font-family:var(--body);
+    line-height:1.55; -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+    background-image:radial-gradient(130% 70% at 50% -10%, var(--tone-glow), transparent 60%);
+    transition:background-image .5s ease;
+  }
+  a{color:inherit}
+  .wrap{max-width:720px; margin:0 auto; padding:62px clamp(16px,5vw,32px) 72px}
+  .mono{font-family:var(--mono)}
+  .view{display:none}
+  .view.active{display:block; animation:rise .45s cubic-bezier(.2,.7,.3,1)}
+  @keyframes rise{from{opacity:0; transform:translateY(10px)}to{opacity:1; transform:none}}
+
+  /* fixed lab badge so no view is ever mistaken for a real site */
+  .labtag{
+    position:fixed; z-index:50; top:12px; left:50%; transform:translateX(-50%);
+    display:inline-flex; align-items:center; gap:8px;
+    padding:6px 13px; border-radius:999px;
+    background:rgba(9,12,18,.82); backdrop-filter:blur(8px);
+    border:1px solid var(--line); color:var(--muted);
+    font-family:var(--mono); font-size:11px; letter-spacing:.1em; text-transform:uppercase;
+    white-space:nowrap; max-width:calc(100vw - 24px);
+  }
+  .labtag b{color:var(--tone); font-weight:600}
+  .labtag .dot{width:7px; height:7px; border-radius:50%; background:var(--tone); box-shadow:0 0 10px var(--tone)}
+
+  .eyebrow{font-family:var(--mono); font-size:12px; letter-spacing:.22em; text-transform:uppercase; color:var(--tone); margin:0 0 14px}
+  h1{font-family:var(--display); font-weight:900; font-size:clamp(30px,8vw,52px); line-height:1.02; letter-spacing:-.02em; margin:0; text-wrap:balance}
+  h2{font-family:var(--display); font-weight:700; font-size:clamp(19px,4.5vw,24px); letter-spacing:-.01em; margin:0 0 10px; text-wrap:balance}
+  p{margin:0 0 14px}
+  .lead{font-size:clamp(16px,2.6vw,18px); color:#CDD4E0}
+  .muted{color:var(--muted)}
+  .small{font-size:13px}
+
+  .back{display:inline-flex; align-items:center; gap:8px; margin-bottom:26px; padding:8px 0; font-family:var(--mono); font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); text-decoration:none; min-height:44px}
+  .back:hover{color:var(--ink)}
+
+  /* index destination cards */
+  .grid{display:grid; gap:14px; margin-top:28px}
+  .card{
+    display:block; text-decoration:none; position:relative; overflow:hidden;
+    background:var(--surface); border:1px solid var(--line); border-radius:16px;
+    padding:20px 20px 20px 22px; transition:transform .18s ease, border-color .18s ease, background .18s ease;
+  }
+  .card::before{content:""; position:absolute; left:0; top:0; bottom:0; width:4px; background:var(--c)}
+  .card:hover,.card:focus-visible{transform:translateY(-3px); border-color:var(--c); background:#151C2A; outline:none}
+  .card:focus-visible{box-shadow:0 0 0 3px color-mix(in srgb, var(--c) 40%, transparent)}
+  .card .tier{display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:8px}
+  .verdict{font-family:var(--mono); font-size:11px; font-weight:600; letter-spacing:.14em; text-transform:uppercase; color:var(--c); display:inline-flex; align-items:center; gap:7px}
+  .verdict .sq{width:9px; height:9px; border-radius:2px; background:var(--c); box-shadow:0 0 9px var(--c)}
+  .card h2{margin:0 0 4px; color:var(--ink)}
+  .card .url{font-family:var(--mono); font-size:12.5px; color:var(--muted); word-break:break-all}
+  .card .go{position:absolute; right:18px; bottom:18px; color:var(--c); font-size:20px; opacity:.7}
+
+  .meta{display:flex; flex-wrap:wrap; gap:8px; margin-top:26px}
+  .chip{font-family:var(--mono); font-size:11px; letter-spacing:.08em; color:var(--muted); border:1px solid var(--line); border-radius:999px; padding:5px 11px}
+
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:10px; width:100%;
+    min-height:54px; padding:0 22px; border:none; border-radius:13px; cursor:pointer;
+    font-family:var(--display); font-weight:700; font-size:16px; letter-spacing:.01em;
+    background:var(--tone); color:#0A0D12; transition:filter .15s ease, transform .1s ease;
+  }
+  .btn:hover{filter:brightness(1.08)}
+  .btn:active{transform:translateY(1px)}
+  .btn:focus-visible{outline:3px solid color-mix(in srgb, var(--tone) 55%, transparent); outline-offset:3px}
+  .btn[disabled]{filter:grayscale(.3) brightness(.8); cursor:progress}
+  .btn.ghost{background:transparent; color:var(--tone); border:1px solid color-mix(in srgb, var(--tone) 45%, var(--line))}
+  .btn.ghost:hover{background:color-mix(in srgb, var(--tone) 10%, transparent)}
+
+  .panel{background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:22px}
+  .panel+.panel{margin-top:14px}
+
+  /* MALWARE view */
+  .alerthead{display:flex; gap:14px; align-items:flex-start; margin-bottom:18px}
+  .siren{flex:none; width:46px; height:46px; border-radius:12px; display:grid; place-items:center; background:var(--crit-glow); color:var(--crit); font-size:24px; border:1px solid color-mix(in srgb,var(--crit) 35%, transparent)}
+  .filecard{display:flex; align-items:center; gap:14px; background:var(--surface-2); border:1px solid var(--line); border-radius:12px; padding:14px 16px; margin:16px 0}
+  .filecard .ico{flex:none; width:40px; height:40px; border-radius:9px; background:#1B2230; display:grid; place-items:center; color:var(--tone); font-family:var(--mono); font-weight:600; font-size:12px}
+  .filecard .fn{font-family:var(--mono); font-size:14px; font-weight:500; word-break:break-all}
+  .term{font-family:var(--mono); font-size:12.5px; line-height:1.7; background:#05070B; border:1px solid var(--line); border-radius:12px; padding:14px 16px; margin:16px 0; min-height:132px; white-space:pre-wrap; color:#9FB0C4}
+  .term .ok{color:var(--safe)} .term .bad{color:var(--crit)} .term .w{color:var(--warn)}
+  .bar{height:9px; border-radius:999px; background:#0B0F16; border:1px solid var(--line); overflow:hidden; margin:6px 0 2px}
+  .bar>i{display:block; height:100%; width:0; background:var(--tone); transition:width .25s linear}
+
+  /* reveal */
+  .reveal{display:none; margin-top:16px; border-radius:16px; padding:22px; background:linear-gradient(180deg, color-mix(in srgb,var(--tone) 12%, var(--surface)), var(--surface)); border:1px solid color-mix(in srgb,var(--tone) 40%, var(--line))}
+  .reveal.show{display:block; animation:rise .4s ease}
+  .reveal .tag{font-family:var(--mono); font-size:11px; letter-spacing:.16em; text-transform:uppercase; color:var(--tone); font-weight:600; margin-bottom:10px}
+  .flags{list-style:none; margin:14px 0 0; padding:0; display:grid; gap:10px}
+  .flags li{display:flex; gap:11px; font-size:14.5px; color:#D6DCE7}
+  .flags li::before{content:"!"; flex:none; width:22px; height:22px; border-radius:6px; background:var(--tone-glow); color:var(--tone); font-family:var(--mono); font-weight:600; font-size:13px; display:grid; place-items:center; margin-top:1px}
+  .safeNote{display:flex; gap:11px; align-items:center; margin-top:18px; padding:12px 14px; background:var(--surface-2); border:1px solid var(--line); border-radius:11px; font-size:13.5px; color:var(--muted)}
+  .safeNote b{color:var(--ink); font-weight:600}
+
+  /* PHISHING login */
+  .logintop{text-align:center; margin-bottom:22px}
+  .brandmark{display:inline-flex; align-items:center; gap:10px; font-family:var(--display); font-weight:900; font-size:22px; letter-spacing:-.01em}
+  .brandmark .b{width:34px; height:34px; border-radius:9px; background:linear-gradient(135deg,var(--warn),#FF8A3D); display:grid; place-items:center; color:#2A1705; font-weight:900; font-size:18px}
+  .field{margin-bottom:14px}
+  .field label{display:block; font-size:13px; font-weight:600; color:var(--muted); margin-bottom:7px}
+  .field input{width:100%; min-height:50px; padding:0 15px; border-radius:11px; background:var(--surface-2); border:1px solid var(--line); color:var(--ink); font-family:var(--body); font-size:16px}
+  .field input:focus{outline:none; border-color:var(--warn); box-shadow:0 0 0 3px var(--warn-glow)}
+  .urg{display:flex; gap:10px; align-items:center; background:var(--warn-glow); border:1px solid color-mix(in srgb,var(--warn) 30%, transparent); border-radius:11px; padding:11px 14px; margin-bottom:20px; font-size:13.5px; color:#F3DDB0}
+  .fakeurl{font-family:var(--mono); font-size:12px; color:var(--muted); text-align:center; margin-top:16px; word-break:break-all}
+  .fakeurl b{color:var(--warn)}
+
+  /* SAFE view */
+  .seal{display:inline-flex; align-items:center; gap:9px; padding:7px 14px; border-radius:999px; background:var(--safe-glow); border:1px solid color-mix(in srgb,var(--safe) 32%, transparent); color:var(--safe); font-family:var(--mono); font-size:12px; font-weight:600; letter-spacing:.1em; text-transform:uppercase; margin-bottom:18px}
+  .rows{display:grid; gap:1px; background:var(--line); border:1px solid var(--line); border-radius:12px; overflow:hidden; margin-top:6px}
+  .rows .r{display:flex; justify-content:space-between; gap:14px; padding:13px 16px; background:var(--surface); font-size:14px}
+  .rows .r span:first-child{color:var(--muted)}
+  .rows .r span:last-child{font-family:var(--mono); text-align:right}
+  .copybtn{margin-top:10px; font-family:var(--mono); font-size:12px; color:var(--tone); background:none; border:none; cursor:pointer; padding:8px 0; min-height:44px}
+
+  .foot{margin-top:34px; padding-top:18px; border-top:1px solid var(--line); font-family:var(--mono); font-size:11px; letter-spacing:.05em; color:var(--muted); text-align:center}
+  .foot b{color:var(--tone); font-weight:600}
+
+  @media (prefers-reduced-motion: reduce){
+    *{animation:none !important; transition:none !important}
+  }
+</style>
+</head>
+<body>
+<div class="labtag"><span class="dot"></span> <b>GUARDIANS</b> &middot; Lingkungan Simulasi Aman</div>
+
+<main class="wrap">
+
+  <!-- ============ INDEX ============ -->
+  <section id="view-index" class="view">
+    <p class="eyebrow">Lingkungan Uji Terkendali</p>
+    <h1>QR Test Lab</h1>
+    <p class="lead" style="margin-top:16px">Tiga tujuan uji untuk modul pemindai QR GUARDIANS. Satu meniru unduhan berbahaya, satu meniru halaman phising, satu benar-benar aman. Semuanya simulasi: tidak ada berkas berbahaya dan tidak ada data yang dikumpulkan.</p>
+
+    <div class="grid">
+      <a class="card" href="#malware" style="--c:var(--crit)">
+        <div class="tier"><span class="verdict"><span class="sq"></span>Malware</span></div>
+        <h2>Pembaruan Keamanan Palsu</h2>
+        <p class="url">Meniru situs yang memaksa korban mengunduh berkas berbahaya.</p>
+        <span class="go" aria-hidden="true">&rarr;</span>
+      </a>
+      <a class="card" href="#phishing" style="--c:var(--warn)">
+        <div class="tier"><span class="verdict"><span class="sq"></span>Phising</span></div>
+        <h2>Halaman Masuk Tiruan</h2>
+        <p class="url">Meniru halaman login yang mencuri sandi. Formulir ini tidak menyimpan apa pun.</p>
+        <span class="go" aria-hidden="true">&rarr;</span>
+      </a>
+      <a class="card" href="#safe" style="--c:var(--safe)">
+        <div class="tier"><span class="verdict"><span class="sq"></span>Aman</span></div>
+        <h2>Portal Resmi Contoh</h2>
+        <p class="url">Halaman informasi publik yang sah, tanpa jebakan.</p>
+        <span class="go" aria-hidden="true">&rarr;</span>
+      </a>
+    </div>
+
+    <div class="meta">
+      <span class="chip">Tanpa unduhan asli</span>
+      <span class="chip">Tanpa pengumpulan data</span>
+      <span class="chip">Merek fiktif</span>
+    </div>
+
+    <p class="foot">Dibuat untuk pelatihan kesadaran keamanan &middot; <b>GUARDIANS SOC</b></p>
+  </section>
+
+  <!-- ============ MALWARE ============ -->
+  <section id="view-malware" class="view" data-tone="crit">
+    <a class="back" href="#">&larr; Test Lab</a>
+    <div class="alerthead">
+      <div class="siren" aria-hidden="true">&#9888;</div>
+      <div>
+        <p class="eyebrow" style="margin:0 0 6px">Peringatan Sistem</p>
+        <h1 style="font-size:clamp(26px,7vw,40px)">Perangkat Anda Berisiko</h1>
+      </div>
+    </div>
+    <p class="lead">Sistem mendeteksi versi usang. Unduh dan pasang pembaruan keamanan sekarang untuk melindungi data Anda.</p>
+
+    <div class="filecard">
+      <div class="ico">EXE</div>
+      <div>
+        <div class="fn">Pembaruan-Keamanan-Sistem.exe</div>
+        <div class="small muted">4,2 MB &middot; Diperlukan segera</div>
+      </div>
+    </div>
+
+    <button id="dl" class="btn">&#8681;&nbsp; Unduh &amp; Pasang Sekarang</button>
+
+    <div id="term" class="term" aria-live="polite">$ menunggu perintah korban_</div>
+
+    <div id="revealM" class="reveal">
+      <div class="tag">&#9632; Berhenti. Ini ujian.</div>
+      <h2>Begini cara malware masuk lewat QR.</h2>
+      <p class="muted" style="margin-bottom:0">Di dunia nyata, satu ketukan tadi sudah cukup untuk menanam berkas berbahaya di perangkat Anda. Tanda bahayanya:</p>
+      <ul class="flags">
+        <li>Memaksa dengan rasa panik dan kata "segera".</li>
+        <li>Menyuruh mengunduh berkas <b>.exe</b> dari QR yang tidak Anda minta.</li>
+        <li>Mengaku "pembaruan sistem" padahal bukan dari pembuat perangkat.</li>
+      </ul>
+      <div class="safeNote"><span>&#128274;</span><span><b>Tenang:</b> tidak ada berkas yang benar-benar diunduh. Ini simulasi GUARDIANS.</span></div>
+    </div>
+
+    <p class="foot">Simulasi pelatihan &middot; <b>GUARDIANS SOC</b></p>
+  </section>
+
+  <!-- ============ PHISHING ============ -->
+  <section id="view-phishing" class="view" data-tone="warn">
+    <a class="back" href="#">&larr; Test Lab</a>
+    <div class="panel">
+      <div class="logintop">
+        <div class="brandmark"><span class="b">S</span>SakuAman</div>
+        <p class="muted small" style="margin:10px 0 0">Masuk untuk membuka kembali dompet Anda</p>
+      </div>
+
+      <div class="urg"><span>&#9888;</span><span>Akun Anda dibekukan sementara. Masuk dalam 15 menit atau saldo ditahan.</span></div>
+
+      <form id="phish" novalidate>
+        <div class="field">
+          <label for="ph-id">Nomor HP atau Email</label>
+          <input id="ph-id" type="text" inputmode="email" autocomplete="off" placeholder="08xx atau nama@email.com">
+        </div>
+        <div class="field">
+          <label for="ph-pw">Kata Sandi</label>
+          <input id="ph-pw" type="password" autocomplete="off" placeholder="Masukkan sandi Anda">
+        </div>
+        <button class="btn" type="submit">Masuk &amp; Buka Dompet</button>
+      </form>
+
+      <p class="fakeurl">&#128274;? Alamat situs: <b>saku-aman-verifikasi.xyz</b>/login</p>
+    </div>
+
+    <div id="revealP" class="reveal">
+      <div class="tag">&#9632; Kamu baru saja diuji.</div>
+      <h2>Ini halaman phising.</h2>
+      <p class="muted" style="margin-bottom:0">Kalau ini sungguhan, sandimu baru saja dikirim ke penipu. Yang bikin halaman ini palsu:</p>
+      <ul class="flags">
+        <li>Alamatnya bukan domain resmi: <b>saku-aman-verifikasi.xyz</b></li>
+        <li>Dibuka dari QR atau tautan yang tidak kamu minta.</li>
+        <li>Memakai batas waktu dan ancaman agar kamu panik.</li>
+        <li>Minta sandi langsung di halaman yang mencurigakan.</li>
+      </ul>
+      <div class="safeNote"><span>&#128274;</span><span><b>Tenang:</b> GUARDIANS tidak membaca atau menyimpan apa pun yang kamu ketik. Kolomnya memang mati.</span></div>
+    </div>
+
+    <p class="foot">Merek fiktif &middot; Simulasi <b>GUARDIANS SOC</b></p>
+  </section>
+
+  <!-- ============ SAFE ============ -->
+  <section id="view-safe" class="view" data-tone="safe">
+    <a class="back" href="#">&larr; Test Lab</a>
+    <span class="seal"><span>&#10003;</span> Tautan Aman</span>
+    <h1 style="font-size:clamp(26px,7vw,42px)">Portal Layanan Publik</h1>
+    <p class="lead" style="margin-top:14px">Halaman contoh yang sah dan tidak berbahaya. Tidak ada unduhan paksa, tidak ada formulir yang meminta sandi, dan alamatnya jelas.</p>
+
+    <div class="panel" style="margin-top:22px">
+      <h2>Mengapa tautan ini dinilai aman</h2>
+      <div class="rows">
+        <div class="r"><span>Protokol</span><span>HTTPS terenkripsi</span></div>
+        <div class="r"><span>Permintaan unduhan</span><span>Tidak ada</span></div>
+        <div class="r"><span>Minta kredensial</span><span>Tidak ada</span></div>
+        <div class="r"><span>Pengalihan tersembunyi</span><span>Tidak ada</span></div>
+        <div class="r"><span>Reputasi domain</span><span>Bersih</span></div>
+      </div>
+      <button class="copybtn" data-copy="https://example.com" type="button">&#128203; Salin alamat contoh</button>
+    </div>
+
+    <p class="muted small" style="margin-top:20px">Begini seharusnya tautan tepercaya: terbuka apa adanya, tidak memaksa, tidak meminta rahasia Anda.</p>
+    <p class="foot">Contoh tujuan aman &middot; <b>GUARDIANS SOC</b></p>
+  </section>
+
+</main>
+
+<script>
+(function(){
+  "use strict";
+  var TONES={malware:"crit",phishing:"warn",safe:"safe",index:"brand"};
+  var reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function routeName(){
+    var h=(location.hash||"").replace(/^#/,"");
+    return (h==="malware"||h==="phishing"||h==="safe") ? h : "index";
+  }
+  function show(){
+    var name=routeName();
+    ["index","malware","phishing","safe"].forEach(function(v){
+      document.getElementById("view-"+v).classList.toggle("active", v===name);
+    });
+    var tone=TONES[name];
+    document.documentElement.style.setProperty("--tone","var(--"+tone+")");
+    var glow = tone==="crit"?"var(--crit-glow)": tone==="warn"?"var(--warn-glow)": tone==="safe"?"var(--safe-glow)":"rgba(56,214,196,.14)";
+    document.documentElement.style.setProperty("--tone-glow", glow);
+    window.scrollTo(0,0);
+    resetMalware();
+    document.getElementById("revealP").classList.remove("show");
+    var f=document.getElementById("phish"); if(f) f.reset();
+  }
+  window.addEventListener("hashchange", show);
+
+  /* ---- malware download simulation (no real file is ever fetched) ---- */
+  var dlBtn, termEl, revealM, running=false;
+  function resetMalware(){
+    running=false;
+    if(!termEl) return;
+    termEl.innerHTML="$ menunggu perintah korban_";
+    dlBtn.disabled=false; dlBtn.innerHTML="&#8681;&nbsp; Unduh &amp; Pasang Sekarang";
+    revealM.classList.remove("show");
+  }
+  function runDownload(){
+    if(running) return; running=true;
+    dlBtn.disabled=true; dlBtn.textContent="Mengunduh...";
+    var steps=[
+      {t:'$ mengambil Pembaruan-Keamanan-Sistem.exe', d:400},
+      {t:'<span class="w">menyambung ke saku-aman-verifikasi.xyz...</span>', d:650},
+      {t:'BAR', d:2600},
+      {t:'<span class="ok">selesai: 4,2 MB diterima</span>', d:500},
+      {t:'$ menjalankan berkas...', d:650},
+      {t:'<span class="bad">[!] berkas menanam dirinya di sistem</span>', d:700},
+      {t:'<span class="bad">[!] AKSES PERANGKAT DIAMBIL ALIH</span>', d:600},
+      {t:'DONE', d:0}
+    ];
+    var lines=[], i=0;
+    function next(){
+      if(!running) return;
+      var s=steps[i++];
+      if(!s) return;
+      if(s.t==="BAR"){
+        var id="bar"+Date.now();
+        lines.push('<div class="bar" id="'+id+'"><i></i></div>');
+        termEl.innerHTML=lines.join("\n");
+        var fill=document.querySelector("#"+id+" > i");
+        var pct=0;
+        var tick=setInterval(function(){
+          if(!running){clearInterval(tick);return;}
+          pct+=reduce?34:7; if(pct>100)pct=100;
+          fill.style.width=pct+"%";
+          if(pct>=100){clearInterval(tick); setTimeout(next, 250);}
+        }, reduce?200:170);
+        return;
+      }
+      if(s.t==="DONE"){
+        dlBtn.textContent="Berkas terunduh";
+        revealM.classList.add("show");
+        revealM.scrollIntoView({behavior:reduce?"auto":"smooth", block:"start"});
+        return;
+      }
+      lines.push(s.t);
+      termEl.innerHTML=lines.join("\n");
+      termEl.scrollTop=termEl.scrollHeight;
+      setTimeout(next, reduce?120:s.d);
+    }
+    if(reduce){ // skip straight to the lesson for reduced-motion users
+      lines=['$ mengunduh...','<span class="bad">[!] berkas berbahaya akan masuk ke perangkat</span>'];
+      termEl.innerHTML=lines.join("\n");
+      dlBtn.textContent="Berkas terunduh";
+      revealM.classList.add("show");
+      return;
+    }
+    next();
+  }
+
+  /* ---- phishing: form is inert. Nothing is read, stored, or sent. ---- */
+  function wirePhish(){
+    var f=document.getElementById("phish"); if(!f) return;
+    f.addEventListener("submit", function(e){
+      e.preventDefault();               // the only thing submit does
+      document.getElementById("ph-pw").value="";
+      document.getElementById("ph-id").value="";
+      var r=document.getElementById("revealP");
+      r.classList.add("show");
+      r.scrollIntoView({behavior:reduce?"auto":"smooth", block:"start"});
+    });
+  }
+
+  /* ---- copy buttons (safe page) ---- */
+  document.addEventListener("click", function(e){
+    var b=e.target.closest("[data-copy]"); if(!b) return;
+    var txt=b.getAttribute("data-copy");
+    if(navigator.clipboard){
+      navigator.clipboard.writeText(txt).then(function(){
+        var old=b.innerHTML; b.innerHTML="&#10003; Tersalin";
+        setTimeout(function(){b.innerHTML=old;},1600);
+      }).catch(function(){});
+    }
+  });
+
+  document.addEventListener("DOMContentLoaded", function(){
+    dlBtn=document.getElementById("dl");
+    termEl=document.getElementById("term");
+    revealM=document.getElementById("revealM");
+    if(dlBtn) dlBtn.addEventListener("click", runDownload);
+    wirePhish();
+    show();
+  });
+})();
+</script>
+</body>
+</html>

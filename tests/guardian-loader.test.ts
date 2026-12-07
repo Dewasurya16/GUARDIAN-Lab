@@ -14,8 +14,8 @@ interface MockNode {
   children: MockNode[];
   parentNode: MockNode | null;
   isConnected: boolean;
-  clientWidth: number;
-  clientHeight: number;
+  readonly clientWidth: number;
+  readonly clientHeight: number;
   width: number;
   height: number;
   textContent: string;
@@ -28,6 +28,9 @@ interface MockNode {
   getContext: (type: string) => unknown;
 }
 
+// clientWidth/clientHeight force a synchronous layout in a real browser; the loader runs during hydration.
+const layoutReads = { count: 0 };
+
 function createMockNode(tagName: string, webglMock?: unknown): MockNode {
   const node: MockNode = {
     id: "",
@@ -37,8 +40,14 @@ function createMockNode(tagName: string, webglMock?: unknown): MockNode {
     children: [],
     parentNode: null,
     isConnected: true,
-    clientWidth: 1440,
-    clientHeight: 900,
+    get clientWidth() {
+      layoutReads.count += 1;
+      return 1440;
+    },
+    get clientHeight() {
+      layoutReads.count += 1;
+      return 900;
+    },
     width: 0,
     height: 0,
     textContent: "",
@@ -92,6 +101,9 @@ function runLoaderInMockDom(options: {
   theme: "light" | "dark";
   readyState: "loading" | "complete";
   withWebGL?: boolean;
+  coarsePointer?: boolean;
+  devicePixelRatio?: number;
+  cores?: number;
 }) {
   const body = createMockNode("BODY");
   const loaderRoot = createMockNode("DIV");
@@ -100,6 +112,7 @@ function runLoaderInMockDom(options: {
 
   const loseContext = vi.fn();
   const recordedUniforms: Record<string, number> = {};
+  let drawCalls = 0;
   const webglMock = options.withWebGL
     ? {
         VERTEX_SHADER: 1,
@@ -140,7 +153,9 @@ function runLoaderInMockDom(options: {
           recordedUniforms[loc] = val;
         },
         uniform3fv: () => undefined,
-        drawArrays: () => undefined,
+        drawArrays: () => {
+          drawCalls += 1;
+        },
         getExtension: (name: string) =>
           name === "WEBGL_lose_context" ? { loseContext } : null,
       }
@@ -158,7 +173,7 @@ function runLoaderInMockDom(options: {
         fallbackReadyMs?: number;
       }) => GuardianLoaderHandle | null;
     };
-  } = { devicePixelRatio: 1 };
+  } = { devicePixelRatio: options.devicePixelRatio ?? 1 };
 
   const mockDocument = {
     readyState: options.readyState,
@@ -182,13 +197,16 @@ function runLoaderInMockDom(options: {
     "requestAnimationFrame",
     "innerWidth",
     "innerHeight",
+    "navigator",
     GUARDIAN_LOADER_SCRIPT,
   );
 
   runner(
     mockDocument,
     mockWindow,
-    () => ({ matches: false }),
+    (query: string) => ({
+      matches: query.includes("pointer: coarse") ? Boolean(options.coarsePointer) : false,
+    }),
     (type: string, cb: () => void) => {
       if (type === "load") loadListeners.push(cb);
     },
@@ -204,6 +222,7 @@ function runLoaderInMockDom(options: {
     },
     1440,
     900,
+    { hardwareConcurrency: options.cores ?? 8 },
   );
 
   return {
@@ -211,7 +230,9 @@ function runLoaderInMockDom(options: {
     loaderRoot,
     mockWindow,
     recordedUniforms,
+    drawCalls: () => drawCalls,
     getLoader: () => mockDocument.getElementById("loader"),
+    getCanvas: () => mockDocument.getElementById("loader")?.children[0],
     loseContext,
     fireLoad: () => {
       for (const cb of [...loadListeners]) cb();
@@ -320,6 +341,46 @@ describe("GUARDIAN Adaptive WebGL Powder Loader", () => {
     expect(sim.getLoader()).toBeNull();
     expect(sim.loaderRoot.isConnected).toBe(true);
     expect(sim.loseContext).toHaveBeenCalledTimes(3);
+  });
+
+  it("never forces a layout read inside its animation frames (it runs while React hydrates)", () => {
+    vi.useFakeTimers();
+    const sim = runLoaderInMockDom({ theme: "light", readyState: "loading", withWebGL: true });
+    layoutReads.count = 0;
+    sim.tickFrame(0);
+    sim.tickFrame(16);
+    sim.tickFrame(32);
+    expect(sim.recordedUniforms.uP).toBeGreaterThan(0);
+    expect(layoutReads.count).toBe(0);
+  });
+
+  it("renders at up to 2x density and every frame on a capable desktop", () => {
+    vi.useFakeTimers();
+    const sim = runLoaderInMockDom({ theme: "light", readyState: "loading", withWebGL: true, devicePixelRatio: 2 });
+    for (const t of [0, 16, 32, 48]) sim.tickFrame(t);
+    expect(sim.getCanvas()?.width).toBe(2880);
+    expect(sim.drawCalls()).toBe(8);
+  });
+
+  it("drops to 1x density and ~30 fps on touch devices so it does not starve hydration", () => {
+    vi.useFakeTimers();
+    const sim = runLoaderInMockDom({
+      theme: "light",
+      readyState: "loading",
+      withWebGL: true,
+      devicePixelRatio: 2,
+      coarsePointer: true,
+    });
+    for (const t of [0, 16, 32, 48]) sim.tickFrame(t);
+    expect(sim.getCanvas()?.width).toBe(1440);
+    expect(sim.drawCalls()).toBe(4);
+  });
+
+  it("treats a machine with 4 or fewer threads as low-power too", () => {
+    vi.useFakeTimers();
+    const sim = runLoaderInMockDom({ theme: "dark", readyState: "loading", withWebGL: true, devicePixelRatio: 2, cores: 4 });
+    sim.tickFrame(0);
+    expect(sim.getCanvas()?.width).toBe(1440);
   });
 
   it("falls back safely via 12s ready timeout and plain() non-WebGL mode", () => {
