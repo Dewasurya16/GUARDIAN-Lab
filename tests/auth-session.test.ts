@@ -160,8 +160,8 @@ describe("Auth Session & Production Guard (src/lib/auth/session.ts)", () => {
       RegisterRequestSchema.parse({
         fullName: "Budi Santoso",
         email: "budi@instansi.go.id",
-        password: "Password123",
-        confirmPassword: "Password124",
+        password: "Password1234",
+        confirmPassword: "Password1235",
       }),
     ).toThrow();
   });

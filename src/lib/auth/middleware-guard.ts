@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { AnalystRole } from "@/lib/db/database.types";
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/auth/password-policy";
 
 export const SIM_SESSION_COOKIE_NAME = "guardians_sim_session";
 
@@ -51,8 +52,8 @@ export const RegisterRequestSchema = z
       .transform((value) => value.toLowerCase()),
     password: z
       .string()
-      .min(8, "Kata sandi minimal 8 karakter.")
-      .max(72, "Kata sandi maksimal 72 karakter.")
+      .min(PASSWORD_MIN_LENGTH, `Kata sandi minimal ${PASSWORD_MIN_LENGTH} karakter.`)
+      .max(PASSWORD_MAX_LENGTH, `Kata sandi maksimal ${PASSWORD_MAX_LENGTH} karakter.`)
       .refine(
         (value) => /[A-Za-z]/.test(value) && /\d/.test(value),
         "Kata sandi wajib memuat kombinasi huruf dan angka.",

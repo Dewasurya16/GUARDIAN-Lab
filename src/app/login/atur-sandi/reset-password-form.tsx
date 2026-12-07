@@ -4,12 +4,11 @@ import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { describeResetFailure } from "@/app/login/atur-sandi/reset-outcome";
 import { startGuardianPageLoader } from "@/components/theme/guardian-loader-script";
+import { PASSWORD_MIN_LENGTH, resetPasswordProblem } from "@/lib/auth/password-policy";
 import { createSupabaseBrowserClient } from "@/lib/db/supabase-browser";
 
 // Long enough to read the confirmation before the dashboard loads.
 const SUCCESS_REDIRECT_MS = 1500;
-
-const MIN_PASSWORD = 8;
 
 const INPUT =
   "mt-1.5 block min-h-11 w-full rounded-md border border-hairline bg-canvas px-3.5 py-2 text-sm text-ink placeholder:text-stone focus:border-terracotta";
@@ -72,12 +71,9 @@ export function ResetPasswordForm({ supabaseReady }: { supabaseReady: boolean })
     event.preventDefault();
     setErrorMessage(null);
     setCanContinue(false);
-    if (password.length < MIN_PASSWORD) {
-      setErrorMessage(`Kata sandi minimal ${MIN_PASSWORD} karakter.`);
-      return;
-    }
-    if (password !== confirm) {
-      setErrorMessage("Konfirmasi kata sandi belum sama.");
+    const problem = resetPasswordProblem(password, confirm);
+    if (problem) {
+      setErrorMessage(problem);
       return;
     }
 
@@ -154,10 +150,10 @@ export function ResetPasswordForm({ supabaseReady }: { supabaseReady: boolean })
           type="password"
           autoComplete="new-password"
           required
-          minLength={MIN_PASSWORD}
+          minLength={PASSWORD_MIN_LENGTH}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
-          placeholder={`Minimal ${MIN_PASSWORD} karakter`}
+          placeholder={`Minimal ${PASSWORD_MIN_LENGTH} karakter`}
           aria-describedby={errorMessage ? "reset-error-msg" : undefined}
           className={INPUT}
         />

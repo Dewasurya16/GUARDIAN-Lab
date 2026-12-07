@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLoginStage } from "@/app/login/login-stage-context";
 import { startGuardianPageLoader } from "@/components/theme/guardian-loader-script";
+import { PASSWORD_LENGTH_MESSAGE, passwordLengthOk, registrationPasswordRules } from "@/lib/auth/password-policy";
 import type { AnalystRole } from "@/lib/db/database.types";
 
 type AuthMode = "login" | "register";
@@ -49,15 +50,6 @@ function InlineSpinner() {
       className="mr-2 inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"
     />
   );
-}
-
-function passwordRules(password: string, confirm: string) {
-  return [
-    { id: "length", label: "8 sampai 72 karakter", ok: password.length >= 8 && password.length <= 72 },
-    { id: "letter", label: "Memuat huruf", ok: /[A-Za-z]/.test(password) },
-    { id: "digit", label: "Memuat angka", ok: /\d/.test(password) },
-    { id: "match", label: "Konfirmasi sama", ok: confirm.length > 0 && password === confirm },
-  ];
 }
 
 function ErrorAlert({ message }: { message: string }) {
@@ -137,7 +129,7 @@ export function LoginForm({
 
   const timers = useRef<number[]>([]);
   const stepHeadingRef = useRef<HTMLHeadingElement | null>(null);
-  const rules = passwordRules(regPassword, confirmPassword);
+  const rules = registrationPasswordRules(regPassword, confirmPassword);
   const rulesMet = rules.filter((rule) => rule.ok).length;
 
   useEffect(() => {
@@ -264,8 +256,8 @@ export function LoginForm({
       showError("Format email belum lengkap, contoh: analis@instansi.go.id");
       return;
     }
-    if (regPassword.length < 8 || regPassword.length > 72) {
-      showError("Kata sandi harus terdiri dari 8 sampai 72 karakter.");
+    if (!passwordLengthOk(regPassword)) {
+      showError(PASSWORD_LENGTH_MESSAGE);
       return;
     }
     if (!/[A-Za-z]/.test(regPassword) || !/\d/.test(regPassword)) {
