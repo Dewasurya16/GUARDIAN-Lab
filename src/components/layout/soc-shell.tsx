@@ -9,7 +9,6 @@ import { SocNavIcon, type SocNavIconKey } from "@/components/layout/soc-nav-icon
 import { startGuardianPageLoader } from "@/components/theme/guardian-loader-script";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { DashboardAmbientCanvas } from "@/components/three/dashboard-ambient-canvas";
-import { MfaPendingBanner } from "@/components/layout/mfa-banner";
 import type { AnalystSession } from "@/lib/auth/session";
 
 interface CoreNavItem {
@@ -846,8 +845,6 @@ export function SocShell({ session, children }: SocShellProps) {
             belum diatur. Mode ini diblokir otomatis di produksi.
           </div>
         ) : null}
-
-        {session.adminPendingMfa ? <MfaPendingBanner enrolled={session.mfa.enrolled} /> : null}
 
         <main
           className={`mx-auto w-full flex-1 px-4 py-6 transition-[max-width] ${RAIL_EASE} sm:px-6 lg:px-8 ${
