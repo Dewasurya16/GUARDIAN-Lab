@@ -13,7 +13,18 @@ export interface MfaFactor {
   createdAt?: string;
 }
 
-export type MfaAuditAction = "mfa_enrolled" | "mfa_verified" | "mfa_failed" | "mfa_recovery_used" | "mfa_unenrolled";
+export type MfaAuditAction =
+  | "mfa_enrolled"
+  | "mfa_verified"
+  | "mfa_failed"
+  | "mfa_recovery_used"
+  | "mfa_unenrolled"
+  | "mfa_recovery_scheduled"
+  | "mfa_recovery_cancelled"
+  | "mfa_backup_code_used"
+  | "mfa_backup_codes_generated"
+  | "mfa_failure_alert"
+  | "mfa_locked";
 
 export interface MfaPort {
   /** The signed-in, active analyst, or null. */
@@ -28,7 +39,7 @@ export interface MfaPort {
   adminDeleteFactor(userId: string, factorId: string): Promise<void>;
   audit(entry: { action: MfaAuditAction; userId: string; metadata?: Record<string, string> }): Promise<void>;
   /** Emails the owner about a change to their sign-in; never throws. */
-  securityAlert(event: { kind: SecurityAlertKind; userId: string; email: string }): Promise<void>;
+  securityAlert(event: { kind: SecurityAlertKind; userId: string; email: string; action?: { label: string; url: string } }): Promise<void>;
 }
 
 const totpFactors = (factors: MfaFactor[]) => factors.filter((factor) => factor.factorType === "totp");

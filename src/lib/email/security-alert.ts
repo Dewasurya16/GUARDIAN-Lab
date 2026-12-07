@@ -10,7 +10,13 @@ export type SecurityAlertKind =
   | "authenticator_added"
   | "authenticator_recovered"
   | "authenticator_reset_by_admin"
-  | "authenticator_replaced";
+  | "authenticator_replaced"
+  | "recovery_scheduled"
+  | "recovery_cancelled"
+  | "totp_failures"
+  | "backup_code_used"
+  | "backup_codes_generated"
+  | "registration_attempt";
 
 const COPY: Record<SecurityAlertKind, { heading: string; body: string; tone: EmailTone }> = {
   authenticator_added: {
@@ -33,9 +39,42 @@ const COPY: Record<SecurityAlertKind, { heading: string; body: string; tone: Ema
     body: "Authenticator akun Anda diganti dengan yang baru. Kode di HP lama tidak berlaku lagi, dan semua sesi lama diakhiri.",
     tone: "info",
   },
+  recovery_scheduled: {
+    heading: "Pemulihan authenticator dijadwalkan",
+    body: "Kode pemulihan dari email baru saja dimasukkan untuk akun Anda. Authenticator Anda akan dihapus 24 jam lagi, kecuali dibatalkan. Jika Anda sendiri yang meminta, tidak perlu melakukan apa pun.",
+    tone: "warn",
+  },
+  recovery_cancelled: {
+    heading: "Pemulihan authenticator dibatalkan",
+    body: "Permintaan pemulihan authenticator untuk akun Anda dibatalkan. Authenticator Anda tetap aktif seperti biasa.",
+    tone: "info",
+  },
+  totp_failures: {
+    heading: "Kode authenticator salah berkali-kali",
+    body: "Kata sandi akun Anda dimasukkan dengan benar, tetapi kode authenticator salah beberapa kali berturut-turut. Ini tanda kata sandi Anda mungkin sudah diketahui orang lain.",
+    tone: "danger",
+  },
+  backup_code_used: {
+    heading: "Kode cadangan dipakai",
+    body: "Satu kode cadangan dipakai untuk masuk ke akun Anda. Authenticator lama dihapus, dan authenticator baru perlu dipasang.",
+    tone: "warn",
+  },
+  backup_codes_generated: {
+    heading: "Kode cadangan baru dibuat",
+    body: "Satu set kode cadangan baru dibuat untuk akun Anda. Semua kode cadangan lama tidak berlaku lagi.",
+    tone: "info",
+  },
+  registration_attempt: {
+    heading: "Ada yang mencoba mendaftar dengan email Anda",
+    body: "Seseorang mencoba membuat akun GUARDIANS baru memakai alamat email ini, padahal akun Anda sudah terdaftar. Tidak ada akun baru yang dibuat dan akun Anda tidak berubah.",
+    tone: "info",
+  },
 };
 
-export function buildSecurityAlertEmail(input: { kind: SecurityAlertKind; at: Date; context?: ClientContext }, appUrl: string): RenderedEmail & { subject: string } {
+export function buildSecurityAlertEmail(
+  input: { kind: SecurityAlertKind; at: Date; context?: ClientContext; action?: { label: string; url: string } },
+  appUrl: string,
+): RenderedEmail & { subject: string } {
   const copy = COPY[input.kind];
   const at = input.at.toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" });
   const content = renderEmail({
@@ -51,7 +90,7 @@ export function buildSecurityAlertEmail(input: { kind: SecurityAlertKind; at: Da
       },
     ],
     facts: [{ label: "Waktu", value: `${at} WIB` }, ...(input.context ? clientContextFacts(input.context) : [])],
-    action: appUrl ? { label: "Buka GUARDIANS", url: `${appUrl}/login` } : undefined,
+    action: input.action ?? (appUrl ? { label: "Buka GUARDIANS", url: `${appUrl}/login` } : undefined),
     appUrl,
     footer: "Email ini dikirim setiap kali pengaturan keamanan akun berubah. GUARDIANS tidak pernah meminta kode atau kata sandi lewat email.",
   });
@@ -67,11 +106,12 @@ export async function sendSecurityAlertEmail(input: {
   userId: string;
   at?: Date;
   context?: ClientContext;
+  action?: { label: string; url: string };
 }): Promise<void> {
   try {
     const config = getEmailConfig();
     if (!config) return;
-    await sendEmail({ to: [input.to], ...buildSecurityAlertEmail({ kind: input.kind, at: input.at ?? new Date(), context: input.context }, config.appUrl) });
+    await sendEmail({ to: [input.to], ...buildSecurityAlertEmail({ kind: input.kind, at: input.at ?? new Date(), context: input.context, action: input.action }, config.appUrl) });
     logger.info({ userId: input.userId, kind: input.kind }, "Security alert email sent");
   } catch (error) {
     logger.warn({ userId: input.userId, kind: input.kind, err: error instanceof Error ? error.message : String(error) }, "Security alert email failed");

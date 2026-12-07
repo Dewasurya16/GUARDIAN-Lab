@@ -9,11 +9,27 @@ describe("buildSecurityAlertEmail", () => {
     ["authenticator_recovered", "Authenticator dihapus lewat pemulihan email"],
     ["authenticator_reset_by_admin", "Authenticator direset oleh admin"],
     ["authenticator_replaced", "Authenticator dipindah ke HP baru"],
+    ["recovery_scheduled", "Pemulihan authenticator dijadwalkan"],
+    ["recovery_cancelled", "Pemulihan authenticator dibatalkan"],
+    ["totp_failures", "Kode authenticator salah berkali-kali"],
+    ["backup_code_used", "Kode cadangan dipakai"],
+    ["backup_codes_generated", "Kode cadangan baru dibuat"],
+    ["registration_attempt", "Ada yang mencoba mendaftar dengan email Anda"],
   ] as const)("names what happened for %s, with the time in WIB", (kind, heading) => {
     const email = buildSecurityAlertEmail({ kind, at: AT }, "https://guardians.example");
     expect(email.html).toContain(heading);
     expect(email.html).toContain("17.40 WIB");
     expect(email.subject.startsWith("[GUARDIANS] Peringatan keamanan")).toBe(true);
+  });
+
+  it("lets the scheduled-recovery notice carry its own cancel button", () => {
+    const email = buildSecurityAlertEmail(
+      { kind: "recovery_scheduled", at: AT, action: { label: "Batalkan Pemulihan", url: "https://guardians.example/login/otp/batal-pemulihan?token=abc" } },
+      "https://guardians.example",
+    );
+    expect(email.html).toContain("Batalkan Pemulihan");
+    expect(email.html).toContain("batal-pemulihan?token=abc");
+    expect(email.html).not.toContain("Buka GUARDIANS");
   });
 
   it("adds the request IP and device when given", () => {

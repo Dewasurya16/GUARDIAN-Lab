@@ -86,7 +86,7 @@ export async function createSupabaseMfaPort(context: { ipAddress: string | null;
 
     securityAlert(event) {
       const request = context.device ? { ipAddress: context.ipAddress, device: context.device } : undefined;
-      return sendSecurityAlertEmail({ to: event.email, kind: event.kind, userId: event.userId, context: request });
+      return sendSecurityAlertEmail({ to: event.email, kind: event.kind, userId: event.userId, context: request, action: event.action });
     },
 
     async audit(entry) {

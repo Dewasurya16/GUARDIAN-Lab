@@ -7,6 +7,12 @@ const LABELS: Record<string, string> = {
   mfa_failed: "Kode authenticator salah",
   mfa_recovery_used: "Pemulihan authenticator lewat email",
   mfa_unenrolled: "Authenticator dihapus",
+  mfa_backup_code_used: "Masuk dengan kode cadangan",
+  mfa_backup_codes_generated: "Kode cadangan dibuat",
+  mfa_recovery_scheduled: "Pemulihan authenticator dijadwalkan",
+  mfa_recovery_cancelled: "Pemulihan authenticator dibatalkan",
+  mfa_failure_alert: "Peringatan: kode authenticator salah berulang",
+  mfa_locked: "Verifikasi authenticator dikunci sementara",
   user_password_reset_sent: "Tautan reset kata sandi dikirim",
   user_role_changed: "Peran user diubah",
   user_status_changed: "Status user diubah",
@@ -16,6 +22,7 @@ const UNENROLL_REASONS: Record<string, string> = {
   admin_reset: "reset oleh admin",
   email_recovery: "pemulihan lewat email",
   device_replaced: "ganti HP",
+  backup_code: "kode cadangan",
 };
 
 /** A readable name for account and sign-in events; null for the rest, which keep their raw action code. */

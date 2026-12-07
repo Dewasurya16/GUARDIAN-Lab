@@ -12,6 +12,16 @@ describe("auditActionLabel", () => {
     expect(auditActionLabel("user_password_reset_sent", {})).toBe("Tautan reset kata sandi dikirim");
   });
 
+  it("names the hardening events: backup codes, delayed recovery and the failure lock", () => {
+    expect(auditActionLabel("mfa_backup_code_used", {})).toBe("Masuk dengan kode cadangan");
+    expect(auditActionLabel("mfa_backup_codes_generated", {})).toBe("Kode cadangan dibuat");
+    expect(auditActionLabel("mfa_recovery_scheduled", {})).toBe("Pemulihan authenticator dijadwalkan");
+    expect(auditActionLabel("mfa_recovery_cancelled", {})).toBe("Pemulihan authenticator dibatalkan");
+    expect(auditActionLabel("mfa_failure_alert", {})).toBe("Peringatan: kode authenticator salah berulang");
+    expect(auditActionLabel("mfa_locked", {})).toBe("Verifikasi authenticator dikunci sementara");
+    expect(auditActionLabel("mfa_unenrolled", { reason: "backup_code" })).toBe("Authenticator dihapus (kode cadangan)");
+  });
+
   it("says why an authenticator was removed when the entry records it", () => {
     expect(auditActionLabel("mfa_unenrolled", { reason: "admin_reset" })).toBe("Authenticator dihapus (reset oleh admin)");
     expect(auditActionLabel("mfa_unenrolled", { reason: "email_recovery" })).toBe("Authenticator dihapus (pemulihan lewat email)");
