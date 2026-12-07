@@ -247,6 +247,38 @@ export interface Database {
         Update: { consumed_at?: string | null };
         Relationships: [];
       };
+      auth_backup_codes: {
+        Row: { id: string; user_id: string; code_hash: string; used_at: string | null; created_at: string };
+        Insert: { id?: string; user_id: string; code_hash: string; used_at?: string | null; created_at?: string };
+        Update: { used_at?: string | null };
+        Relationships: [];
+      };
+      auth_mfa_recovery_requests: {
+        Row: {
+          id: string;
+          user_id: string;
+          status: "pending" | "cancelled" | "completed";
+          execute_after: string;
+          cancel_token_hash: string;
+          requested_ip: string | null;
+          requested_user_agent: string | null;
+          created_at: string;
+          resolved_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          status?: "pending" | "cancelled" | "completed";
+          execute_after: string;
+          cancel_token_hash: string;
+          requested_ip?: string | null;
+          requested_user_agent?: string | null;
+          created_at?: string;
+          resolved_at?: string | null;
+        };
+        Update: { status?: "pending" | "cancelled" | "completed"; resolved_at?: string | null };
+        Relationships: [];
+      };
       approvals: {
         Row: {
           id: string;
@@ -349,6 +381,22 @@ export interface Database {
       hit_auth_rate_limit: {
         Args: { p_key: string; p_window_seconds: number };
         Returns: { hit_count: number; retry_after_seconds: number }[];
+      };
+      peek_auth_rate_limit: {
+        Args: { p_key: string; p_window_seconds: number };
+        Returns: { hit_count: number; retry_after_seconds: number }[];
+      };
+      replace_auth_backup_codes: {
+        Args: { p_user_id: string; p_hashes: string[] };
+        Returns: number;
+      };
+      schedule_auth_mfa_recovery: {
+        Args: { p_user_id: string; p_delay_seconds: number; p_cancel_token_hash: string; p_ip: string | null; p_user_agent: string | null };
+        Returns: { id: string; execute_after: string }[];
+      };
+      complete_auth_mfa_recovery: {
+        Args: { p_user_id: string };
+        Returns: { id: string | null; status: string }[];
       };
     };
     Enums: {
