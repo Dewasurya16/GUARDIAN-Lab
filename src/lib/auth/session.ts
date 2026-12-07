@@ -15,9 +15,10 @@ import {
   type RegisterRequestPayload,
   type SimulationSessionPayload,
 } from "@/lib/auth/middleware-guard";
+import { resolveMfaState, type MfaState } from "@/lib/auth/mfa";
 import { isSupabaseConfigured } from "@/lib/db/connection-mode";
 import type { AnalystRole } from "@/lib/db/database.types";
-import { createSupabaseServerClient } from "@/lib/db/supabase-server";
+import { createSupabaseServerClient, type SupabaseServerClient } from "@/lib/db/supabase-server";
 
 export {
   AnalystRoleSchema,
@@ -38,9 +39,40 @@ export interface AnalystSession {
   userId: string;
   email: string;
   fullName: string;
+  /**
+   * Effective role. An admin whose session has not passed MFA (`aal2`) gets `soc_analyst` here, so every admin
+   * check in the app, wherever it is, withholds admin rights until MFA is verified (review finding T4).
+   */
   role: AnalystRole;
   isActive: true;
   isSimulation: boolean;
+  mfa: MfaState;
+  /** The account is an admin, but admin rights wait for MFA in this session. */
+  adminPendingMfa: boolean;
+}
+
+/** Simulation sessions have no Supabase account and no second factor: MFA does not apply (never in production). */
+const SIMULATION_MFA: MfaState = { level: "aal2", enrolled: true };
+
+/**
+ * Reads the assurance level from the session that `getUser()` just verified. Any failure counts as `aal1`,
+ * so an unreadable level never passes as verified.
+ */
+async function readMfaState(
+  supabase: SupabaseServerClient,
+  user: { factors?: { status?: string }[] | null },
+): Promise<MfaState> {
+  const verifiedFactors = (user.factors ?? []).filter((factor) => factor.status === "verified").length;
+  try {
+    const { data, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (error || !data) return resolveMfaState({ currentLevel: "aal1", verifiedFactors });
+    return resolveMfaState({
+      currentLevel: data.currentLevel,
+      verifiedFactors: Math.max(verifiedFactors, data.nextLevel === "aal2" ? 1 : 0),
+    });
+  } catch {
+    return resolveMfaState({ currentLevel: "aal1", verifiedFactors });
+  }
 }
 
 export type AnalystSessionCheck =
@@ -93,15 +125,20 @@ export async function getCurrentAnalystSession(): Promise<AnalystSessionCheck> {
       };
     }
 
+    const mfa = await readMfaState(supabase, user);
+    const adminPendingMfa = profile.role === "admin" && mfa.level !== "aal2";
+
     return {
       status: "authenticated",
       session: {
         userId: user.id,
         email: profile.email || user.email || "",
         fullName: profile.full_name || profile.email || "Analis SOC",
-        role: profile.role,
+        role: adminPendingMfa ? "soc_analyst" : profile.role,
         isActive: true,
         isSimulation: false,
+        mfa,
+        adminPendingMfa,
       },
     };
   }
@@ -121,7 +158,7 @@ export async function getCurrentAnalystSession(): Promise<AnalystSessionCheck> {
 
   return {
     status: "authenticated",
-    session: simSession,
+    session: { ...simSession, mfa: SIMULATION_MFA, adminPendingMfa: false },
   };
 }
 
