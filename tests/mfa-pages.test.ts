@@ -8,6 +8,7 @@ import { mfaPageRedirect } from "@/features/auth-mfa/mfa-state";
 import { MfaChallengeForm } from "@/app/login/otp/mfa-challenge-form";
 import { MfaEnrollForm } from "@/app/login/otp/daftar/mfa-enroll-form";
 import { MfaRecoveryForm } from "@/app/login/otp/pemulihan/mfa-recovery-form";
+import { CancelRecoveryForm, readTokenFromHash } from "@/app/login/otp/batal-pemulihan/cancel-recovery-form";
 
 describe("mfaPageRedirect", () => {
   const next = "/dashboard/riwayat";
@@ -90,22 +91,72 @@ describe("MfaEnrollForm", () => {
 });
 
 describe("MfaRecoveryForm", () => {
-  const html = renderToStaticMarkup(React.createElement(MfaRecoveryForm, { next: "/dashboard", maskedEmail: "s***@instansi.go.id" }));
+  const render = (initialView: React.ComponentProps<typeof MfaRecoveryForm>["initialView"]) =>
+    renderToStaticMarkup(React.createElement(MfaRecoveryForm, { next: "/dashboard", maskedEmail: "s***@instansi.go.id", initialView }));
+  const html = render({ state: "none" });
 
   it("explains the consequence before sending anything", () => {
     expect(html).toContain("s***@instansi.go.id");
-    expect(html).toContain("authenticator lama");
+    expect(html).toContain("Authenticator lama baru dihapus 24 jam kemudian");
     expect(html).toContain("Kirim Kode ke Email");
     expect(html).not.toMatch(/<input/);
   });
 
   it("sets the consequence apart as a warning", () => {
-    expect(html).toMatch(/status-warn-bg[^"]*"[^>]*>[\s\S]*authenticator lama dihapus/);
+    expect(html).toMatch(/status-warn-bg[^"]*"[^>]*>[\s\S]*baru dihapus 24 jam kemudian/);
   });
 
   it("offers a way back to the code screen", () => {
     expect(html).toContain('href="/login/otp?next=%2Fdashboard"');
     allButtonsAreTall(html);
     expect(html).not.toContain("—");
+  });
+
+  it("offers the backup code first, since it needs no waiting", () => {
+    expect(html.indexOf("Pakai Kode Cadangan")).toBeGreaterThan(-1);
+    expect(html.indexOf("Pakai Kode Cadangan")).toBeLessThan(html.indexOf("Kirim Kode ke Email"));
+  });
+
+  it("shows when a scheduled recovery can be finished, with check-again and cancel, but no finish button yet", () => {
+    const pending = render({ state: "pending", executeAfter: "2026-12-09T03:00:00Z", ready: false });
+    expect(pending).toContain("10.00 WIB");
+    expect(pending).toContain("Periksa Lagi");
+    expect(pending).toContain("Batalkan Pemulihan");
+    expect(pending).not.toContain("Selesaikan Pemulihan");
+    allButtonsAreTall(pending);
+  });
+
+  it("offers to finish once the wait is over", () => {
+    const ready = render({ state: "pending", executeAfter: "2026-12-09T03:00:00Z", ready: true });
+    expect(ready).toContain("Selesaikan Pemulihan");
+    expect(ready).toContain("Batalkan Pemulihan");
+  });
+
+  it("tells an admin to use a backup code or another admin, and sends no email", () => {
+    const admin = render({ state: "admin_blocked" });
+    expect(admin).toContain("akun admin tidak bisa dipulihkan lewat email");
+    expect(admin).toContain("Pakai Kode Cadangan");
+    expect(admin).not.toContain("Kirim Kode ke Email");
+  });
+
+  it("offers a retry and the backup code when the status could not be read", () => {
+    const failed = render({ state: "unavailable" });
+    expect(failed).toContain('role="alert"');
+    expect(failed).toContain("Pakai Kode Cadangan");
+  });
+});
+
+describe("CancelRecoveryForm", () => {
+  it("reads only a well-formed token from the fragment", () => {
+    const token = "a".repeat(43);
+    expect(readTokenFromHash(`#token=${token}`)).toBe(token);
+    expect(readTokenFromHash("#token=short")).toBeNull();
+    expect(readTokenFromHash("")).toBeNull();
+  });
+
+  it("starts in a reading state with a status role, before the fragment is read", () => {
+    const html = renderToStaticMarkup(React.createElement(CancelRecoveryForm));
+    expect(html).toContain('role="status"');
+    expect(html).toContain("Membaca tautan");
   });
 });
