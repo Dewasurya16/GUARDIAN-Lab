@@ -18,7 +18,8 @@ function failure(step: string, error: { code?: string | null; message?: string }
  * so the aal2 tokens from a successful verify land in this request's cookies. The service role is used
  * only to remove factors and to write the audit log.
  */
-export async function createSupabaseMfaPort(context: { ipAddress: string | null }): Promise<MfaPort> {
+/** `device` is set by API routes; pages that only read factors leave it out, and their alerts carry no request rows. */
+export async function createSupabaseMfaPort(context: { ipAddress: string | null; device?: string }): Promise<MfaPort> {
   const supabase = await createSupabaseServerClient();
   const admin = createSupabaseAdminClient();
   let cachedSession: Promise<VerifiedSession> | null = null;
@@ -84,7 +85,8 @@ export async function createSupabaseMfaPort(context: { ipAddress: string | null 
     },
 
     securityAlert(event) {
-      return sendSecurityAlertEmail({ to: event.email, kind: event.kind, userId: event.userId });
+      const request = context.device ? { ipAddress: context.ipAddress, device: context.device } : undefined;
+      return sendSecurityAlertEmail({ to: event.email, kind: event.kind, userId: event.userId, context: request });
     },
 
     async audit(entry) {

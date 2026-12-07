@@ -1,4 +1,5 @@
 import type { OtpPurpose } from "@/features/auth-otp/otp-code";
+import { clientContextFacts, type ClientContext } from "@/lib/http/client-context";
 import { createChildLogger } from "@/lib/logger";
 import { sendEmail } from "./client";
 import { getEmailConfig } from "./config";
@@ -28,7 +29,7 @@ const COPY: Record<OtpPurpose, { subject: string; eyebrow: string; heading: stri
 };
 
 export function buildOtpCodeEmail(
-  input: { code: string; purpose: OtpPurpose; expiresAt: Date },
+  input: { code: string; purpose: OtpPurpose; expiresAt: Date; context?: ClientContext },
   appUrl: string,
 ): RenderedEmail & { subject: string } {
   const copy = COPY[input.purpose];
@@ -46,6 +47,7 @@ export function buildOtpCodeEmail(
     facts: [
       { label: "Berlaku sampai", value: `${until} WIB` },
       { label: "Masa berlaku", value: "10 menit, sekali pakai" },
+      ...(input.context ? clientContextFacts(input.context) : []),
     ],
     appUrl,
     footer: copy.footer,
@@ -57,7 +59,13 @@ export function buildOtpCodeEmail(
  * Unlike the welcome email this throws: the reader is waiting on a screen for this code,
  * so the route must be able to tell them it was not sent.
  */
-export async function sendOtpCodeEmail(input: { to: string; code: string; purpose: OtpPurpose; expiresAt: Date }): Promise<void> {
+export async function sendOtpCodeEmail(input: {
+  to: string;
+  code: string;
+  purpose: OtpPurpose;
+  expiresAt: Date;
+  context?: ClientContext;
+}): Promise<void> {
   const appUrl = getEmailConfig()?.appUrl ?? "";
   await sendEmail({ to: [input.to], ...buildOtpCodeEmail(input, appUrl) });
   logger.info({ purpose: input.purpose }, "OTP email sent");

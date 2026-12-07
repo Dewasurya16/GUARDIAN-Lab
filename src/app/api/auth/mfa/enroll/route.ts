@@ -9,7 +9,7 @@ export async function POST(request: Request) {
   const context = openMfaRequest(request, "/api/auth/mfa/enroll");
   if (context instanceof Response) return context;
   try {
-    const port = await createSupabaseMfaPort({ ipAddress: context.ipAddress });
+    const port = await createSupabaseMfaPort(context);
     return mfaJson(enrollResponse(await startTotpEnrollment(port, new Date())), context.requestId);
   } catch (error) {
     return mfaFailure(error, context, "starting TOTP enrolment");

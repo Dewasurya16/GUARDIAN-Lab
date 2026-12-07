@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { MFA_NOT_ENABLED_MESSAGE, MfaNotEnabledError } from "@/features/auth-mfa/mfa-errors";
 import type { MfaResponse } from "@/features/auth-mfa/mfa-responses";
 import { isSupabaseAdminConfigured, isSupabaseConfigured } from "@/lib/db/connection-mode";
-import { extractClientIp } from "@/lib/http/client-ip";
+import { readClientContext } from "@/lib/http/client-context";
 import { isSameOrigin } from "@/lib/http/same-origin";
 import { createChildLogger } from "@/lib/logger";
 
@@ -12,6 +12,7 @@ const NO_STORE = { "Cache-Control": "no-store" } as const;
 export interface MfaRequestContext {
   requestId: string;
   ipAddress: string | null;
+  device: string;
   logger: ReturnType<typeof createChildLogger>;
 }
 
@@ -29,7 +30,7 @@ export function openMfaRequest(request: Request, route: string): MfaRequestConte
   if (!isSupabaseConfigured() || !isSupabaseAdminConfigured()) {
     return mfaError(503, "SUPABASE_NOT_CONFIGURED", "Layanan akun belum dikonfigurasi di server.", requestId);
   }
-  return { requestId, ipAddress: extractClientIp(request), logger: createChildLogger({ route, requestId }) };
+  return { requestId, ...readClientContext(request), logger: createChildLogger({ route, requestId }) };
 }
 
 export async function readJson(request: Request): Promise<{ ok: true; value: unknown } | { ok: false }> {

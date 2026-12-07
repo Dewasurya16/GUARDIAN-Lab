@@ -1,3 +1,4 @@
+import { clientContextFacts, type ClientContext } from "@/lib/http/client-context";
 import { createChildLogger } from "@/lib/logger";
 import { sendEmail } from "./client";
 import { getEmailConfig } from "./config";
@@ -34,7 +35,7 @@ const COPY: Record<SecurityAlertKind, { heading: string; body: string; tone: Ema
   },
 };
 
-export function buildSecurityAlertEmail(input: { kind: SecurityAlertKind; at: Date }, appUrl: string): RenderedEmail & { subject: string } {
+export function buildSecurityAlertEmail(input: { kind: SecurityAlertKind; at: Date; context?: ClientContext }, appUrl: string): RenderedEmail & { subject: string } {
   const copy = COPY[input.kind];
   const at = input.at.toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" });
   const content = renderEmail({
@@ -49,7 +50,7 @@ export function buildSecurityAlertEmail(input: { kind: SecurityAlertKind; at: Da
         tone: "strong",
       },
     ],
-    facts: [{ label: "Waktu", value: `${at} WIB` }],
+    facts: [{ label: "Waktu", value: `${at} WIB` }, ...(input.context ? clientContextFacts(input.context) : [])],
     action: appUrl ? { label: "Buka GUARDIANS", url: `${appUrl}/login` } : undefined,
     appUrl,
     footer: "Email ini dikirim setiap kali pengaturan keamanan akun berubah. GUARDIANS tidak pernah meminta kode atau kata sandi lewat email.",
@@ -60,11 +61,17 @@ export function buildSecurityAlertEmail(input: { kind: SecurityAlertKind; at: Da
 /**
  * Never throws: the change it reports has already happened, and a failed notice must not turn that into an error.
  */
-export async function sendSecurityAlertEmail(input: { to: string; kind: SecurityAlertKind; userId: string; at?: Date }): Promise<void> {
+export async function sendSecurityAlertEmail(input: {
+  to: string;
+  kind: SecurityAlertKind;
+  userId: string;
+  at?: Date;
+  context?: ClientContext;
+}): Promise<void> {
   try {
     const config = getEmailConfig();
     if (!config) return;
-    await sendEmail({ to: [input.to], ...buildSecurityAlertEmail({ kind: input.kind, at: input.at ?? new Date() }, config.appUrl) });
+    await sendEmail({ to: [input.to], ...buildSecurityAlertEmail({ kind: input.kind, at: input.at ?? new Date(), context: input.context }, config.appUrl) });
     logger.info({ userId: input.userId, kind: input.kind }, "Security alert email sent");
   } catch (error) {
     logger.warn({ userId: input.userId, kind: input.kind, err: error instanceof Error ? error.message : String(error) }, "Security alert email failed");

@@ -16,6 +16,15 @@ describe("buildSecurityAlertEmail", () => {
     expect(email.subject.startsWith("[GUARDIANS] Peringatan keamanan")).toBe(true);
   });
 
+  it("adds the request IP and device when given", () => {
+    const email = buildSecurityAlertEmail(
+      { kind: "authenticator_recovered", at: AT, context: { ipAddress: null, device: "Safari di iOS" } },
+      "https://guardians.example",
+    );
+    expect(email.text).toContain("Alamat IP: Tidak tercatat");
+    expect(email.text).toContain("Perangkat: Safari di iOS");
+  });
+
   it("tells the reader what to do if it was not them, and never asks for a code", () => {
     const email = buildSecurityAlertEmail({ kind: "authenticator_added", at: AT }, "https://guardians.example");
     expect(email.text).toMatch(/Bukan Anda\?/);

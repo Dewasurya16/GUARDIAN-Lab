@@ -16,6 +16,16 @@ function hiddenPreheader(html: string): string {
 }
 
 describe("buildOtpCodeEmail", () => {
+  it("shows where the request came from when the caller knows it", () => {
+    const email = buildOtpCodeEmail(
+      { code: "048213", purpose: "mfa_recovery", expiresAt: EXPIRES, context: { ipAddress: "203.0.113.7", device: "Chrome di Windows" } },
+      "https://guardians.my.id",
+    );
+    expect(email.text).toContain("Alamat IP: 203.0.113.7");
+    expect(email.text).toContain("Perangkat: Chrome di Windows");
+    expect(buildOtpCodeEmail({ code: "048213", purpose: "mfa_recovery", expiresAt: EXPIRES }, "").text).not.toContain("Alamat IP");
+  });
+
   it("shows the code in the body and the plain-text twin", () => {
     const email = buildOtpCodeEmail({ code: "048213", purpose: "email_verify", expiresAt: EXPIRES }, "https://guardians.my.id");
     expect(email.html).toContain("048213");

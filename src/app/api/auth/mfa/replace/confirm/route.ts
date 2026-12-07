@@ -21,7 +21,7 @@ export async function POST(request: Request) {
   if (!parsed?.success) return mfaError(422, "VALIDATION_ERROR", "Kode terdiri dari 6 digit angka.", context.requestId);
 
   try {
-    const port = await createSupabaseMfaPort({ ipAddress: context.ipAddress });
+    const port = await createSupabaseMfaPort(context);
     const result = await confirmTotpReplacement(port, {
       factorId: parsed.data.factorId,
       rawCode: parsed.data.code,
