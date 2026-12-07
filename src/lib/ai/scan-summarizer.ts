@@ -130,6 +130,54 @@ function buildDeterministicFallbackSummary(
   };
 }
 
+const FILE_NAME_PLACEHOLDER = "[nama berkas]";
+
+function fileExtension(fileName: string): string | null {
+  const match = /\.([a-z0-9]{1,10})$/i.exec(fileName.trim());
+  return match ? `.${match[1]!.toLowerCase()}` : null;
+}
+
+/**
+ * What the model may see. For malware scans only verdict-level facts are sent: the file name, extracted strings,
+ * URLs/IPs, document metadata (author, company), hex and YARA stay out. They may be personal data (review
+ * finding T3) and they are attacker-controlled text that could steer the summary (T9). The deterministic
+ * fallback still reads the full evidence.
+ */
+export function aiEvidenceFor(module: SecurityModule, evidence: Record<string, unknown>): Record<string, unknown> {
+  if (module !== "malware_scan") return evidence;
+  const report = evidence.report as
+    | {
+        fileName?: string;
+        verdict?: string;
+        riskScore?: number;
+        staticSignals?: string[];
+        binaryInspection?: { detectedMagicType?: string } | null;
+        virusTotal?: { found?: boolean; malicious?: number; suspicious?: number; harmless?: number; undetected?: number };
+        malwareBazaar?: { found?: boolean; signature?: string | null };
+        threatFox?: { found?: boolean; malware?: string | null };
+        mitreTechniques?: { techniqueId?: string; name?: string; tactic?: string }[];
+      }
+    | undefined;
+  if (!report) return { scanMode: evidence.scanMode };
+  const name = typeof report.fileName === "string" ? report.fileName : "";
+  const redact = (text: string) => (name ? text.split(name).join(FILE_NAME_PLACEHOLDER) : text);
+  return {
+    scanMode: evidence.scanMode,
+    fileType: { extension: fileExtension(name), detected: report.binaryInspection?.detectedMagicType ?? null },
+    verdict: report.verdict,
+    riskScore: report.riskScore,
+    staticSignals: (report.staticSignals ?? []).slice(0, 12).map(redact),
+    reputation: {
+      virusTotal: report.virusTotal
+        ? { found: report.virusTotal.found, malicious: report.virusTotal.malicious, suspicious: report.virusTotal.suspicious, harmless: report.virusTotal.harmless, undetected: report.virusTotal.undetected }
+        : null,
+      malwareBazaar: report.malwareBazaar ? { found: report.malwareBazaar.found, signature: report.malwareBazaar.signature ?? null } : null,
+      threatFox: report.threatFox ? { found: report.threatFox.found, malware: report.threatFox.malware ?? null } : null,
+    },
+    mitre: (report.mitreTechniques ?? []).map(({ techniqueId, name: technique, tactic }) => ({ techniqueId, name: technique, tactic })),
+  };
+}
+
 export async function summarizeScanReportWithAi(
   params: {
     module: SecurityModule;
@@ -138,7 +186,7 @@ export async function summarizeScanReportWithAi(
   },
   config?: HybridRouterConfig,
 ): Promise<AiScanSummary> {
-  const evidenceJson = JSON.stringify(params.evidence).slice(0, 5000);
+  const evidenceJson = JSON.stringify(aiEvidenceFor(params.module, params.evidence)).slice(0, 5000);
 
   try {
     const resolvedConfig = config ?? loadHybridRouterConfigFromEnv();
