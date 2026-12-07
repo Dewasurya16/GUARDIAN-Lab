@@ -33,4 +33,11 @@ describe("auditActionLabel", () => {
     expect(auditActionLabel("osint_phishing_scan_executed", {})).toBeNull();
     expect(auditActionLabel("mfa_unenrolled", { reason: 42 })).toBe("Authenticator dihapus");
   });
+
+  it("says why a recovery was cancelled, and ignores reasons that belong to another action", () => {
+    expect(auditActionLabel("mfa_recovery_cancelled", { reason: "totp_verified" })).toBe("Pemulihan authenticator dibatalkan (masuk dengan authenticator)");
+    expect(auditActionLabel("mfa_recovery_cancelled", { reason: "token" })).toBe("Pemulihan authenticator dibatalkan (tautan di email)");
+    expect(auditActionLabel("mfa_recovery_cancelled", { reason: "device_replaced" })).toBe("Pemulihan authenticator dibatalkan");
+    expect(auditActionLabel("mfa_verified", { reason: "admin_reset" })).toBe("Masuk dengan kode authenticator");
+  });
 });

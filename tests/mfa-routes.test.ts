@@ -144,6 +144,19 @@ describe("POST /api/auth/mfa/verify", () => {
     expect(response.headers.get("retry-after")).toBeTruthy();
   });
 
+  it("cancels a pending email recovery on sign-in, but not while enrolling", async () => {
+    const recovery = state.recovery as ReturnType<typeof memoryRecoveryStore>["store"];
+    await recovery.schedule({ userId: USER.id, cancelTokenHash: "h".repeat(64), ipAddress: null, device: null });
+
+    factors = [{ id: "f1", factorType: "totp", status: "unverified" }];
+    await verify(post({ factorId: "f1", code: "123456" }));
+    expect(await recovery.status(USER.id)).toMatchObject({ state: "pending" });
+
+    factors = [{ id: "v1", factorType: "totp", status: "verified" }];
+    expect((await verify(post({ code: "123456" }))).status).toBe(200);
+    expect(await recovery.status(USER.id)).toEqual({ state: "none" });
+  });
+
   it("validates the body", async () => {
     expect((await verify(post("{nope"))).status).toBe(422);
     expect((await verify(post({ code: 123456 }))).status).toBe(422);

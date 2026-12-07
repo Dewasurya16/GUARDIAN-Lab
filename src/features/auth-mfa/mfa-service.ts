@@ -197,6 +197,8 @@ export async function verifyTotpCode(
     failures: TotpFailureGuard;
     /** Set by the verify route: a new enrolment comes back with its first set of backup codes. */
     backupCodes?: BackupCodeDeps;
+    /** Set by the verify route: a sign-in with the authenticator proves the owner still has it. */
+    recovery?: PendingRecoveryCanceller;
   },
 ): Promise<VerifyTotpResult> {
   const code = normalizeOtpInput(input.rawCode);
@@ -226,7 +228,10 @@ export async function verifyTotpCode(
 
   const enrolled = target.status !== "verified";
   await port.audit({ action: enrolled ? "mfa_enrolled" : "mfa_verified", userId: user.id, metadata }).catch(() => undefined);
-  if (!enrolled) return { outcome: "verified", enrolled };
+  if (!enrolled) {
+    if (input.recovery) await cancelRecoveryBecause(port, input.recovery, user, "totp_verified");
+    return { outcome: "verified", enrolled };
+  }
 
   await port.securityAlert({ kind: "authenticator_added", userId: user.id, email: user.email });
   // The authenticator is already active; a storage failure must not undo that. The owner can make a set later.
@@ -398,6 +403,24 @@ export async function cancelOwnRecovery(deps: RecoveryPorts): Promise<"cancelled
   return "cancelled";
 }
 
+export type PendingRecoveryCanceller = Pick<RecoveryStore, "cancelPending">;
+
+/**
+ * Someone who can still sign in with the authenticator or a backup code does not need the email recovery,
+ * and a recovery they did not start should not outlive that proof (spec K2). Never fails the sign-in.
+ */
+async function cancelRecoveryBecause(
+  port: MfaPort,
+  recovery: PendingRecoveryCanceller,
+  user: MfaUser,
+  reason: "totp_verified" | "backup_code",
+): Promise<void> {
+  const cancelled = await recovery.cancelPending(user.id).catch(() => false);
+  if (!cancelled) return;
+  await port.audit({ action: "mfa_recovery_cancelled", userId: user.id, metadata: { reason } }).catch(() => undefined);
+  await port.securityAlert({ kind: "recovery_cancelled", userId: user.id, email: user.email });
+}
+
 export type RedeemBackupCodeResult =
   | { outcome: "recovered" | "invalid" | "malformed" | "no_session" | "not_enrolled" }
   | { outcome: "rate_limited"; retryAfterSeconds: number };
@@ -408,7 +431,7 @@ export type RedeemBackupCodeResult =
  * enrolment (spec K1). No waiting period, unlike email: only an aal2 session ever saw these codes.
  */
 export async function redeemBackupCode(
-  deps: BackupCodeDeps & { port: MfaPort },
+  deps: BackupCodeDeps & { port: MfaPort; recovery?: PendingRecoveryCanceller },
   input: { rawCode: string; rateLimit: RateLimitCheck },
 ): Promise<RedeemBackupCodeResult> {
   const code = normalizeBackupCode(input.rawCode);
@@ -429,6 +452,7 @@ export async function redeemBackupCode(
   }
 
   await port.audit({ action: "mfa_backup_code_used", userId: user.id }).catch(() => undefined);
+  if (deps.recovery) await cancelRecoveryBecause(port, deps.recovery, user, "backup_code");
   for (const factor of factors) {
     await port.adminDeleteFactor(user.id, factor.id);
     await port.audit({ action: "mfa_unenrolled", userId: user.id, metadata: { factorId: factor.id, reason: "backup_code" } }).catch(() => undefined);

@@ -18,17 +18,26 @@ const LABELS: Record<string, string> = {
   user_status_changed: "Status user diubah",
 };
 
-const UNENROLL_REASONS: Record<string, string> = {
-  admin_reset: "reset oleh admin",
-  email_recovery: "pemulihan lewat email",
-  device_replaced: "ganti HP",
-  backup_code: "kode cadangan",
+const REASONS: Record<string, Record<string, string>> = {
+  mfa_unenrolled: {
+    admin_reset: "reset oleh admin",
+    email_recovery: "pemulihan lewat email",
+    device_replaced: "ganti HP",
+    backup_code: "kode cadangan",
+  },
+  mfa_recovery_cancelled: {
+    token: "tautan di email",
+    user: "oleh pemilik akun",
+    totp_verified: "masuk dengan authenticator",
+    backup_code: "kode cadangan",
+    admin_reset: "reset oleh admin",
+  },
 };
 
 /** A readable name for account and sign-in events; null for the rest, which keep their raw action code. */
 export function auditActionLabel(action: string, metadata: Record<string, unknown>): string | null {
   const label = LABELS[action];
   if (!label) return null;
-  const reason = typeof metadata.reason === "string" ? UNENROLL_REASONS[metadata.reason] : undefined;
-  return action === "mfa_unenrolled" && reason ? `${label} (${reason})` : label;
+  const reason = typeof metadata.reason === "string" ? REASONS[action]?.[metadata.reason] : undefined;
+  return reason ? `${label} (${reason})` : label;
 }

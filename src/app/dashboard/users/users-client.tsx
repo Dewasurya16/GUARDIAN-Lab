@@ -259,7 +259,7 @@ export function UsersClient() {
                       type="button"
                       className={ACTION_BUTTON}
                       disabled={readOnly || isSelf || busy !== null}
-                      title={isSelf ? "Untuk akun sendiri, pakai pemulihan lewat email di halaman kode." : undefined}
+                      title={isSelf ? "Untuk akun sendiri, pakai kode cadangan atau minta admin lain mereset." : undefined}
                       onClick={() => askMfaReset(user)}
                     >
                       {rowBusy === "mfa" ? <ButtonSpinner /> : null}

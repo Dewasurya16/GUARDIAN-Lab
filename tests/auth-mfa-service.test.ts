@@ -520,3 +520,66 @@ describe("redeemBackupCode", () => {
     expect(store.redeem).not.toHaveBeenCalled();
   });
 });
+
+describe("a pending email recovery ends when the owner proves access", () => {
+  const allow = () => ({ allowed: true, retryAfterSeconds: 0 });
+  const verified = () => fakePort({ factors: [{ id: "v1", factorType: "totp", status: "verified" }] });
+
+  async function withPending() {
+    const env = memoryRecoveryStore({ now: T0 });
+    await env.store.schedule({ userId: USER.id, cancelTokenHash: "h".repeat(64), ipAddress: null, device: null });
+    return env;
+  }
+
+  it("cancels it on a sign-in with the authenticator, with an audit reason and an email", async () => {
+    const { port } = verified();
+    const { store, rows } = await withPending();
+    expect(await verifyTotpCode(port, { rawCode: "123456", rateLimit: allow, failures: open, recovery: store })).toEqual({
+      outcome: "verified",
+      enrolled: false,
+    });
+    expect(rows[0]?.status).toBe("cancelled");
+    expect(port.audit).toHaveBeenCalledWith({ action: "mfa_recovery_cancelled", userId: USER.id, metadata: { reason: "totp_verified" } });
+    expect(port.securityAlert).toHaveBeenCalledWith({ kind: "recovery_cancelled", ...ALERT_TO });
+  });
+
+  it("leaves it alone on a wrong code", async () => {
+    const { port } = verified();
+    const { store, rows } = await withPending();
+    await verifyTotpCode(port, { rawCode: "000000", rateLimit: allow, failures: failureGuard(), recovery: store });
+    expect(rows[0]?.status).toBe("pending");
+  });
+
+  it("says nothing when no recovery was pending", async () => {
+    const { port } = verified();
+    const { store } = memoryRecoveryStore({ now: T0 });
+    await verifyTotpCode(port, { rawCode: "123456", rateLimit: allow, failures: open, recovery: store });
+    expect(port.securityAlert).not.toHaveBeenCalled();
+    expect(port.audit).not.toHaveBeenCalledWith(expect.objectContaining({ action: "mfa_recovery_cancelled" }));
+  });
+
+  it("still signs the person in when the recovery store is down", async () => {
+    const { port } = verified();
+    const recovery = { cancelPending: vi.fn(async () => Promise.reject(new Error("db down"))) };
+    expect(await verifyTotpCode(port, { rawCode: "123456", rateLimit: allow, failures: open, recovery })).toEqual({
+      outcome: "verified",
+      enrolled: false,
+    });
+  });
+
+  it("cancels it when a backup code is redeemed", async () => {
+    const { port } = verified();
+    const { store: recovery, rows } = await withPending();
+    const PEPPER = "p".repeat(32);
+    const store: BackupCodeStore = {
+      replaceAll: vi.fn(async () => {}),
+      redeem: vi.fn(async (_userId: string, hash: string) => hash === hashBackupCode(USER.id, "ABCDEFGHJK", PEPPER)),
+      remaining: vi.fn(async () => 9),
+    };
+    expect(await redeemBackupCode({ port, store, pepper: PEPPER, recovery }, { rawCode: "ABCDE-FGHJK", rateLimit: allow })).toEqual({
+      outcome: "recovered",
+    });
+    expect(rows[0]?.status).toBe("cancelled");
+    expect(port.audit).toHaveBeenCalledWith({ action: "mfa_recovery_cancelled", userId: USER.id, metadata: { reason: "backup_code" } });
+  });
+});

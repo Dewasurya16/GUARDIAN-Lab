@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ auth: vi.fn(), get: vi.fn(), reset: vi.fn(), audit: vi.fn(), alert: vi.fn(), readOnly: { value: false } }));
+const mocks = vi.hoisted(() => ({ auth: vi.fn(), get: vi.fn(), reset: vi.fn(), audit: vi.fn(), alert: vi.fn(), cancelPending: vi.fn(), readOnly: { value: false } }));
+vi.mock("@/features/auth-mfa/supabase-recovery-store", () => ({ createSupabaseRecoveryStore: () => ({ cancelPending: mocks.cancelPending }) }));
 vi.mock("@/lib/email/security-alert", () => ({ sendSecurityAlertEmail: mocks.alert }));
 vi.mock("@/lib/auth/session", () => ({ getCurrentAnalystSession: mocks.auth }));
 vi.mock("@/features/soc-workspace/repository", () => ({ getSocWorkspaceRepository: () => ({ appendAuditLog: mocks.audit }) }));
@@ -9,6 +10,7 @@ vi.mock("@/features/users/repository", () => ({
 }));
 vi.mock("@/lib/logger", () => ({ createChildLogger: () => ({ warn: vi.fn(), error: vi.fn() }) }));
 const { DELETE } = await import("@/app/api/admin/users/[id]/mfa/route");
+const { adminMfaResetRateLimiter } = await import("@/lib/auth/shared-rate-limiter");
 
 const ADMIN = "00000000-0000-4000-8000-000000000002";
 const TARGET = "00000000-0000-4000-8000-000000000003";
@@ -22,15 +24,32 @@ const call = (id = TARGET) =>
   DELETE(new Request(`http://localhost/api/admin/users/${id}/mfa`, { method: "DELETE" }), { params: Promise.resolve({ id }) });
 
 beforeEach(() => {
+  adminMfaResetRateLimiter.reset();
   mocks.auth.mockReset().mockResolvedValue(asAdmin);
   mocks.get.mockReset().mockResolvedValue(target);
   mocks.reset.mockReset().mockResolvedValue(1);
   mocks.audit.mockReset().mockResolvedValue({});
   mocks.alert.mockReset().mockResolvedValue(undefined);
+  mocks.cancelPending.mockReset().mockResolvedValue(false);
   mocks.readOnly.value = false;
 });
 
 describe("DELETE /api/admin/users/[id]/mfa", () => {
+  it("cancels a pending email recovery of the user and records why", async () => {
+    mocks.cancelPending.mockResolvedValue(true);
+    expect((await call()).status).toBe(200);
+    expect(mocks.cancelPending).toHaveBeenCalledWith(TARGET);
+    expect(mocks.audit).toHaveBeenCalledWith(
+      expect.objectContaining({ actorId: ADMIN, action: "mfa_recovery_cancelled", resourceId: TARGET, metadata: { reason: "admin_reset" } }),
+    );
+  });
+
+  it("finishes the reset even when the pending recovery could not be cancelled", async () => {
+    mocks.cancelPending.mockRejectedValue(new Error("db down"));
+    expect((await call()).status).toBe(200);
+    expect(mocks.audit).not.toHaveBeenCalledWith(expect.objectContaining({ action: "mfa_recovery_cancelled" }));
+  });
+
   it("removes the user's authenticators and records who did it", async () => {
     const response = await call();
     expect(response.status).toBe(200);
@@ -60,10 +79,12 @@ describe("DELETE /api/admin/users/[id]/mfa", () => {
     expect(mocks.reset).not.toHaveBeenCalled();
   });
 
-  it("refuses an admin resetting their own authenticator: that path is email recovery", async () => {
+  it("refuses an admin resetting their own authenticator: they use a backup code or another admin", async () => {
     const response = await call(ADMIN);
     expect(response.status).toBe(409);
-    expect((await response.json()).error.code).toBe("SELF_RESET");
+    const body = await response.json();
+    expect(body.error.code).toBe("SELF_RESET");
+    expect(body.error.message).toContain("kode cadangan");
     expect(mocks.reset).not.toHaveBeenCalled();
   });
 

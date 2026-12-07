@@ -2,6 +2,7 @@ import { z } from "zod";
 import { redeemBackupCode } from "@/features/auth-mfa/mfa-service";
 import { redeemBackupCodeResponse } from "@/features/auth-mfa/mfa-responses";
 import { createSupabaseMfaPort } from "@/features/auth-mfa/supabase-mfa-port";
+import { createSupabaseRecoveryStore } from "@/features/auth-mfa/supabase-recovery-store";
 import { mfaBackupRedeemRateLimiter } from "@/lib/auth/shared-rate-limiter";
 import { createBackupCodeDeps } from "../../backup-deps";
 import { mfaError, mfaFailure, mfaJson, openMfaRequest, readJson } from "../../http";
@@ -22,7 +23,7 @@ export async function POST(request: Request) {
   try {
     const port = await createSupabaseMfaPort(context);
     const result = await redeemBackupCode(
-      { port, ...createBackupCodeDeps() },
+      { port, ...createBackupCodeDeps(), recovery: createSupabaseRecoveryStore() },
       { rawCode: parsed.data.code, rateLimit: (userId) => mfaBackupRedeemRateLimiter.check(userId) },
     );
     if (result.outcome === "recovered") context.logger.info("Authenticator removed with a backup code");

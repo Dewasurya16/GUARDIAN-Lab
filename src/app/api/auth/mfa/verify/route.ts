@@ -2,6 +2,7 @@ import { z } from "zod";
 import { verifyTotpCode } from "@/features/auth-mfa/mfa-service";
 import { verifyTotpResponse } from "@/features/auth-mfa/mfa-responses";
 import { createSupabaseMfaPort } from "@/features/auth-mfa/supabase-mfa-port";
+import { createSupabaseRecoveryStore } from "@/features/auth-mfa/supabase-recovery-store";
 import { createTotpFailureGuard } from "@/features/auth-mfa/totp-failure-guard";
 import { mfaVerifyRateLimiter } from "@/lib/auth/shared-rate-limiter";
 import { optionalBackupCodeDeps } from "../backup-deps";
@@ -33,6 +34,7 @@ export async function POST(request: Request) {
       backupCodes: parsed.data.factorId
         ? optionalBackupCodeDeps((reason) => context.logger.warn({ reason }, "Backup codes unavailable; enrolment continues without them"))
         : undefined,
+      recovery: parsed.data.factorId ? undefined : createSupabaseRecoveryStore(),
     });
     return mfaJson(verifyTotpResponse(result), context.requestId);
   } catch (error) {
