@@ -1,6 +1,12 @@
 # Runbook: Admin Terkunci dari Authenticator (Jalan Darurat)
 
-Dipakai hanya bila **tidak ada admin lain** yang bisa menekan **Reset Authenticator** di `/dashboard/users`, dan admin yang terkunci juga tidak bisa memakai pemulihan lewat email (HP dan kotak masuk sama-sama hilang).
+Dipakai hanya bila **tidak ada admin lain** yang bisa menekan **Reset Authenticator** di `/dashboard/users`, dan admin yang terkunci juga **tidak punya kode cadangan** yang tersisa.
+
+Akun admin sengaja tidak bisa dipulihkan lewat email: siapa pun yang membobol kotak masuk admin akan langsung mendapat hak admin. Urutan jalan keluar untuk admin yang kehilangan HP:
+
+1. Kode cadangan miliknya sendiri, di halaman kode, tombol **Pakai kode cadangan**.
+2. Admin lain menekan **Reset Authenticator** di `/dashboard/users`.
+3. Runbook ini.
 
 ## Sebelum mulai
 
@@ -13,7 +19,9 @@ Dipakai hanya bila **tidak ada admin lain** yang bisa menekan **Reset Authentica
 2. Cari user berdasarkan email, buka detailnya.
 3. Di bagian **Multi-Factor Authentication**, hapus faktor TOTP-nya.
    Supabase mengakhiri semua sesi user itu saat faktor terverifikasi dihapus.
-4. Minta user masuk lagi. Aplikasi langsung membuka halaman **Hubungkan Aplikasi Authenticator**.
+4. Minta user masuk lagi. Aplikasi langsung membuka halaman **Hubungkan Aplikasi Authenticator**, lalu menampilkan 10 kode cadangan baru. Minta ia menyimpannya kali ini.
+5. Bila user itu analis (bukan admin) dan masih punya permintaan pemulihan email yang menunggu, batalkan di SQL Editor agar tidak selesai belakangan:
+   `UPDATE public.auth_mfa_recovery_requests SET status = 'cancelled', resolved_at = NOW() WHERE user_id = '<uuid user>' AND status = 'pending';`
 
 ## Sesudahnya
 

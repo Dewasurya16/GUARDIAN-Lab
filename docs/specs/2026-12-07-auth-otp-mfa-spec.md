@@ -11,7 +11,7 @@ Keputusan pengguna (2026-12-07): OTP dipakai untuk **2FA saat login** dan **veri
 - **Pengguna yang kehilangan HP** memulihkan akses lewat kode email, lalu mendaftarkan ulang TOTP.
 - **Admin SOC** dapat membaca setiap peristiwa OTP di log audit untuk kebutuhan forensik.
 
-Di luar cakupan: SMS OTP (lihat Q3), WebAuthn/passkey, "ingat perangkat ini selama 30 hari", dan kode cadangan sekali pakai.
+Di luar cakupan: SMS OTP (lihat Q3), WebAuthn/passkey, dan "ingat perangkat ini selama 30 hari". Kode cadangan sekali pakai semula di luar cakupan; sekarang dibahas di `2026-12-07-auth-mfa-hardening-spec.md`.
 
 ## 2. Keputusan Arsitektur
 
