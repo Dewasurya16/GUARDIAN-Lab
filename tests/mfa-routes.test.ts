@@ -176,7 +176,7 @@ describe("MFA recovery routes", () => {
 describe("moving the authenticator to a new phone", () => {
   beforeEach(() => {
     factors = [{ id: "old", factorType: "totp", status: "verified" }];
-    vi.mocked(port.getAssurance).mockResolvedValue({ currentLevel: "aal2", nextLevel: "aal2" });
+    vi.mocked(port.getAssurance).mockResolvedValue({ currentLevel: "aal2", nextLevel: "aal2", totpVerifiedAt: new Date() });
   });
 
   it("starts with a new QR, then swaps the phones after the new code and tells the browser to sign in again", async () => {

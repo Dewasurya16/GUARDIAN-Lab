@@ -1,5 +1,6 @@
 import { normalizeOtpInput, type OtpVerification } from "@/features/auth-otp/otp-code";
 import { issueOtp, verifyOtp, type OtpDeps } from "@/features/auth-otp/service";
+import { isStepUpFresh } from "@/lib/auth/assurance";
 import type { AnalystRole } from "@/lib/db/database.types";
 import type { SecurityAlertKind } from "@/lib/email/security-alert";
 import { toQrImageSrc } from "./mfa-state";
@@ -30,7 +31,7 @@ export type MfaAuditAction =
 export interface MfaPort {
   /** The signed-in, active analyst, or null. */
   getUser(): Promise<MfaUser | null>;
-  getAssurance(): Promise<{ currentLevel: string | null; nextLevel: string | null }>;
+  getAssurance(): Promise<{ currentLevel: string | null; nextLevel: string | null; totpVerifiedAt?: Date | null }>;
   /** Every factor of the signed-in user, verified or not. */
   listFactors(): Promise<MfaFactor[]>;
   enrollTotp(input: { friendlyName: string; issuer: string }): Promise<{ factorId: string; qrCode: string; secret: string }>;
@@ -116,7 +117,8 @@ export async function startTotpReplacement(port: MfaPort, now: Date): Promise<St
   if (!user) return { ok: false, reason: "no_session" };
   const factors = totpFactors(await port.listFactors());
   if (!factors.some((factor) => factor.status === "verified")) return { ok: false, reason: "not_enrolled" };
-  if ((await port.getAssurance()).currentLevel !== "aal2") return { ok: false, reason: "step_up_required" };
+  const assurance = await port.getAssurance();
+  if (assurance.currentLevel !== "aal2" || !isStepUpFresh(assurance.totpVerifiedAt, now)) return { ok: false, reason: "step_up_required" };
   return enrollFresh(port, user.id, factors, now);
 }
 

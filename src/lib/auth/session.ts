@@ -41,6 +41,11 @@ export interface AnalystSession {
   role: AnalystRole;
   isActive: true;
   isSimulation: boolean;
+  /**
+   * When this session last passed an authenticator check. Left out of simulation sessions, which have no
+   * authenticator; a real session without it counts as stale, so step-up fails closed.
+   */
+  mfaVerifiedAt?: Date | null;
 }
 
 export type AnalystSessionCheck =
@@ -99,6 +104,7 @@ export async function getCurrentAnalystSession(): Promise<AnalystSessionCheck> {
         role: profile.role,
         isActive: true,
         isSimulation: false,
+        mfaVerifiedAt: levels.totpVerifiedAt,
       },
     };
   }

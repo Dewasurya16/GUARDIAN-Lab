@@ -18,7 +18,7 @@ type RouteContext = { params: Promise<{ id: string }> };
 
 /** Sends the user a link to set a new password. The admin never sees or chooses the password. */
 export async function POST(request: Request, context: RouteContext) {
-  const guard = await guardAdminRequest(request, { write: true });
+  const guard = await guardAdminRequest(request, { write: true, stepUp: true });
   if (guard.error) return guard.error;
   const { requestId, session } = guard;
 

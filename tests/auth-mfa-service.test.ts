@@ -35,10 +35,11 @@ function fakePort(options: { factors?: MfaFactor[]; user?: typeof USER | null; v
   let seq = 0;
   const level = () => (factors.some((f) => f.status === "verified") ? "aal2" : "aal1");
   let current: "aal1" | "aal2" = "aal1";
+  let totpVerifiedAt: Date | null = null;
 
   const port: MfaPort = {
     getUser: vi.fn(async () => (options.user === undefined ? USER : options.user)),
-    getAssurance: vi.fn(async () => ({ currentLevel: current, nextLevel: level() })),
+    getAssurance: vi.fn(async () => ({ currentLevel: current, nextLevel: level(), totpVerifiedAt })),
     listFactors: vi.fn(async () => factors.map((f) => ({ ...f }))),
     enrollTotp: vi.fn(async () => {
       const id = `f${++seq}`;
@@ -50,6 +51,7 @@ function fakePort(options: { factors?: MfaFactor[]; user?: typeof USER | null; v
       const factor = factors.find((f) => f.id === factorId)!;
       factor.status = "verified";
       current = "aal2";
+      totpVerifiedAt = T0;
       return true;
     }),
     adminDeleteFactor: vi.fn(async (_userId: string, factorId: string) => {
@@ -289,6 +291,13 @@ describe("replacing the authenticator with a new phone", () => {
   it("only starts from a session that has already passed the code step", async () => {
     const { port } = fakePort({ factors: [{ id: "old", factorType: "totp", status: "verified" }] });
     expect(await startTotpReplacement(port, T0)).toEqual({ ok: false, reason: "step_up_required" });
+    expect(port.enrollTotp).not.toHaveBeenCalled();
+  });
+
+  it("asks for a fresh code when the last one is more than five minutes old", async () => {
+    const { port } = await signedInAtAal2();
+    const sixMinutesLater = new Date(T0.getTime() + 6 * 60_000);
+    expect(await startTotpReplacement(port, sixMinutesLater)).toEqual({ ok: false, reason: "step_up_required" });
     expect(port.enrollTotp).not.toHaveBeenCalled();
   });
 

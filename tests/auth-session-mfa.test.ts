@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { assuranceLevels, readAalClaim } from "@/lib/auth/assurance";
+import { STEP_UP_MAX_AGE_SECONDS, assuranceLevels, isStepUpFresh, readAalClaim, readTotpVerifiedAt } from "@/lib/auth/assurance";
 import { fakeAccessToken } from "./helpers/fake-jwt";
 
 const mocks = vi.hoisted(() => ({ getSession: vi.fn(), getUser: vi.fn(), profile: vi.fn() }));
@@ -15,8 +15,8 @@ import { INACTIVE_ACCOUNT_MESSAGE, getCurrentAnalystSession } from "@/lib/auth/s
 const verified = [{ id: "f1", status: "verified", factor_type: "totp" }];
 const activeProfile = { data: { email: "a@instansi.go.id", full_name: "Analis", role: "soc_analyst", is_active: true }, error: null, status: 200 };
 
-function signedIn(aal: string | undefined, factors: unknown[]) {
-  const token = fakeAccessToken(aal ? { sub: "user-1", aal } : { sub: "user-1" });
+function signedIn(aal: string | undefined, factors: unknown[], extra: Record<string, unknown> = {}) {
+  const token = fakeAccessToken(aal ? { sub: "user-1", aal, ...extra } : { sub: "user-1", ...extra });
   mocks.getSession.mockResolvedValue({ data: { session: { access_token: token } }, error: null });
   mocks.getUser.mockResolvedValue({ data: { user: { id: "user-1", email: "a@instansi.go.id", factors } }, error: null });
   return token;
@@ -41,9 +41,47 @@ describe("readAalClaim", () => {
 describe("assuranceLevels", () => {
   it("raises the next level only for verified factors", () => {
     const aal1 = fakeAccessToken({ aal: "aal1" });
-    expect(assuranceLevels(aal1, verified)).toEqual({ currentLevel: "aal1", nextLevel: "aal2" });
-    expect(assuranceLevels(aal1, [{ status: "unverified" }])).toEqual({ currentLevel: "aal1", nextLevel: "aal1" });
-    expect(assuranceLevels(aal1, undefined)).toEqual({ currentLevel: "aal1", nextLevel: "aal1" });
+    expect(assuranceLevels(aal1, verified)).toEqual({ currentLevel: "aal1", nextLevel: "aal2", totpVerifiedAt: null });
+    expect(assuranceLevels(aal1, [{ status: "unverified" }])).toEqual({ currentLevel: "aal1", nextLevel: "aal1", totpVerifiedAt: null });
+    expect(assuranceLevels(aal1, undefined)).toEqual({ currentLevel: "aal1", nextLevel: "aal1", totpVerifiedAt: null });
+  });
+});
+
+describe("readTotpVerifiedAt", () => {
+  it("takes the newest totp entry from the amr claim", () => {
+    const token = fakeAccessToken({
+      amr: [
+        { method: "totp", timestamp: 1_796_664_850 },
+        { method: "password", timestamp: 1_796_664_900 },
+        { method: "totp", timestamp: 1_796_664_873 },
+      ],
+    });
+    expect(readTotpVerifiedAt(token)).toEqual(new Date(1_796_664_873_000));
+  });
+
+  it("is null for a password-only session and for anything malformed", () => {
+    expect(readTotpVerifiedAt(fakeAccessToken({ amr: [{ method: "password", timestamp: 1 }] }))).toBeNull();
+    expect(readTotpVerifiedAt(fakeAccessToken({}))).toBeNull();
+    expect(readTotpVerifiedAt(fakeAccessToken({ amr: "totp" }))).toBeNull();
+    expect(readTotpVerifiedAt(fakeAccessToken({ amr: [{ method: "totp", timestamp: "now" }] }))).toBeNull();
+    expect(readTotpVerifiedAt("not-a-jwt")).toBeNull();
+  });
+});
+
+describe("isStepUpFresh", () => {
+  const now = new Date("2026-12-08T10:00:00Z");
+  const ago = (seconds: number) => new Date(now.getTime() - seconds * 1_000);
+
+  it("accepts a code entered within the window and refuses one just past it", () => {
+    expect(isStepUpFresh(ago(STEP_UP_MAX_AGE_SECONDS - 1), now)).toBe(true);
+    expect(isStepUpFresh(ago(STEP_UP_MAX_AGE_SECONDS + 1), now)).toBe(false);
+  });
+
+  it("fails closed without a time, and tolerates only a small clock skew into the future", () => {
+    expect(isStepUpFresh(null, now)).toBe(false);
+    expect(isStepUpFresh(undefined, now)).toBe(false);
+    expect(isStepUpFresh(ago(-30), now)).toBe(true);
+    expect(isStepUpFresh(ago(-600), now)).toBe(false);
   });
 });
 
@@ -51,6 +89,11 @@ describe("getCurrentAnalystSession with two-step verification", () => {
   it("lets an aal2 session in", async () => {
     signedIn("aal2", verified);
     expect(await getCurrentAnalystSession()).toMatchObject({ status: "authenticated", session: { userId: "user-1" } });
+  });
+
+  it("carries the time of the last authenticator check, for step-up", async () => {
+    signedIn("aal2", verified, { amr: [{ method: "totp", timestamp: 1_796_664_873 }] });
+    expect(await getCurrentAnalystSession()).toMatchObject({ session: { mfaVerifiedAt: new Date(1_796_664_873_000) } });
   });
 
   it("holds an aal1 session with an authenticator at the code step", async () => {

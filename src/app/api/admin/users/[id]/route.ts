@@ -13,7 +13,7 @@ const IdSchema = z.string().uuid();
 type RouteContext = { params: Promise<{ id: string }> };
 
 export async function PATCH(request: Request, context: RouteContext) {
-  const guard = await guardAdminRequest(request, { write: true });
+  const guard = await guardAdminRequest(request, { write: true, stepUp: true });
   if (guard.error) return guard.error;
   const { requestId, session } = guard;
 

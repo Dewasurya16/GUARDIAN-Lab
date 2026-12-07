@@ -25,7 +25,7 @@ const OTHER = "00000000-0000-4000-8000-000000000003";
 
 const session = (userId: string, role: "soc_analyst" | "admin") => ({
   status: "authenticated",
-  session: { userId, email: `${role}@instansi.go.id`, fullName: role, role, isActive: true, isSimulation: false },
+  session: { userId, email: `${role}@instansi.go.id`, fullName: role, role, isActive: true, isSimulation: false, mfaVerifiedAt: new Date() },
 });
 
 const user = (id: string, role: "soc_analyst" | "admin", isActive = true) => ({
@@ -158,6 +158,15 @@ describe("/api/admin/users", () => {
     const response = await usersRoute.GET(new Request("http://localhost/api/admin/users"));
     expect(response.status).toBe(200);
     expect((await response.json()).data).toMatchObject({ selfId: ADMIN, readOnly: false });
+  });
+
+  it("asks for a fresh authenticator code before changing a user", async () => {
+    const stale = session(ADMIN, "admin");
+    mocks.auth.mockResolvedValue({ ...stale, session: { ...stale.session, mfaVerifiedAt: new Date(Date.now() - 10 * 60_000) } });
+    const response = await patch(ANALYST, { role: "admin" });
+    expect(response.status).toBe(403);
+    expect((await response.json()).error.code).toBe("MFA_STEP_UP_REQUIRED");
+    expect(repo.update).not.toHaveBeenCalled();
   });
 
   it("applies a role change and refuses self-lockout", async () => {

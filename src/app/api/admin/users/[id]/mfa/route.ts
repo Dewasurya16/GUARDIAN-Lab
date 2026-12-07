@@ -18,7 +18,7 @@ type RouteContext = { params: Promise<{ id: string }> };
  * session of that user, and the next login asks for a new authenticator.
  */
 export async function DELETE(request: Request, context: RouteContext) {
-  const guard = await guardAdminRequest(request, { write: true });
+  const guard = await guardAdminRequest(request, { write: true, stepUp: true });
   if (guard.error) return guard.error;
   const { requestId, session } = guard;
 

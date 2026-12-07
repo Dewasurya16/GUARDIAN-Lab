@@ -12,7 +12,10 @@ const { DELETE } = await import("@/app/api/admin/users/[id]/mfa/route");
 
 const ADMIN = "00000000-0000-4000-8000-000000000002";
 const TARGET = "00000000-0000-4000-8000-000000000003";
-const asAdmin = { status: "authenticated", session: { userId: ADMIN, email: "admin@instansi.go.id", fullName: "Admin", role: "admin", isActive: true, isSimulation: false } };
+const asAdmin = {
+  status: "authenticated",
+  session: { userId: ADMIN, email: "admin@instansi.go.id", fullName: "Admin", role: "admin", isActive: true, isSimulation: false, mfaVerifiedAt: new Date() },
+};
 const target = { id: TARGET, email: "analis@instansi.go.id", fullName: "Analis", department: "SOC", role: "soc_analyst", isActive: true, createdAt: "2026-12-01T00:00:00Z" };
 
 const call = (id = TARGET) =>
@@ -36,6 +39,17 @@ describe("DELETE /api/admin/users/[id]/mfa", () => {
     expect(mocks.audit).toHaveBeenCalledWith(
       expect.objectContaining({ actorId: ADMIN, action: "mfa_unenrolled", resourceId: TARGET, metadata: { reason: "admin_reset", removed: 1 } }),
     );
+  });
+
+  it("asks for a fresh authenticator code when the last one is older than five minutes", async () => {
+    mocks.auth.mockResolvedValue({ ...asAdmin, session: { ...asAdmin.session, mfaVerifiedAt: new Date(Date.now() - 6 * 60_000) } });
+    const response = await call();
+    expect(response.status).toBe(403);
+    expect((await response.json()).error.code).toBe("MFA_STEP_UP_REQUIRED");
+    expect(mocks.reset).not.toHaveBeenCalled();
+
+    mocks.auth.mockResolvedValue({ ...asAdmin, session: { ...asAdmin.session, mfaVerifiedAt: undefined } });
+    expect((await call()).status).toBe(403);
   });
 
   it("refuses analysts and sessions still at the code step", async () => {
