@@ -89,14 +89,14 @@ describe("evidence-grounded identity AI",()=>{
   });
   it("uses only the local model when sending personal data abroad is not approved",async()=>{
     vi.stubEnv("IDENTITY_AI_CLOUD_TRANSFER_APPROVED","");
-    const synthesize=vi.fn(async()=>structuredClone(profile));
+    const synthesize=vi.fn(async(_target:ModelTarget)=>structuredClone(profile));
     const ai=await profileIdentityWithAi(report(),{config,fetchImpl:unavailable,synthesize});
     expect(synthesize.mock.calls.map(c=>c[0].provider)).toEqual(["ollama"]);expect(ai.provider).toBe("ollama");
     vi.unstubAllEnvs();
   });
   it("tries Groq first once IDENTITY_AI_CLOUD_TRANSFER_APPROVED=true",async()=>{
     vi.stubEnv("IDENTITY_AI_CLOUD_TRANSFER_APPROVED","true");
-    const synthesize=vi.fn(async()=>structuredClone(profile));
+    const synthesize=vi.fn(async(_target:ModelTarget)=>structuredClone(profile));
     const ai=await profileIdentityWithAi(report(),{config,fetchImpl:unavailable,synthesize});
     expect(synthesize.mock.calls.map(c=>c[0].provider)).toEqual(["groq"]);expect(ai.provider).toBe("groq");
     vi.unstubAllEnvs();

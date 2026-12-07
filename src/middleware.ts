@@ -4,11 +4,26 @@ import {
   resolveMiddlewareAccess,
 } from "@/lib/auth/middleware-guard";
 import { isSupabaseConfigured } from "@/lib/db/connection-mode";
+import { checkRequestBodyHeaders } from "@/lib/http/body-limits";
 import { buildContentSecurityPolicy, createNonce } from "@/lib/http/csp";
 import { publicOrigin } from "@/lib/http/same-origin";
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  // Oversized or unmeasurable bodies are refused before a route handler reads them (review finding T6).
+  const bodyIssue = checkRequestBodyHeaders({
+    method: request.method,
+    pathname,
+    contentLength: request.headers.get("content-length"),
+    transferEncoding: request.headers.get("transfer-encoding"),
+  });
+  if (bodyIssue) {
+    return NextResponse.json(
+      { error: { code: bodyIssue.code, message: bodyIssue.message } },
+      { status: bodyIssue.status, headers: { "Cache-Control": "no-store" } },
+    );
+  }
 
   if (pathname === "/dashboard" || pathname.startsWith("/dashboard/")) {
     const decision = resolveMiddlewareAccess({

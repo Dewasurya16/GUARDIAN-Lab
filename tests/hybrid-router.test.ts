@@ -205,7 +205,7 @@ describe("Data Classification & RFC1918 Guard (src/lib/ai/hybrid-router.ts)", ()
     expect(escalated.primary.provider).toBe("ollama");
     expect(escalated.fallback).toBeNull();
 
-    const invokeTarget = vi.fn(async () => {
+    const invokeTarget = vi.fn(async (_target: { provider: string }) => {
       throw new Error("connect ECONNREFUSED 127.0.0.1:11434");
     });
 
