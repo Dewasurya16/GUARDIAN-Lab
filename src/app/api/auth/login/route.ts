@@ -10,6 +10,9 @@ import { isSimulationModeAllowed, isSupabaseConfigured } from "@/lib/db/connecti
 import { createSupabaseServerClient } from "@/lib/db/supabase-server";
 import { createChildLogger } from "@/lib/logger";
 import { classifyLoginError } from "@/lib/auth/login-error";
+import { assuranceLevels, mfaGateReason } from "@/lib/auth/assurance";
+
+const NEXT_STEP = { mfa_required: "verify_mfa", mfa_enrollment_required: "enroll_mfa" } as const;
 
 export const runtime = "nodejs";
 
@@ -140,11 +143,14 @@ export async function POST(request: Request) {
       );
     }
 
+    // Both come straight from the sign-in response, so they are the auth server's current answer.
+    const gate = mfaGateReason(assuranceLevels(authData.session?.access_token ?? "", authData.user.factors));
     return NextResponse.json(
       {
         ok: true,
         mode: "supabase",
         role: profile.role,
+        nextStep: gate ? NEXT_STEP[gate] : "dashboard",
         requestId,
       },
       { status: 200, headers: { "Cache-Control":"no-store" } },

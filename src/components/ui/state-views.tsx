@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import React, { type ReactNode } from "react";
 import { Gyro3DSpinner, Holo3DCubeLoader } from "@/components/ui/loader-3d";
 
 export function ButtonSpinner({ className = "h-4 w-4" }: { className?: string }) {

@@ -1476,3 +1476,15 @@ html[data-theme="dark"] .soc-rail-tooltip {
     stroke-dashoffset: 0;
   }
 }
+
+/* Caret drawn in the active code box: the real input sits on top, transparent. */
+@keyframes otp-caret-blink {
+  0%, 45% { opacity: 1; }
+  55%, 100% { opacity: 0; }
+}
+.otp-caret {
+  animation: otp-caret-blink 1s step-end infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .otp-caret { animation: none; }
+}

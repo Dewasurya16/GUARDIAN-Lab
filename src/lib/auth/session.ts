@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
-import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import type { VerifiedActor } from "@/features/soc-workspace/types";
+import { loadVerifiedSession, mfaGateReason, type MfaGateReason } from "@/lib/auth/assurance";
 import {
   AnalystRoleSchema,
   LoginRequestSchema,
@@ -49,8 +49,10 @@ export type AnalystSessionCheck =
   /**
    * `reason: "unavailable"`: Supabase could not be reached (network), so the session was not checked at all.
    * Callers that only test the status keep treating it as logged out; API routes can answer "try again".
+   * `reason: "mfa_required" | "mfa_enrollment_required"`: the password was right but the authenticator step
+   * is not done. Modelled as unauthenticated on purpose, so every route that checks the status refuses it.
    */
-  | { status: "unauthenticated"; reason?: "unavailable" };
+  | { status: "unauthenticated"; reason?: "unavailable" | MfaGateReason };
 
 export const INACTIVE_ACCOUNT_MESSAGE =
   "Akun Anda berstatus nonaktif atau belum terdaftar sebagai analis SOC. Silakan hubungi Admin SOC instansi untuk aktivasi.";
@@ -63,18 +65,10 @@ export const INACTIVE_ACCOUNT_MESSAGE =
 export async function getCurrentAnalystSession(): Promise<AnalystSessionCheck> {
   if (isSupabaseConfigured()) {
     const supabase = await createSupabaseServerClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-
-    // A network failure (after the transport's retries) says nothing about the session itself.
-    if (authError && isAuthRetryableFetchError(authError)) {
-      return { status: "unauthenticated", reason: "unavailable" };
-    }
-    if (authError || !user) {
-      return { status: "unauthenticated" };
-    }
+    const verified = await loadVerifiedSession(supabase.auth);
+    if (verified.kind === "unavailable") return { status: "unauthenticated", reason: "unavailable" };
+    if (verified.kind === "signed_out") return { status: "unauthenticated" };
+    const { user, levels } = verified;
 
     const { data: profile, error: profileError, status: profileStatus } = await supabase
       .from("user_profiles")
@@ -92,6 +86,9 @@ export async function getCurrentAnalystSession(): Promise<AnalystSessionCheck> {
         message: INACTIVE_ACCOUNT_MESSAGE,
       };
     }
+
+    const gate = mfaGateReason(levels);
+    if (gate) return { status: "unauthenticated", reason: gate };
 
     return {
       status: "authenticated",

@@ -85,4 +85,4 @@ export const scriptGenerationRateLimiter = new SlidingWindowRateLimiter(10, 60_0
 export const osHardeningAuditRateLimiter = new SlidingWindowRateLimiter(20, 60_000);
 export const qrInspectRateLimiter = new SlidingWindowRateLimiter(10, 60_000);
 export const localHostScanRateLimiter = new SlidingWindowRateLimiter(3, 60_000);
-export const authRegisterRateLimiter = new SlidingWindowRateLimiter(5, 10 * 60_000);
+// Auth limiters (register, email codes, TOTP, recovery) live in @/lib/auth/shared-rate-limiter: shared across instances.

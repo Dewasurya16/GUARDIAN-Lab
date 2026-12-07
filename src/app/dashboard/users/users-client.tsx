@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ButtonSpinner, EmptyStatePanel, ErrorStatePanel, LoadingSkeletonRows } from "@/components/ui/state-views";
-import type { ManagedUser, UserChange } from "@/features/users/rules";
+import { needsBackupAdmin, type ManagedUser, type UserChange } from "@/features/users/rules";
 
 interface UsersPayload {
   users: ManagedUser[];
@@ -12,7 +12,7 @@ interface UsersPayload {
 }
 
 type RowStatus = { tone: "ok" | "error"; text: string };
-type Busy = { id: string; action: "role" | "status" | "reset" } | null;
+type Busy = { id: string; action: "role" | "status" | "reset" | "mfa" } | null;
 
 const ROLE_LABEL = { soc_analyst: "Analis SOC", admin: "Admin SOC" } as const;
 const DATE = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" });
@@ -31,6 +31,8 @@ export function UsersClient() {
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState<Busy>(null);
   const [rowStatus, setRowStatus] = useState<Record<string, RowStatus | undefined>>({});
+  const [mfaTarget, setMfaTarget] = useState<ManagedUser | null>(null);
+  const mfaDialogRef = useRef<HTMLDialogElement | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -101,6 +103,30 @@ export function UsersClient() {
     }
   }
 
+  function askMfaReset(user: ManagedUser) {
+    setMfaTarget(user);
+    mfaDialogRef.current?.showModal();
+  }
+
+  async function resetAuthenticator(user: ManagedUser) {
+    mfaDialogRef.current?.close();
+    setBusy({ id: user.id, action: "mfa" });
+    setRowStatus((current) => ({ ...current, [user.id]: undefined }));
+    try {
+      const response = await fetch(`/api/admin/users/${user.id}/mfa`, { method: "DELETE" });
+      const body = await readJson<{ removed: number }>(response);
+      if (!response.ok) throw new Error(body.error?.message ?? "Authenticator belum bisa direset.");
+      const text = body.data?.removed
+        ? "Authenticator dihapus dan semua sesinya diakhiri. Saat masuk lagi, user memindai kode QR baru."
+        : "User ini belum memasang authenticator, jadi tidak ada yang dihapus.";
+      setRowStatus((current) => ({ ...current, [user.id]: { tone: "ok", text } }));
+    } catch (err) {
+      setRowStatus((current) => ({ ...current, [user.id]: { tone: "error", text: err instanceof Error ? err.message : "Authenticator belum bisa direset." } }));
+    } finally {
+      setBusy(null);
+    }
+  }
+
   const readOnly = payload?.readOnly ?? false;
 
   return (
@@ -112,6 +138,19 @@ export function UsersClient() {
           Atur peran dan status akun analis, kirim tautan atur ulang kata sandi, dan buka riwayat scan atau log audit tiap user. Setiap perubahan tercatat di log audit.
         </p>
       </div>
+
+      {payload && !payload.readOnly && needsBackupAdmin(payload.users) ? (
+        <div
+          role="note"
+          className="rounded-lg border border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] px-4 py-3 text-sm text-[var(--status-warn-text)] [text-wrap:pretty]"
+        >
+          <p className="font-semibold">Baru ada satu admin aktif.</p>
+          <p className="mt-0.5">
+            Jika HP dan email admin itu sama-sama hilang, tidak ada yang bisa menekan Reset Authenticator untuknya. Jadikan
+            satu analis tepercaya sebagai admin kedua, dan pastikan ia sudah memasang authenticator.
+          </p>
+        </div>
+      ) : null}
 
       {payload ? (
         <dl className="grid grid-cols-3 gap-3">
@@ -211,6 +250,16 @@ export function UsersClient() {
                       {rowBusy === "reset" ? <ButtonSpinner /> : null}
                       Kirim Reset Sandi
                     </button>
+                    <button
+                      type="button"
+                      className={ACTION_BUTTON}
+                      disabled={readOnly || isSelf || busy !== null}
+                      title={isSelf ? "Untuk akun sendiri, pakai pemulihan lewat email di halaman kode." : undefined}
+                      onClick={() => askMfaReset(user)}
+                    >
+                      {rowBusy === "mfa" ? <ButtonSpinner /> : null}
+                      Reset Authenticator
+                    </button>
                   </div>
                 </div>
                 {status ? (
@@ -223,6 +272,41 @@ export function UsersClient() {
           })}
         </ul>
       )}
+
+      <dialog
+        ref={mfaDialogRef}
+        aria-labelledby="mfa-reset-title"
+        aria-describedby="mfa-reset-desc"
+        onClose={() => setMfaTarget(null)}
+        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-lg border border-hairline bg-surface p-0 text-ink backdrop:bg-black/50"
+      >
+        <div className="space-y-4 p-5">
+          <h2 id="mfa-reset-title" className="text-lg font-bold [text-wrap:balance]">
+            Reset authenticator {mfaTarget?.fullName || mfaTarget?.email}?
+          </h2>
+          <div id="mfa-reset-desc" className="space-y-2 text-sm text-stone [text-wrap:pretty]">
+            <p>Kode di aplikasi authenticator user ini berhenti berlaku, dan semua sesi aktifnya langsung diakhiri.</p>
+            <p>Saat masuk lagi, user harus memindai kode QR baru. Lakukan ini hanya setelah memastikan identitasnya, misalnya lewat telepon.</p>
+          </div>
+          <div className="flex flex-wrap justify-end gap-2">
+            <button
+              type="button"
+              autoFocus
+              onClick={() => mfaDialogRef.current?.close()}
+              className="btn-editorial-secondary inline-flex min-h-11 items-center rounded-md px-4 py-2 text-sm font-semibold"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              onClick={() => mfaTarget && void resetAuthenticator(mfaTarget)}
+              className="inline-flex min-h-11 items-center rounded-md border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-4 py-2 text-sm font-semibold text-[var(--status-danger-text)] transition hover:brightness-110"
+            >
+              Hapus Authenticator
+            </button>
+          </div>
+        </div>
+      </dialog>
     </div>
   );
 }

@@ -1,10 +1,11 @@
 import crypto from "node:crypto";
-import { isIP } from "node:net";
 import { NextResponse } from "next/server";
 import {
   isDuplicateAuthError,
   registerAnalystAccount,
 } from "@/lib/auth/register-analyst";
+import { emailVerificationPolicy, sendVerificationCodeTo } from "@/features/auth-otp/email-verification";
+import { createEmailVerificationDeps } from "@/features/auth-otp/email-verification-adapter";
 import { RegisterRequestSchema } from "@/lib/auth/session";
 import {
   isSupabaseAdminConfigured,
@@ -13,28 +14,14 @@ import {
 import { createSupabaseAdminClient } from "@/lib/db/supabase-admin";
 import { createSupabaseServerClient } from "@/lib/db/supabase-server";
 import { isEmailConfigured } from "@/lib/email/config";
-import { sendWelcomeEmail } from "@/lib/email/welcome";
+import { extractClientIp } from "@/lib/http/client-ip";
 import { isSameOrigin } from "@/lib/http/same-origin";
 import { createChildLogger } from "@/lib/logger";
-import { authRegisterRateLimiter } from "@/lib/tools/web-rate-limiter";
+import { authRegisterRateLimiter } from "@/lib/auth/shared-rate-limiter";
 
 export const runtime = "nodejs";
 
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" } as const;
-
-function extractClientIp(request: Request): string | null {
-  const forwarded = request.headers.get("x-forwarded-for");
-  const candidate =
-    forwarded?.split(",", 1)[0]?.trim() ||
-    request.headers.get("x-real-ip")?.trim() ||
-    "";
-
-  if (!candidate) {
-    return null;
-  }
-
-  return isIP(candidate) ? candidate : null;
-}
 
 export async function POST(request: Request) {
   const requestId = `req_${crypto.randomUUID()}`;
@@ -55,7 +42,7 @@ export async function POST(request: Request) {
     }
 
     const clientIp = extractClientIp(request);
-    const rateCheck = authRegisterRateLimiter.check(clientIp ?? "unknown-client");
+    const rateCheck = await authRegisterRateLimiter.check(clientIp ?? "unknown-client");
     if (!rateCheck.allowed) {
       return NextResponse.json(
         {
@@ -139,6 +126,25 @@ export async function POST(request: Request) {
       );
     }
 
+    const verification = emailVerificationPolicy({
+      emailConfigured: isEmailConfigured(),
+      nodeEnv: process.env.NODE_ENV,
+    });
+    if (verification === "unavailable") {
+      reqLogger.error("Registration refused: email is not configured in production");
+      return NextResponse.json(
+        {
+          error: {
+            code: "EMAIL_NOT_CONFIGURED",
+            message:
+              "Pendaftaran belum dibuka karena layanan email untuk kode verifikasi belum dikonfigurasi. Hubungi Admin SOC.",
+            requestId,
+          },
+        },
+        { status: 503, headers: NO_STORE_HEADERS },
+      );
+    }
+
     const supabaseAdmin = createSupabaseAdminClient();
     const supabaseServer = await createSupabaseServerClient();
 
@@ -149,13 +155,14 @@ export async function POST(request: Request) {
         email: parsed.data.email,
         password: parsed.data.password,
         ipAddress: clientIp,
+        verification,
       },
       {
         async createAuthUser(input) {
           const { data, error } = await supabaseAdmin.auth.admin.createUser({
             email: input.email,
             password: input.password,
-            email_confirm: true,
+            email_confirm: input.emailConfirmed,
             user_metadata: {
               full_name: input.fullName,
               department: input.department,
@@ -232,7 +239,8 @@ export async function POST(request: Request) {
             data_classification: "internal_sensitive",
             metadata: {
               department: entry.department,
-              registration_mode: "standard_no_email_verification",
+              registration_mode:
+                verification === "required" ? "email_code_verification" : "dev_without_email_verification",
             },
             ip_address: entry.ipAddress,
           });
@@ -261,6 +269,14 @@ export async function POST(request: Request) {
 
           return { ok: true };
         },
+
+        async sendVerificationCode(account) {
+          return sendVerificationCodeTo(
+            createEmailVerificationDeps(),
+            { ...account, role: "soc_analyst", emailConfirmed: false },
+            clientIp,
+          );
+        },
       },
     );
 
@@ -277,8 +293,8 @@ export async function POST(request: Request) {
       );
     }
 
-    // Not awaited: the account exists either way, and a slow mail service must not delay the sign-up.
-    void sendWelcomeEmail({ ...outcome.user, role: outcome.role });
+    // No welcome email here: it says the account is active, so verify-email/confirm sends it once the code is
+    // entered. Without verification (dev, no email service) there is nothing to send it with.
 
     return NextResponse.json(
       {
@@ -286,7 +302,8 @@ export async function POST(request: Request) {
         mode: "supabase",
         role: outcome.role,
         signedIn: outcome.signedIn,
-        welcomeEmail: isEmailConfigured(),
+        nextStep: outcome.nextStep,
+        codeSent: outcome.codeSent,
         user: outcome.user,
         ...(outcome.message ? { message: outcome.message } : {}),
         requestId,

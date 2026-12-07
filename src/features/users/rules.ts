@@ -52,3 +52,11 @@ export function checkUserChange(input: {
   }
   return { ok: true };
 }
+
+/**
+ * An admin who loses both the phone and the mailbox can only be let back in by another admin's
+ * Reset Authenticator, so one active admin is a single point of lock-out.
+ */
+export function needsBackupAdmin(users: ManagedUser[]): boolean {
+  return users.filter((user) => user.role === "admin" && user.isActive).length < 2;
+}

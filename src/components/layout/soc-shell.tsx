@@ -25,11 +25,12 @@ const CORE_NAV_ITEMS: readonly CoreNavItem[] = [
   { href: "/dashboard/kasus", label: "Kasus", code: "03", icon: "cases", exact: false },
   { href: "/dashboard/audit-logs", label: "Log Audit", code: "04", icon: "audit", exact: false },
   { href: "/dashboard/telegram", label: "Telegram Bot", code: "05", icon: "telegram", exact: false },
+  { href: "/dashboard/keamanan", label: "Keamanan Akun", code: "06", icon: "security", exact: false },
 ];
 
 // The MCP page is deliberately left out of the menu (role-access spec R8); admins can still open its URL.
 const ADMIN_NAV_ITEMS: readonly CoreNavItem[] = [
-  { href: "/dashboard/users", label: "Manajemen User", code: "06", icon: "users", exact: false },
+  { href: "/dashboard/users", label: "Manajemen User", code: "07", icon: "users", exact: false },
 ];
 
 interface ModuleNavItem {

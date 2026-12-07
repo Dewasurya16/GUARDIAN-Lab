@@ -215,6 +215,38 @@ export interface Database {
         Update: Record<string, never>;
         Relationships: [];
       };
+      auth_rate_limits: {
+        Row: { bucket_key: string; window_start: string; hit_count: number };
+        Insert: { bucket_key: string; window_start: string; hit_count?: number };
+        Update: { bucket_key?: string; window_start?: string; hit_count?: number };
+        Relationships: [];
+      };
+      auth_otp_codes: {
+        Row: {
+          id: string;
+          user_id: string;
+          purpose: "email_verify" | "mfa_recovery";
+          code_hash: string;
+          expires_at: string;
+          consumed_at: string | null;
+          attempt_count: number;
+          ip_address: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          purpose: "email_verify" | "mfa_recovery";
+          code_hash: string;
+          expires_at: string;
+          consumed_at?: string | null;
+          attempt_count?: number;
+          ip_address?: string | null;
+          created_at?: string;
+        };
+        Update: { consumed_at?: string | null };
+        Relationships: [];
+      };
       approvals: {
         Row: {
           id: string;
@@ -309,6 +341,14 @@ export interface Database {
       is_admin: {
         Args: Record<PropertyKey, never>;
         Returns: boolean;
+      };
+      claim_auth_otp_attempt: {
+        Args: { p_user_id: string; p_purpose: string; p_max_attempts: number };
+        Returns: { id: string; code_hash: string; attempt_count: number; status: string }[];
+      };
+      hit_auth_rate_limit: {
+        Args: { p_key: string; p_window_seconds: number };
+        Returns: { hit_count: number; retry_after_seconds: number }[];
       };
     };
     Enums: {

@@ -8,6 +8,7 @@ import {
   ErrorStatePanel,
   LoadingSkeletonRows,
 } from "@/components/ui/state-views";
+import { auditActionLabel } from "@/features/soc-workspace/audit-action-label";
 import type { AuditLogRecord } from "@/features/soc-workspace/types";
 
 export function AuditLogsClient({ isAdmin, initialUser }: { isAdmin: boolean; initialUser: string }) {
@@ -156,7 +157,9 @@ export function AuditLogsClient({ isAdmin, initialUser }: { isAdmin: boolean; in
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/80">
-              {logs.map((log) => (
+              {logs.map((log) => {
+                const label = auditActionLabel(log.action, log.metadata);
+                return (
                 <tr key={log.id} className="transition hover:bg-slate-800/40">
                   <td className="font-mono-data px-4 py-3 align-top text-xs whitespace-nowrap text-slate-400">
                     {log.createdAt.replace("T", " ").slice(0, 19)}Z
@@ -167,6 +170,7 @@ export function AuditLogsClient({ isAdmin, initialUser }: { isAdmin: boolean; in
                     </span>
                   </td>
                   <td className="px-4 py-3 align-top">
+                    {label ? <p className="text-sm font-semibold text-slate-100">{label}</p> : null}
                     <p className="font-mono-data text-xs font-bold text-teal-300">
                       {log.action}
                     </p>
@@ -184,7 +188,8 @@ export function AuditLogsClient({ isAdmin, initialUser }: { isAdmin: boolean; in
                       : "N/A"}
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>

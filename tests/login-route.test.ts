@@ -5,6 +5,7 @@ vi.mock("@/lib/db/connection-mode",()=>({isSupabaseConfigured:mocks.configured,i
 vi.mock("@/lib/db/supabase-server",()=>({createSupabaseServerClient:mocks.client}));
 vi.mock("@/lib/logger",()=>({createChildLogger:()=>({warn:mocks.warn,error:mocks.error})}));
 import { POST } from "@/app/api/auth/login/route";
+import { fakeAccessToken } from "./helpers/fake-jwt";
 
 const request=(body:unknown={mode:"supabase",email:" admin@example.com ",password:"Correct Password! "})=>new Request("http://localhost/api/auth/login",{method:"POST",body:JSON.stringify(body)});
 beforeEach(()=>{
@@ -72,5 +73,19 @@ describe("Supabase login error handling",()=>{
     const response=await POST(request({mode:"simulation",role:"admin"}));
     expect(response.status).toBe(403);
     expect(mocks.signIn).not.toHaveBeenCalled();
+  });
+  it.each([
+    [[{id:"f1",status:"verified",factor_type:"totp"}],"verify_mfa"],
+    [[],"enroll_mfa"],
+    [[{id:"f2",status:"unverified",factor_type:"totp"}],"enroll_mfa"],
+    [undefined,"enroll_mfa"],
+  ])("after the password, sends an account with factors %j to %s",async(factors,nextStep)=>{
+    mocks.signIn.mockResolvedValue({data:{user:{id:"admin-1",factors},session:{access_token:fakeAccessToken({aal:"aal1"})}},error:null});
+    const body=await (await POST(request())).json();
+    expect(body).toMatchObject({ok:true,nextStep});
+  });
+  it("names the dashboard only when the issued token is already aal2",async()=>{
+    mocks.signIn.mockResolvedValue({data:{user:{id:"admin-1",factors:[{id:"f1",status:"verified"}]},session:{access_token:fakeAccessToken({aal:"aal2"})}},error:null});
+    expect((await (await POST(request())).json()).nextStep).toBe("dashboard");
   });
 });

@@ -30,11 +30,14 @@ export function Login3DShell({
   kicker = "Verifikasi Sesi SOC",
   heading = "Autentikasi Analis",
   description = "Masuk atau daftarkan akun analis instansi untuk mengakses modul pemindaian, riwayat, dan log audit.",
+  wide = false,
 }: {
   children: ReactNode;
   kicker?: string;
   heading?: string;
   description?: string;
+  /** For a step with two columns of its own (the QR enrolment): drops the side copy and widens the card. */
+  wide?: boolean;
 }) {
   const [paused3D, setPaused3D] = useState(false);
   const [pulseSignal, setPulseSignal] = useState(0);
@@ -106,7 +109,7 @@ export function Login3DShell({
       <main className="relative z-10 mx-auto flex min-h-[calc(100vh-73px)] max-w-6xl items-center px-4 py-6 sm:px-8 sm:py-8">
         <div className="grid w-full items-start gap-8 lg:grid-cols-12 lg:items-center lg:gap-10">
           {/* Left Column: Architectural Context & Guarantees */}
-          <section className="order-2 space-y-6 lg:order-1 lg:col-span-7">
+          <section className={wide ? "hidden" : "order-2 space-y-6 lg:order-1 lg:col-span-7"}>
             <div>
               <p className="font-mono-data inline-flex items-center gap-2 rounded border border-hairline bg-tag px-3 py-1 text-[11px] font-semibold tracking-[0.18em] text-stone uppercase">
                 GUARDIANS COMMAND GATE
@@ -139,7 +142,7 @@ export function Login3DShell({
           </section>
 
           {/* Right Column: Matte Editorial Auth Card */}
-          <section className="order-1 lg:order-2 lg:col-span-5">
+          <section className={wide ? "mx-auto w-full max-w-4xl lg:col-span-12" : "order-1 lg:order-2 lg:col-span-5"}>
             <TiltCard>
               <div className="mb-5 border-b border-hairline pb-4">
                 <span className="font-mono-data inline-block rounded border border-[var(--accent-tint-border)] bg-[var(--accent-tint-bg)] px-2.5 py-0.5 text-[11px] font-bold tracking-[0.14em] text-[var(--accent-tint-text)] uppercase">

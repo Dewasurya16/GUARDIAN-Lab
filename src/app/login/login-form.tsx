@@ -1,11 +1,24 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLoginStage } from "@/app/login/login-stage-context";
 import { startGuardianPageLoader } from "@/components/theme/guardian-loader-script";
 import type { AnalystRole } from "@/lib/db/database.types";
+import {
+  ErrorAlert,
+  Field,
+  INLINE_LINK,
+  INPUT,
+  InlineSpinner,
+  LABEL,
+  PRIMARY_BUTTON,
+  SECONDARY_BUTTON,
+  prefersReducedMotion,
+} from "./auth-ui";
+import { afterLoginPath } from "./after-login";
+import { EmailCodeStep } from "./email-code-step";
 
 type AuthMode = "login" | "register";
 type RegisterStep = 1 | 2;
@@ -15,41 +28,31 @@ interface LoginFormProps {
   supabaseAdminReady: boolean;
   simulationAllowed: boolean;
   initialNotice?: string;
+  /** A green note on arrival, e.g. after moving the authenticator to a new phone. */
+  initialSuccess?: string;
   initialMode?: AuthMode;
   redirectTarget: string;
+  /** From emailVerificationPolicy on the server: whether a new account must confirm its email with a code. */
+  emailVerification: "required" | "skipped_dev" | "unavailable";
 }
 
 interface Registered {
   email: string;
   signedIn: boolean;
-  welcomeEmail: boolean;
   message: string | null;
+}
+
+/** Held in memory only while the code step is open, so a verified account can sign in without retyping. */
+interface PendingVerification {
+  email: string;
+  password: string;
+  /** null: no code has been sent in this visit yet (came from the sign-in tab). */
+  codeSent: boolean | null;
 }
 
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-const INPUT =
-  "mt-1.5 block min-h-11 w-full rounded-md border border-hairline bg-canvas px-3.5 py-2 text-sm text-ink placeholder:text-stone transition-colors focus:border-terracotta focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-terracotta disabled:opacity-60";
-const PRIMARY_BUTTON =
-  "inline-flex min-h-11 w-full items-center justify-center rounded-md bg-terracotta px-4 py-2.5 text-sm font-bold text-terracotta-fg transition hover:bg-terracotta-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta disabled:cursor-not-allowed disabled:bg-tag disabled:text-stone";
-const SECONDARY_BUTTON =
-  "inline-flex min-h-11 items-center justify-center rounded-md border border-hairline bg-canvas px-4 py-2.5 text-sm font-semibold text-ink transition hover:border-terracotta hover:bg-tag focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta disabled:opacity-60";
-const LABEL = "block text-sm font-semibold text-ink";
-const INLINE_LINK =
-  "inline-flex min-h-11 items-center font-semibold text-terracotta underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta";
 
-function prefersReducedMotion(): boolean {
-  return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
-function InlineSpinner() {
-  return (
-    <span
-      aria-hidden="true"
-      className="mr-2 inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"
-    />
-  );
-}
 
 function passwordRules(password: string, confirm: string) {
   return [
@@ -60,17 +63,6 @@ function passwordRules(password: string, confirm: string) {
   ];
 }
 
-function ErrorAlert({ message }: { message: string }) {
-  return (
-    <p
-      id="auth-error-msg"
-      role="alert"
-      className="auth-nudge rounded-md border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3 py-2 text-sm text-[var(--status-danger-text)]"
-    >
-      {message}
-    </p>
-  );
-}
 
 function StepIndicator({ step }: { step: RegisterStep }) {
   const steps: { n: RegisterStep; label: string }[] = [
@@ -101,17 +93,16 @@ function StepIndicator({ step }: { step: RegisterStep }) {
   );
 }
 
-function Field({ children }: { children: ReactNode }) {
-  return <div className="auth-field">{children}</div>;
-}
 
 export function LoginForm({
   supabaseReady,
   supabaseAdminReady,
   simulationAllowed,
   initialNotice,
+  initialSuccess,
   initialMode = "login",
   redirectTarget,
+  emailVerification,
 }: LoginFormProps) {
   const router = useRouter();
   const stage = useLoginStage();
@@ -128,12 +119,13 @@ export function LoginForm({
   const [regPassword, setRegPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [registered, setRegistered] = useState<Registered | null>(null);
+  const [verifying, setVerifying] = useState<PendingVerification | null>(null);
 
   const [simRole, setSimRole] = useState<AnalystRole>("soc_analyst");
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [errorKey, setErrorKey] = useState(0);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(initialSuccess ?? null);
 
   const timers = useRef<number[]>([]);
   const stepHeadingRef = useRef<HTMLHeadingElement | null>(null);
@@ -152,6 +144,10 @@ export function LoginForm({
       setCharge(1);
       return;
     }
+    if (verifying) {
+      setCharge(0.95);
+      return;
+    }
     if (activeMode === "login") {
       const filled = (EMAIL_SHAPE.test(email.trim()) ? 1 : 0) + (password.length >= 6 ? 1 : 0);
       setCharge(filled * 0.3);
@@ -160,7 +156,7 @@ export function LoginForm({
     const identity = (fullName.trim().length >= 2 ? 1 : 0) + (department.trim() ? 1 : 0);
     const account = (EMAIL_SHAPE.test(regEmail.trim()) ? 1 : 0) + rulesMet;
     setCharge(((identity + account) / 7) * 0.9);
-  }, [activeMode, email, password, fullName, department, regEmail, rulesMet, registered, setCharge]);
+  }, [activeMode, email, password, fullName, department, regEmail, rulesMet, registered, verifying, setCharge]);
 
   function later(fn: () => void, ms: number) {
     timers.current.push(window.setTimeout(fn, prefersReducedMotion() ? 0 : ms));
@@ -177,6 +173,7 @@ export function LoginForm({
       return;
     }
     setActiveMode(nextMode);
+    setVerifying(null);
     setErrorMessage(null);
     setSuccessMessage(null);
     if (nextMode === "register") {
@@ -230,14 +227,19 @@ export function LoginForm({
         }),
       });
 
-      const body = (await response.json()) as { error?: { message?: string } };
+      const body = (await response.json()) as { nextStep?: string; error?: { code?: string; message?: string } };
       if (!response.ok) {
+        // Supabase checks the password before reporting an unconfirmed email, so this visitor owns the account.
+        if (body.error?.code === "EMAIL_NOT_CONFIRMED") {
+          setVerifying({ email: email.trim(), password, codeSent: null });
+          return;
+        }
         showError(body.error?.message ?? "Gagal masuk. Periksa kembali email dan kata sandi.");
         return;
       }
 
       startGuardianPageLoader();
-      router.push(redirectTarget);
+      router.push(afterLoginPath(body.nextStep, redirectTarget));
       router.refresh();
     } catch {
       showError("Koneksi ke server autentikasi terputus. Coba ulangi beberapa saat lagi.");
@@ -294,7 +296,8 @@ export function LoginForm({
       const body = (await response.json()) as {
         ok?: boolean;
         signedIn?: boolean;
-        welcomeEmail?: boolean;
+        nextStep?: "verify_email" | "dashboard" | "login";
+        codeSent?: boolean;
         message?: string;
         user?: { email?: string };
         error?: { message?: string };
@@ -306,9 +309,17 @@ export function LoginForm({
       }
 
       const createdEmail = body.user?.email ?? trimmedEmail.toLowerCase();
+      const createdPassword = regPassword;
       setRegPassword("");
       setConfirmPassword("");
-      setRegistered({ email: createdEmail, signedIn: Boolean(body.signedIn), welcomeEmail: Boolean(body.welcomeEmail), message: body.message ?? null });
+
+      if (body.nextStep === "verify_email") {
+        setVerifying({ email: createdEmail, password: createdPassword, codeSent: Boolean(body.codeSent) });
+        stage.pulse();
+        return;
+      }
+
+      setRegistered({ email: createdEmail, signedIn: Boolean(body.signedIn), message: body.message ?? null });
 
       // Three sonar waves from the core: the account is live.
       stage.pulse();
@@ -326,6 +337,39 @@ export function LoginForm({
       showError("Koneksi ke server registrasi terputus. Coba ulangi beberapa saat lagi.");
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  function leaveVerification(prefillEmail: string, notice: string | null) {
+    setVerifying(null);
+    setRegistered(null);
+    setActiveMode("login");
+    setEmail(prefillEmail);
+    setPassword("");
+    setSuccessMessage(notice);
+  }
+
+  async function signInAfterVerification() {
+    if (!verifying) return;
+    const { email: verifiedEmail, password: verifiedPassword } = verifying;
+    try {
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ mode: "supabase", email: verifiedEmail, password: verifiedPassword }),
+      });
+      const body = (await response.json()) as { nextStep?: string; error?: { message?: string } };
+      if (response.ok) {
+        startGuardianPageLoader();
+        router.push(afterLoginPath(body.nextStep, redirectTarget));
+        router.refresh();
+        return;
+      }
+      leaveVerification(verifiedEmail, "Email terverifikasi.");
+      showError(body.error?.message ?? "Email terverifikasi, tetapi belum bisa masuk otomatis. Masukkan kata sandi Anda.");
+    } catch {
+      leaveVerification(verifiedEmail, "Email terverifikasi.");
+      showError("Koneksi terputus sebelum sempat masuk. Masukkan kata sandi Anda untuk melanjutkan.");
     }
   }
 
@@ -370,7 +414,7 @@ export function LoginForm({
     }
   }
 
-  const registerBlocked = !supabaseReady || !supabaseAdminReady;
+  const registerBlocked = !supabaseReady || !supabaseAdminReady || emailVerification === "unavailable";
   const errorAlert = errorMessage ? <ErrorAlert key={errorKey} message={errorMessage} /> : null;
   const stepAnimation = stepDirection === "forward" ? "auth-step-forward" : "auth-step-back";
 
@@ -456,14 +500,34 @@ export function LoginForm({
             <code className="font-mono-data rounded border border-[var(--status-warn-border)] bg-surface px-1 text-ink">
               .env.local
             </code>{" "}
-            lalu restart server agar pendaftaran langsung tanpa verifikasi email dapat aktif.
+            lalu restart server agar pendaftaran akun dapat aktif.
+          </p>
+        </div>
+      ) : null}
+
+      {activeMode === "register" && supabaseReady && supabaseAdminReady && emailVerification === "unavailable" ? (
+        <div className="rounded-md border border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] px-4 py-3 text-sm text-[var(--status-warn-text)]">
+          <p className="font-semibold">Pendaftaran Belum Dibuka</p>
+          <p className="mt-1 text-xs leading-relaxed opacity-90">
+            Akun baru wajib memverifikasi email dengan kode, tetapi layanan email server belum dikonfigurasi. Hubungi
+            Admin SOC.
           </p>
         </div>
       ) : null}
 
       {/* Perspective lives on this wrapper so each panel can turn in 3D as it enters. */}
       <div className="auth-stage">
-        {activeMode === "login" ? (
+        {verifying ? (
+          <div key="verify" id={`auth-panel-${activeMode}`} role="tabpanel" aria-labelledby={`auth-tab-${activeMode}`}>
+            <EmailCodeStep
+              key={verifying.email}
+              email={verifying.email}
+              initialCodeSent={verifying.codeSent}
+              onVerified={signInAfterVerification}
+              onBack={() => leaveVerification(verifying.email, null)}
+            />
+          </div>
+        ) : activeMode === "login" ? (
           <form
             key="login"
             id="auth-panel-login"
@@ -555,9 +619,6 @@ export function LoginForm({
                   ? `${registered.email} terdaftar. Membuka ruang operasi...`
                   : `${registered.email} terdaftar. Masuk dengan kata sandi yang baru Anda buat.`}
               </p>
-              {registered.welcomeEmail ? (
-                <p className="text-xs text-stone">Email sambutan berisi rincian akun sedang dikirim ke alamat itu.</p>
-              ) : null}
             </div>
             {registered.signedIn ? (
               <p className="flex min-h-11 items-center justify-center text-sm text-stone">
@@ -701,7 +762,11 @@ export function LoginForm({
                   ))}
                 </ul>
 
-                <p className="auth-field text-xs text-stone">Akun langsung aktif sebagai Analis SOC tanpa perlu verifikasi email.</p>
+                <p className="auth-field text-xs text-stone [text-wrap:pretty]">
+                  {emailVerification === "skipped_dev"
+                    ? "Mode pengembangan: layanan email belum dikonfigurasi, jadi akun langsung aktif tanpa verifikasi email."
+                    : "Setelah mendaftar, kami mengirim kode 6 digit ke email ini untuk memastikan alamatnya milik Anda."}
+                </p>
 
                 {errorAlert}
 

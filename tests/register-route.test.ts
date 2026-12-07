@@ -11,7 +11,34 @@ const mocks = vi.hoisted(() => ({
   warn: vi.fn(),
   error: vi.fn(),
   rateDenied: false,
+  emailConfigured: false,
+  sendCode: vi.fn(),
+  welcome: vi.fn(),
 }));
+
+vi.mock("@/lib/email/config", () => ({
+  isEmailConfigured: () => mocks.emailConfigured,
+}));
+
+vi.mock("@/lib/email/welcome", () => ({
+  sendWelcomeEmail: mocks.welcome,
+}));
+
+vi.mock("@/features/auth-otp/email-verification-adapter", async () => {
+  const { memoryOtpStore } = await import("./helpers/otp-memory-store");
+  return {
+    createEmailVerificationDeps: () => ({
+      otp: { store: memoryOtpStore({ now: new Date("2026-12-07T10:00:00Z") }).store, pepper: "p".repeat(32), generateCode: () => "123456" },
+      ports: {
+        findAccount: vi.fn(),
+        markEmailConfirmed: vi.fn(),
+        sendCode: mocks.sendCode,
+        audit: vi.fn(async () => {}),
+        sendWelcome: vi.fn(),
+      },
+    }),
+  };
+});
 
 vi.mock("@/lib/db/connection-mode", () => ({
   isSupabaseConfigured: mocks.configured,
@@ -47,14 +74,14 @@ vi.mock("@/lib/logger", () => ({
   }),
 }));
 
-vi.mock("@/lib/tools/web-rate-limiter", async (importOriginal) => {
-  const real = await importOriginal<typeof import("@/lib/tools/web-rate-limiter")>();
+vi.mock("@/lib/auth/shared-rate-limiter", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/lib/auth/shared-rate-limiter")>();
   return {
     ...real,
     authRegisterRateLimiter: {
       check: (...args: Parameters<typeof real.authRegisterRateLimiter.check>) =>
         mocks.rateDenied
-          ? { allowed: false, limit: 5, remaining: 0, retryAfterSeconds: 120 }
+          ? Promise.resolve({ allowed: false, limit: 5, remaining: 0, retryAfterSeconds: 120 })
           : real.authRegisterRateLimiter.check(...args),
       reset: () => real.authRegisterRateLimiter.reset(),
     },
@@ -62,7 +89,7 @@ vi.mock("@/lib/tools/web-rate-limiter", async (importOriginal) => {
 });
 
 import { POST } from "@/app/api/auth/register/route";
-import { authRegisterRateLimiter } from "@/lib/tools/web-rate-limiter";
+import { authRegisterRateLimiter } from "@/lib/auth/shared-rate-limiter";
 
 const validPayload = {
   fullName: "Budi Santoso",
@@ -106,6 +133,10 @@ beforeEach(() => {
   });
   mocks.warn.mockReset();
   mocks.error.mockReset();
+  mocks.emailConfigured = false;
+  mocks.sendCode.mockReset().mockResolvedValue(undefined);
+  mocks.welcome.mockReset().mockResolvedValue(undefined);
+  vi.unstubAllEnvs();
 });
 
 describe("POST /api/auth/register", () => {
@@ -127,6 +158,7 @@ describe("POST /api/auth/register", () => {
       mode: "supabase",
       role: "soc_analyst",
       signedIn: true,
+      nextStep: "dashboard",
       user: {
         id: "user-123",
         email: "budi@instansi.go.id",
@@ -287,6 +319,50 @@ describe("POST /api/auth/register", () => {
     const noAdmin = await POST(makeRequest());
     expect(noAdmin.status).toBe(503);
     expect((await noAdmin.json()).error.code).toBe("SUPABASE_ADMIN_NOT_CONFIGURED");
+    expect(mocks.createUser).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /api/auth/register with email verification", () => {
+  it("creates an unconfirmed account, emails a code and does not sign in", async () => {
+    mocks.emailConfigured = true;
+    const response = await POST(makeRequest());
+
+    expect(response.status).toBe(201);
+    const body = await response.json();
+    expect(body).toMatchObject({ ok: true, signedIn: false, nextStep: "verify_email", codeSent: true });
+    expect(body).not.toHaveProperty("welcomeEmail");
+    expect(mocks.createUser).toHaveBeenCalledWith(expect.objectContaining({ email_confirm: false }));
+    expect(mocks.signIn).not.toHaveBeenCalled();
+    expect(mocks.sendCode).toHaveBeenCalledWith(expect.objectContaining({ to: "budi@instansi.go.id", code: "123456" }));
+    expect(mocks.welcome).not.toHaveBeenCalled();
+  });
+
+  it("keeps the account when the code email fails, and says so", async () => {
+    mocks.emailConfigured = true;
+    mocks.sendCode.mockRejectedValueOnce(new Error("resend down"));
+    const response = await POST(makeRequest());
+
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({ nextStep: "verify_email", codeSent: false });
+    expect(mocks.deleteUser).not.toHaveBeenCalled();
+  });
+
+  it("skips verification outside production when email is not set up, and says so", async () => {
+    const response = await POST(makeRequest());
+
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({ nextStep: "dashboard", signedIn: true });
+    expect(mocks.createUser).toHaveBeenCalledWith(expect.objectContaining({ email_confirm: true }));
+    expect(mocks.sendCode).not.toHaveBeenCalled();
+  });
+
+  it("refuses to register in production when no email can be sent", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    const response = await POST(makeRequest());
+
+    expect(response.status).toBe(503);
+    expect((await response.json()).error.code).toBe("EMAIL_NOT_CONFIGURED");
     expect(mocks.createUser).not.toHaveBeenCalled();
   });
 });

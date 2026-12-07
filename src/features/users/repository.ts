@@ -17,6 +17,8 @@ export interface UsersRepository {
   update(id: string, change: UserChange): Promise<ManagedUser | null>;
   /** Sends Supabase's recovery email (through the SMTP set up for Resend) to the user's address. */
   sendPasswordReset(email: string, redirectTo: string): Promise<void>;
+  /** Deletes every authenticator of the user; returns how many were removed. */
+  resetAuthenticators(userId: string): Promise<number>;
 }
 
 function toUser(row: Pick<ProfileRow, "id" | "email" | "full_name" | "department" | "role" | "is_active" | "created_at">): ManagedUser {
@@ -68,6 +70,15 @@ function createSupabaseUsersRepository(): UsersRepository {
       const { error } = await admin.auth.resetPasswordForEmail(email, { redirectTo });
       if (error) throw new Error(`Gagal mengirim reset sandi: ${error.message}`);
     },
+    async resetAuthenticators(userId) {
+      const { data, error } = await admin.auth.admin.mfa.listFactors({ userId });
+      if (error) throw new Error(`Gagal membaca authenticator: ${error.message}`);
+      for (const factor of data.factors) {
+        const { error: deleteError } = await admin.auth.admin.mfa.deleteFactor({ id: factor.id, userId });
+        if (deleteError) throw new Error(`Gagal menghapus authenticator: ${deleteError.message}`);
+      }
+      return data.factors.length;
+    },
   };
 }
 
@@ -97,6 +108,7 @@ function createSimulationUsersRepository(): UsersRepository {
     },
     update: refuse,
     sendPasswordReset: refuse,
+    resetAuthenticators: refuse,
   };
 }
 

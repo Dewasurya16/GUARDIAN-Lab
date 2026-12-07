@@ -8,6 +8,7 @@ export type SocNavIconKey =
   | "telegram"
   | "mcp"
   | "users"
+  | "security"
   | "osint"
   | "phishing"
   | "qr"
@@ -84,6 +85,14 @@ export function SocNavIcon({
           <circle cx="15" cy="5.5" r="2.2" />
           <circle cx="15" cy="14.5" r="2.2" />
           <path d="M7.1 9.1L12.9 6.4M7.1 10.9L12.9 13.6" />
+        </svg>
+      );
+    case "security":
+      return (
+        <svg {...baseProps}>
+          <rect x="4.5" y="8.5" width="9" height="7" rx="1.2" />
+          <path d="M6.5 8.5V6.2C6.5 4.4 7.6 3.3 9 3.3C10.4 3.3 11.5 4.4 11.5 6.2V8.5" />
+          <path d="M9 11.4V12.8" />
         </svg>
       );
     case "users":
