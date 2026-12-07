@@ -2,6 +2,8 @@
 
 import React, { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { apiResultNeedsStepUp } from "@/components/auth/step-up";
+import { useStepUp } from "@/components/auth/step-up-dialog";
 import { ButtonSpinner, ErrorStatePanel } from "@/components/ui/state-views";
 import { ErrorAlert, PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/app/login/auth-ui";
 import { CODE_LENGTH } from "@/app/login/email-code-input";
@@ -42,6 +44,7 @@ function formatAddedAt(iso: string | null): string {
 
 export function SecurityClient({ simulation, authenticator, loadFailed }: SecurityClientProps) {
   const router = useRouter();
+  const stepUp = useStepUp();
   const [phase, setPhase] = useState<Phase>({ step: "idle" });
   const [code, setCode] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -54,17 +57,11 @@ export function SecurityClient({ simulation, authenticator, loadFailed }: Securi
     setErrorKey((key) => key + 1);
   }
 
-  /** Answers that mean this page is the wrong place right now. */
-  function leaveIfMisplaced(status: number, errorCode?: string): boolean {
-    if (status === 401) {
-      router.replace(`/login?next=${encodeURIComponent(SELF)}`);
-      return true;
-    }
-    if (errorCode === "MFA_STEP_UP_REQUIRED") {
-      router.replace(`/login/otp?next=${encodeURIComponent(SELF)}`);
-      return true;
-    }
-    return false;
+  /** A 401 means the session ended: this page is the wrong place now. */
+  function leaveIfSignedOut(status: number): boolean {
+    if (status !== 401) return false;
+    router.replace(`/login?next=${encodeURIComponent(SELF)}`);
+    return true;
   }
 
   async function startReplacement() {
@@ -72,8 +69,8 @@ export function SecurityClient({ simulation, authenticator, loadFailed }: Securi
     setError(null);
     setCode("");
     try {
-      const result = await postJson<Partial<Replacement>>("/api/auth/mfa/replace/start");
-      if (leaveIfMisplaced(result.status, result.body.error?.code)) return;
+      const result = await stepUp.run(() => postJson<Partial<Replacement>>("/api/auth/mfa/replace/start"), apiResultNeedsStepUp);
+      if (leaveIfSignedOut(result.status)) return;
       const { factorId, qrSrc, secret } = result.body;
       if (result.ok && factorId && qrSrc && secret) {
         setPhase({ step: "ready", replacement: { factorId, qrSrc, secret } });
@@ -101,7 +98,7 @@ export function SecurityClient({ simulation, authenticator, loadFailed }: Securi
         router.replace("/login?reason=mfa_replaced");
         return;
       }
-      if (leaveIfMisplaced(result.status, result.body.error?.code)) return;
+      if (leaveIfSignedOut(result.status)) return;
       if (result.body.error?.code === "MFA_REPLACEMENT_EXPIRED") setPhase({ step: "confirm" });
       setCode("");
       showError(result.body.error?.message ?? "Kode belum bisa diperiksa. Coba lagi.");
@@ -252,6 +249,7 @@ export function SecurityClient({ simulation, authenticator, loadFailed }: Securi
           pemulihan lewat email, atau minta Admin SOC mereset authenticator Anda.
         </p>
       ) : null}
+      {stepUp.dialog}
     </div>
   );
 }

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useStepUp } from "@/components/auth/step-up-dialog";
 import { ButtonSpinner, EmptyStatePanel, ErrorStatePanel, LoadingSkeletonRows } from "@/components/ui/state-views";
 import { needsBackupAdmin, type ManagedUser, type UserChange } from "@/features/users/rules";
 
@@ -33,6 +34,8 @@ export function UsersClient() {
   const [rowStatus, setRowStatus] = useState<Record<string, RowStatus | undefined>>({});
   const [mfaTarget, setMfaTarget] = useState<ManagedUser | null>(null);
   const mfaDialogRef = useRef<HTMLDialogElement | null>(null);
+  // Role, status, password and authenticator changes need an authenticator code from the last five minutes.
+  const stepUp = useStepUp();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -72,11 +75,13 @@ export function UsersClient() {
     setBusy({ id: user.id, action });
     setRowStatus((current) => ({ ...current, [user.id]: undefined }));
     try {
-      const response = await fetch(`/api/admin/users/${user.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(patch),
-      });
+      const response = await stepUp.run(() =>
+        fetch(`/api/admin/users/${user.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(patch),
+        }),
+      );
       const body = await readJson<ManagedUser>(response);
       if (!response.ok || !body.data) throw new Error(body.error?.message ?? "Perubahan gagal disimpan.");
       const updated = body.data;
@@ -92,7 +97,7 @@ export function UsersClient() {
   async function resetPassword(user: ManagedUser) {
     setBusy({ id: user.id, action: "reset" });
     try {
-      const response = await fetch(`/api/admin/users/${user.id}/reset-password`, { method: "POST" });
+      const response = await stepUp.run(() => fetch(`/api/admin/users/${user.id}/reset-password`, { method: "POST" }));
       const body = await readJson<{ to: string }>(response);
       if (!response.ok) throw new Error(body.error?.message ?? "Email reset gagal dikirim.");
       setRowStatus((current) => ({ ...current, [user.id]: { tone: "ok", text: `Tautan atur ulang sandi dikirim ke ${body.data?.to ?? user.email}.` } }));
@@ -113,7 +118,7 @@ export function UsersClient() {
     setBusy({ id: user.id, action: "mfa" });
     setRowStatus((current) => ({ ...current, [user.id]: undefined }));
     try {
-      const response = await fetch(`/api/admin/users/${user.id}/mfa`, { method: "DELETE" });
+      const response = await stepUp.run(() => fetch(`/api/admin/users/${user.id}/mfa`, { method: "DELETE" }));
       const body = await readJson<{ removed: number }>(response);
       if (!response.ok) throw new Error(body.error?.message ?? "Authenticator belum bisa direset.");
       const text = body.data?.removed
@@ -307,6 +312,7 @@ export function UsersClient() {
           </div>
         </div>
       </dialog>
+      {stepUp.dialog}
     </div>
   );
 }
