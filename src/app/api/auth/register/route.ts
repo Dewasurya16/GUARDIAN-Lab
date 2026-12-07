@@ -14,10 +14,12 @@ import {
 import { createSupabaseAdminClient } from "@/lib/db/supabase-admin";
 import { createSupabaseServerClient } from "@/lib/db/supabase-server";
 import { isEmailConfigured } from "@/lib/email/config";
+import { sendSecurityAlertEmail } from "@/lib/email/security-alert";
+import { readClientContext } from "@/lib/http/client-context";
 import { extractClientIp } from "@/lib/http/client-ip";
 import { isSameOrigin } from "@/lib/http/same-origin";
 import { createChildLogger } from "@/lib/logger";
-import { authRegisterRateLimiter } from "@/lib/auth/shared-rate-limiter";
+import { authRegisterRateLimiter, emailCodeSendAddressRateLimiter } from "@/lib/auth/shared-rate-limiter";
 
 export const runtime = "nodejs";
 
@@ -277,6 +279,19 @@ export async function POST(request: Request) {
             clientIp,
           );
         },
+
+        async notifyExistingAccount(email) {
+          if (!(await emailCodeSendAddressRateLimiter.check(email)).allowed) return;
+          const { data, error } = await supabaseAdmin.from("user_profiles").select("id").eq("email", email).maybeSingle();
+          if (error || !data) {
+            reqLogger.warn({ profileErrorCode: error?.code }, "Registration attempt on a taken address: owner not found");
+            return;
+          }
+          reqLogger.info({ userId: data.id }, "Registration attempt on a taken address");
+          await sendSecurityAlertEmail({ to: email, kind: "registration_attempt", userId: data.id, context: readClientContext(request) });
+        },
+
+        newId: () => crypto.randomUUID(),
       },
     );
 

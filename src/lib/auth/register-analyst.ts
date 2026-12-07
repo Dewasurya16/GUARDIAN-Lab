@@ -44,6 +44,10 @@ export interface RegisterAnalystPorts {
     password: string;
   }): Promise<{ ok: boolean; reason?: string }>;
   sendVerificationCode(input: { userId: string; email: string; fullName: string; department: string }): Promise<"sent" | "cooldown" | "send_failed">;
+  /** Tells the owner of an existing account that someone tried to register with it. Rate limited per address. */
+  notifyExistingAccount(email: string): Promise<void>;
+  /** Stands in for a user id in the look-alike answer, so it cannot be told apart from a real one. */
+  newId(): string;
 }
 
 export type RegisterAnalystResult =
@@ -72,6 +76,13 @@ export type RegisterAnalystResult =
         | "PROFILE_CREATION_FAILED";
       message: string;
     };
+
+const DUPLICATE: RegisterAnalystResult = {
+  ok: false,
+  status: 409,
+  code: "EMAIL_ALREADY_REGISTERED",
+  message: "Email ini sudah terdaftar. Silakan masuk menggunakan akun yang ada.",
+};
 
 export function isDuplicateAuthError(error: {
   code?: string | null;
@@ -102,6 +113,25 @@ export async function registerAnalystAccount(
   input: RegisterAnalystInput,
   ports: RegisterAnalystPorts,
 ): Promise<RegisterAnalystResult> {
+  /**
+   * With verification required, a taken address gets the same answer as a new one and the owner gets an email
+   * instead, so this form cannot be used to list registered addresses (spec K5). Without verification the
+   * dev form signs in straight away, which a fake success would break, so it keeps the honest 409.
+   */
+  const duplicate = async (): Promise<RegisterAnalystResult> => {
+    if (input.verification !== "required") return DUPLICATE;
+    await ports.notifyExistingAccount(input.email).catch(() => undefined);
+    return {
+      ok: true,
+      status: 201,
+      signedIn: false,
+      nextStep: "verify_email",
+      codeSent: true,
+      role: "soc_analyst",
+      user: { id: ports.newId(), email: input.email, fullName: input.fullName, department: input.department },
+    };
+  };
+
   const created = await ports.createAuthUser({
     email: input.email,
     password: input.password,
@@ -111,15 +141,7 @@ export async function registerAnalystAccount(
   });
 
   if (!created.ok) {
-    if (created.kind === "duplicate_email") {
-      return {
-        ok: false,
-        status: 409,
-        code: "EMAIL_ALREADY_REGISTERED",
-        message:
-          "Email ini sudah terdaftar. Silakan masuk menggunakan akun yang ada.",
-      };
-    }
+    if (created.kind === "duplicate_email") return duplicate();
 
     return {
       ok: false,
@@ -146,15 +168,7 @@ export async function registerAnalystAccount(
       // Rollback error is logged inside the adapter port.
     }
 
-    if (profileInsert.kind === "duplicate_email") {
-      return {
-        ok: false,
-        status: 409,
-        code: "EMAIL_ALREADY_REGISTERED",
-        message:
-          "Email ini sudah terdaftar. Silakan masuk menggunakan akun yang ada.",
-      };
-    }
+    if (profileInsert.kind === "duplicate_email") return duplicate();
 
     return {
       ok: false,

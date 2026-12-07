@@ -18,7 +18,11 @@ export type SecurityAlertKind =
   | "backup_codes_generated"
   | "registration_attempt";
 
-const COPY: Record<SecurityAlertKind, { heading: string; body: string; tone: EmailTone }> = {
+const NOT_YOU =
+  "Bukan Anda? Seseorang mungkin sudah mengetahui kata sandi atau email Anda. Segera ganti kata sandi dan hubungi admin SOC agar akun dikunci.";
+
+/** followUp replaces NOT_YOU where that advice would be wrong. */
+const COPY: Record<SecurityAlertKind, { heading: string; body: string; tone: EmailTone; followUp?: string }> = {
   authenticator_added: {
     heading: "Authenticator baru dipasang",
     body: "Sebuah aplikasi authenticator baru saja dihubungkan ke akun GUARDIANS Anda. Mulai sekarang, kode dari aplikasi itu diminta setiap kali masuk.",
@@ -68,6 +72,9 @@ const COPY: Record<SecurityAlertKind, { heading: string; body: string; tone: Ema
     heading: "Ada yang mencoba mendaftar dengan email Anda",
     body: "Seseorang mencoba membuat akun GUARDIANS baru memakai alamat email ini, padahal akun Anda sudah terdaftar. Tidak ada akun baru yang dibuat dan akun Anda tidak berubah.",
     tone: "info",
+    // Registering needs only the address, so this says nothing about the password.
+    followUp:
+      "Jika itu Anda, akun Anda sudah ada: langsung masuk, atau pakai Lupa Kata Sandi di halaman masuk. Jika bukan Anda, abaikan email ini. Tanpa kata sandi dan kode authenticator Anda, akun ini tetap aman.",
   },
 };
 
@@ -84,10 +91,7 @@ export function buildSecurityAlertEmail(
     badge: { text: "Perubahan keamanan akun", tone: copy.tone },
     blocks: [
       { text: copy.body },
-      {
-        text: "Bukan Anda? Seseorang mungkin sudah mengetahui kata sandi atau email Anda. Segera ganti kata sandi dan hubungi admin SOC agar akun dikunci.",
-        tone: "strong",
-      },
+      { text: copy.followUp ?? NOT_YOU, tone: "strong" },
     ],
     facts: [{ label: "Waktu", value: `${at} WIB` }, ...(input.context ? clientContextFacts(input.context) : [])],
     action: input.action ?? (appUrl ? { label: "Buka GUARDIANS", url: `${appUrl}/login` } : undefined),

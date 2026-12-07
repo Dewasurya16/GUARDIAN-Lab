@@ -48,4 +48,11 @@ describe("buildSecurityAlertEmail", () => {
     expect(email.text).not.toMatch(/\d{6}/);
     expect(email.html).not.toContain("—");
   });
+
+  it("does not claim a leaked password for a registration attempt, and points to sign-in instead", () => {
+    const email = buildSecurityAlertEmail({ kind: "registration_attempt", at: AT }, "https://guardians.example");
+    expect(email.text).not.toMatch(/mengetahui kata sandi/);
+    expect(email.text).toContain("Lupa Kata Sandi");
+    expect(email.text).toContain("abaikan email ini");
+  });
 });

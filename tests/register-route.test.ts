@@ -14,7 +14,12 @@ const mocks = vi.hoisted(() => ({
   emailConfigured: false,
   sendCode: vi.fn(),
   welcome: vi.fn(),
+  alert: vi.fn(),
+  findOwner: vi.fn(),
+  info: vi.fn(),
 }));
+
+vi.mock("@/lib/email/security-alert", () => ({ sendSecurityAlertEmail: mocks.alert }));
 
 vi.mock("@/lib/email/config", () => ({
   isEmailConfigured: () => mocks.emailConfigured,
@@ -55,6 +60,7 @@ vi.mock("@/lib/db/supabase-admin", () => ({
     },
     from: (table: string) => ({
       insert: table === "user_profiles" ? mocks.insertProfile : mocks.insertAuditLog,
+      select: () => ({ eq: (_column: string, email: string) => ({ maybeSingle: () => mocks.findOwner(email) }) }),
     }),
   }),
 }));
@@ -71,6 +77,7 @@ vi.mock("@/lib/logger", () => ({
   createChildLogger: () => ({
     warn: mocks.warn,
     error: mocks.error,
+    info: mocks.info,
   }),
 }));
 
@@ -89,7 +96,7 @@ vi.mock("@/lib/auth/shared-rate-limiter", async (importOriginal) => {
 });
 
 import { POST } from "@/app/api/auth/register/route";
-import { authRegisterRateLimiter } from "@/lib/auth/shared-rate-limiter";
+import { authRegisterRateLimiter, emailCodeSendAddressRateLimiter } from "@/lib/auth/shared-rate-limiter";
 
 const validPayload = {
   fullName: "Budi Santoso",
@@ -117,6 +124,9 @@ function makeRequest(
 
 beforeEach(() => {
   authRegisterRateLimiter.reset();
+  emailCodeSendAddressRateLimiter.reset();
+  mocks.alert.mockReset().mockResolvedValue(undefined);
+  mocks.findOwner.mockReset().mockResolvedValue({ data: { id: "owner-1" }, error: null });
   mocks.rateDenied = false;
   mocks.configured.mockReset().mockReturnValue(true);
   mocks.adminConfigured.mockReset().mockReturnValue(true);
@@ -214,6 +224,48 @@ describe("POST /api/auth/register", () => {
         ip_address: null,
       }),
     );
+  });
+
+  const taken = () =>
+    mocks.createUser.mockResolvedValue({
+      data: { user: null },
+      error: { code: "email_exists", status: 422, message: "A user with this email address has already been registered" },
+    });
+
+  it("answers a taken address exactly like a new one when verification is on, and emails the owner instead", async () => {
+    mocks.emailConfigured = true;
+    const fresh = await (await POST(makeRequest())).json();
+    taken();
+    const response = await POST(makeRequest(validPayload, { "user-agent": "Mozilla/5.0 (Windows NT 10.0) Chrome/120.0" }));
+
+    expect(response.status).toBe(201);
+    const body = await response.json();
+    const shape = (b: Record<string, unknown>) => ({ ...b, requestId: undefined, user: { ...(b.user as object), id: undefined } });
+    expect(shape(body)).toEqual(shape(fresh));
+    expect(body.user.id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(mocks.findOwner).toHaveBeenCalledWith("budi@instansi.go.id");
+    expect(mocks.alert).toHaveBeenCalledWith(
+      expect.objectContaining({ to: "budi@instansi.go.id", kind: "registration_attempt", userId: "owner-1", context: expect.objectContaining({ ipAddress: "203.0.113.10" }) }),
+    );
+    expect(mocks.sendCode).toHaveBeenCalledTimes(1);
+  });
+
+  it("emails the owner at most five times an hour, while the answer stays the same", async () => {
+    mocks.emailConfigured = true;
+    taken();
+    for (let i = 0; i < 7; i += 1) {
+      authRegisterRateLimiter.reset();
+      expect((await POST(makeRequest())).status).toBe(201);
+    }
+    expect(mocks.alert).toHaveBeenCalledTimes(5);
+  });
+
+  it("still answers like a new address when the owner cannot be looked up", async () => {
+    mocks.emailConfigured = true;
+    taken();
+    mocks.findOwner.mockResolvedValue({ data: null, error: { code: "PGRST000" } });
+    expect((await POST(makeRequest())).status).toBe(201);
+    expect(mocks.alert).not.toHaveBeenCalled();
   });
 
   it("maps duplicate email to 409 EMAIL_ALREADY_REGISTERED without leaking upstream details", async () => {

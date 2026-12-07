@@ -2,9 +2,15 @@ import { describe, expect, it } from "vitest";
 import { verificationResponse } from "@/features/auth-otp/verification-response";
 
 describe("verificationResponse", () => {
-  it("answers success for a fresh and an earlier verification", () => {
+  it("answers success for a fresh verification", () => {
     expect(verificationResponse({ outcome: "verified" })).toEqual({ status: 200, body: { ok: true, outcome: "verified" } });
-    expect(verificationResponse({ outcome: "already_verified" })).toEqual({ status: 200, body: { ok: true, outcome: "already_verified" } });
+  });
+
+  it("answers an active account exactly like an unknown address, so the form cannot list accounts", () => {
+    const active = verificationResponse({ outcome: "already_verified" });
+    expect(active).toEqual(verificationResponse({ outcome: "not_found" }));
+    expect(active).toMatchObject({ status: 400, body: { error: { code: "OTP_NOT_FOUND" } } });
+    expect(JSON.stringify(active.body)).toContain("langsung masuk saja");
   });
 
   it("says how many tries are left after a wrong code", () => {
