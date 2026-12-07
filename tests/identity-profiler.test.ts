@@ -60,7 +60,7 @@ describe("evidence-grounded identity AI",()=>{
   });
   it("caps scan-only evidence to insufficient and low confidence without changing graph",async()=>{
     const input=report(),before=JSON.stringify(input);
-    const ai=await profileIdentityWithAi(input,{config,fetchImpl:unavailable,synthesize:async()=>structuredClone(profile)});
+    const ai=await profileIdentityWithAi(input,{config,cloudTransferApproved:true,fetchImpl:unavailable,synthesize:async()=>structuredClone(profile)});
     expect(ai.status).toBe("completed");expect(ai.provider).toBe("groq");
     expect(ai.profile?.confidence).toBe("low");expect(ai.profile?.reviews[0]?.verdict).toBe("insufficient_evidence");
     expect(JSON.stringify(input)).toBe(before);
@@ -84,12 +84,30 @@ describe("evidence-grounded identity AI",()=>{
   it("does not send private indicators from bio to cloud even in cloud_only mode",async()=>{
     const fetchImpl=vi.fn<typeof fetch>(async()=>new Response(JSON.stringify({login:"example",name:null,bio:"Work at corp.internal 10.0.0.1",html_url:"https://github.com/example"})));
     const synthesize=vi.fn(async()=>structuredClone(profile));
-    const ai=await profileIdentityWithAi(report(),{config:{...config,routingMode:"cloud_only"},fetchImpl,synthesize});
+    const ai=await profileIdentityWithAi(report(),{config:{...config,routingMode:"cloud_only"},cloudTransferApproved:true,fetchImpl,synthesize});
     expect(ai.provider).toBe("ollama");expect(synthesize.mock.calls).toHaveLength(1);
+  });
+  it("uses only the local model when sending personal data abroad is not approved",async()=>{
+    vi.stubEnv("IDENTITY_AI_CLOUD_TRANSFER_APPROVED","");
+    const synthesize=vi.fn(async()=>structuredClone(profile));
+    const ai=await profileIdentityWithAi(report(),{config,fetchImpl:unavailable,synthesize});
+    expect(synthesize.mock.calls.map(c=>c[0].provider)).toEqual(["ollama"]);expect(ai.provider).toBe("ollama");
+    vi.unstubAllEnvs();
+  });
+  it("tries Groq first once IDENTITY_AI_CLOUD_TRANSFER_APPROVED=true",async()=>{
+    vi.stubEnv("IDENTITY_AI_CLOUD_TRANSFER_APPROVED","true");
+    const synthesize=vi.fn(async()=>structuredClone(profile));
+    const ai=await profileIdentityWithAi(report(),{config,fetchImpl:unavailable,synthesize});
+    expect(synthesize.mock.calls.map(c=>c[0].provider)).toEqual(["groq"]);expect(ai.provider).toBe("groq");
+    vi.unstubAllEnvs();
+  });
+  it.each([["true",true],["TRUE",true],["1",false],["yes",false],[undefined,false]])("reads the transfer approval flag %s as %s",async(value,expected)=>{
+    const { identityCloudTransferApproved }=await import("@/lib/ai/identity-profiler");
+    expect(identityCloudTransferApproved({IDENTITY_AI_CLOUD_TRANSFER_APPROVED:value})).toBe(expected);
   });
   it("falls back only to local AI when Groq fails, never another cloud provider",async()=>{
     const synthesize=vi.fn().mockRejectedValueOnce(new Error("quota")).mockResolvedValueOnce(structuredClone(profile));
-    const ai=await profileIdentityWithAi(report(),{config:{...config,geminiApiKey:"not-used",openrouterApiKey:"not-used"},fetchImpl:unavailable,synthesize});
+    const ai=await profileIdentityWithAi(report(),{config:{...config,geminiApiKey:"not-used",openrouterApiKey:"not-used"},cloudTransferApproved:true,fetchImpl:unavailable,synthesize});
     expect(ai.provider).toBe("ollama");expect(synthesize.mock.calls.map(c=>c[0].provider)).toEqual(["groq","ollama"]);
   });
   it("preserves available evidence and returns safe unavailable state on model failures",async()=>{

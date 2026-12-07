@@ -54,9 +54,20 @@ function buildPrompt(report: IdentityReport, nodes: AiNode[], evidence: Evidence
   }
 }
 type Evidence = IdentityAiReport["evidence"];
+/**
+ * Identity evidence is personal data of the person searched. Sending it to a model abroad is a cross-border
+ * transfer (UU PDP Pasal 56), so the cloud model is used only once the institution has set the flag after
+ * securing a transfer basis. Default: the local model only.
+ */
+export function identityCloudTransferApproved(env: Record<string, string | undefined> = process.env): boolean {
+  return env.IDENTITY_AI_CLOUD_TRANSFER_APPROVED?.trim().toLowerCase() === "true";
+}
+
 interface Options {
   signal?: AbortSignal;
   config?: HybridRouterConfig;
+  /** Overrides IDENTITY_AI_CLOUD_TRANSFER_APPROVED (tests). */
+  cloudTransferApproved?: boolean;
   fetchImpl?: typeof fetch;
   synthesize?: (target: ModelTarget, evidence: Evidence, signal: AbortSignal, graph?: object) => Promise<unknown>;
 }
@@ -148,7 +159,8 @@ export async function profileIdentityWithAi(report: IdentityReport, options: Opt
     const sensitive=detectSensitiveIndicators(JSON.stringify(evidence),config.internalDomains).hasSensitiveData;
     // Explicit free-tier choice only. Never fall back to paid Gemini/OpenRouter models.
     const targets: ModelTarget[]=[];
-    if(!sensitive&&config.groqApiKey) targets.push({provider:"groq",modelName:process.env.OSINT_AI_GROQ_MODEL||"openai/gpt-oss-120b",isLocal:false});
+    const cloudAllowed=options.cloudTransferApproved??identityCloudTransferApproved();
+    if(cloudAllowed&&!sensitive&&config.groqApiKey) targets.push({provider:"groq",modelName:process.env.OSINT_AI_GROQ_MODEL||"openai/gpt-oss-120b",isLocal:false});
     targets.push({provider:"ollama",modelName:config.ollamaModel,isLocal:true});
     for(const target of targets) {
       if(signal.aborted) break;
