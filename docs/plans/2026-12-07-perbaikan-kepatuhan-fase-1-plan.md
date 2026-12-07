@@ -10,21 +10,25 @@
 
 **Spec:** [docs/specs/2026-12-07-perbaikan-kepatuhan-fase-1-spec.md](../specs/2026-12-07-perbaikan-kepatuhan-fase-1-spec.md)
 
+> **MFA deferred (2026-12-07).** The user said "MFA jangan dibuat dulu" during Task 7. Tasks 6–9 are not part of this
+> phase: Task 6 (3c44e0c) was reverted, because without the enrolment page (Tasks 7–8) every admin would have lost
+> admin rights. MFA lines below (constraints, Review Focus 1 and 4) apply only when MFA is picked up again.
+
 ## Global Constraints
 
 - UI copy in Indonesian; error JSON keeps each route's existing shape (`{ error: { code, message, requestId } }`).
-- New error codes: `MFA_REQUIRED` (403), `PAYLOAD_TOO_LARGE` (413), `LENGTH_REQUIRED` (411), `JUSTIFICATION_REQUIRED` via the route's validation error (422).
+- New error codes: `MFA_REQUIRED` (403, deferred with MFA), `PAYLOAD_TOO_LARGE` (413), `LENGTH_REQUIRED` (411), `JUSTIFICATION_REQUIRED` via the route's validation error (422).
 - Limits: malware body 26 MiB (`MAX_MALWARE_UPLOAD_BYTES + 1 MiB`), other API bodies 1 MiB; password 12–72 chars; caseRef 3–100; purpose 10–300; retention default 90 days, purge every 6 h.
 - Env flags: `IDENTITY_AI_CLOUD_TRANSFER_APPROVED` (default false), `IDENTITY_HISTORY_RETENTION_DAYS` (default 90, 1–3650).
-- Simulation sessions (no Supabase, never in production) satisfy MFA.
+- (Deferred with MFA) Simulation sessions (no Supabase, never in production) satisfy MFA.
 - Never send `internal_sensitive` payloads to a cloud model, in any routing mode.
 
 ## Review Focus
 
-1. An admin at `aal1` must lose every admin power, including those checked with `session.role === "admin"` directly (users page, all-users history/logs, MCP admin tools).
+1. (Deferred with MFA) An admin at `aal1` must lose every admin power, including those checked with `session.role === "admin"` directly (users page, all-users history/logs, MCP admin tools).
 2. A request with `Transfer-Encoding: chunked` and no `Content-Length` must be refused before any body read (middleware) and capped in the malware route.
 3. Retention must never delete a scan with `incident_id` set, nor non-identity scans.
-4. The login flow for a user with a verified factor must end on the MFA page, not silently in the dashboard at `aal1` with a broken experience.
+4. (Deferred with MFA) The login flow for a user with a verified factor must end on the MFA page, not silently in the dashboard at `aal1` with a broken experience.
 5. Telegram and Nara must ask for case/purpose instead of failing opaquely.
 
 ---
@@ -75,7 +79,7 @@
 - [ ] Test: no user-facing "Sandbox" claim remains in the malware module sources (read the files, assert no `/Isolated Sandbox|Sandbox Terisolasi/`), and the README malware section mentions the upload.
 - [ ] Run → FAIL; relabel to "Analisis Statis"; README states files are uploaded, parsed in memory, never executed or stored. → PASS. Commit.
 
-### Task 6: MFA state in the session; admin powers need aal2 (T4)
+### Task 6: MFA state in the session; admin powers need aal2 (T4) — DEFERRED, reverted
 
 **Files:** Create `src/lib/auth/mfa.ts`; Modify `src/lib/auth/session.ts`, `src/components/layout/soc-shell.tsx`; Test `tests/auth-mfa-session.test.ts`
 
@@ -84,21 +88,21 @@
 - [ ] Tests: admin at aal1 → `role: "soc_analyst"`, `adminPendingMfa: true`; admin at aal2 → admin; analyst unaffected; simulation → satisfied; shell renders the pending banner with a link to `/dashboard/keamanan`.
 - [ ] Run → FAIL. Implement with `supabase.auth.mfa.getAuthenticatorAssuranceLevel()` after `getUser()` succeeds. → PASS. Commit.
 
-### Task 7: MFA API and admin reset (T4)
+### Task 7: MFA API and admin reset (T4) — DEFERRED
 
 **Files:** Create `src/app/api/auth/mfa/route.ts` (GET status), `src/app/api/auth/mfa/enroll/route.ts`, `src/app/api/auth/mfa/verify/route.ts`, `src/app/api/admin/users/[id]/mfa/route.ts` (DELETE); Modify `src/app/api/auth/login/route.ts`; Test `tests/mfa-routes.test.ts`
 
 - [ ] Tests (mock `createSupabaseServerClient` / admin client): enroll removes unverified factors then returns `{ factorId, qrCode, secret }`; verify calls `challengeAndVerify` and maps a wrong code to 422 `MFA_CODE_INVALID`; login answers `mfa: "verify"` when `nextLevel` is aal2 and current aal1; admin reset deletes every factor, writes `user_mfa_reset`, refuses non-admins (404 like the users API) and resetting self.
 - [ ] Run → FAIL; implement; → PASS. Commit.
 
-### Task 8: Account security page and login redirect (T4)
+### Task 8: Account security page and login redirect (T4) — DEFERRED
 
 **Files:** Create `src/app/dashboard/keamanan/page.tsx`, `src/app/dashboard/keamanan/mfa-panel.tsx`; Modify `src/app/login/login-form.tsx`, `src/components/layout/soc-shell.tsx` (nav link), `src/app/dashboard/users/users-client.tsx` (reset button); Test `tests/mfa-panel.test.ts`
 
 - [ ] Tests (renderToStaticMarkup): not enrolled → "Daftarkan MFA" button; enrolled at aal1 → code input; aal2 → "MFA aktif"; login form helper `postLoginPath(response, next)` returns `/dashboard/keamanan?next=…` for `mfa: "verify"`.
 - [ ] Run → FAIL; implement; → PASS. Commit.
 
-### Task 9: Sensitive modules require MFA (T4)
+### Task 9: Sensitive modules require MFA (T4) — DEFERRED
 
 **Files:** Modify `src/app/api/modules/osint/identity/route.ts`, `src/app/api/modules/data-breach/route.ts`, `src/app/api/modules/data-breach/export/route.ts`, `src/app/api/mcp/tokens/route.ts`, `src/app/api/telegram/link/route.ts`, `src/app/dashboard/modules/[module]/identity-workspace.tsx`, data breach client; Test `tests/mfa-enforcement.test.ts`
 

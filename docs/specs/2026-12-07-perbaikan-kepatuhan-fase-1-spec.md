@@ -4,17 +4,20 @@ Tanggal: 2026-12-07 · Status: dikerjakan atas permintaan "perbaiki sesuai ini" 
 [KAJIAN-KEPATUHAN-KEAMANAN-INDONESIA.pdf](../reports/KAJIAN-KEPATUHAN-KEAMANAN-INDONESIA.pdf)
 · Rencana: [2026-12-07-perbaikan-kepatuhan-fase-1-plan.md](../plans/2026-12-07-perbaikan-kepatuhan-fase-1-plan.md)
 
+> **MFA ditunda (2026-12-07).** Atas instruksi pengguna "MFA jangan dibuat dulu", butir 7–11 dan keputusan builder
+> 1, 4, 5 tidak dikerjakan di fase ini. Tahap awalnya (status MFA di sesi) sempat di-commit (3c44e0c) lalu dibatalkan
+> dengan revert, karena tanpa halaman pendaftaran MFA admin akan kehilangan hak admin. Rancangan di bawah tetap
+> menjadi acuan bila MFA dikerjakan nanti.
+
 ## Tujuan
 
 Menutup temuan teknis yang dijadwalkan pada baris "0–30 hari" di Bagian 5 kajian:
-mode AI dan data sensitif (T3), MFA (T4), batas ukuran unggahan (T6), dasar pencarian OSINT Identitas (T1, sebagian),
-serta retensi riwayat OSINT (T5, sebagian). Saran kajian adalah rancangannya; dokumen ini mencatat cara penerapannya
-dan keputusan yang diambil builder.
+mode AI dan data sensitif (T3), kebijakan kata sandi (T4, sebagian; MFA ditunda), batas ukuran unggahan (T6),
+dasar pencarian OSINT Identitas (T1, sebagian), serta retensi riwayat OSINT (T5, sebagian). Saran kajian adalah
+rancangannya; dokumen ini mencatat cara penerapannya dan keputusan yang diambil builder.
 
 **Anti-sasaran (gagal walau teknis berjalan)**
 - Data `internal_sensitive` tetap bisa sampai ke AI cloud lewat jalur mana pun.
-- Admin tanpa MFA tetap memegang hak admin, atau analis bisa memakai OSINT Identitas/Data Breach tanpa MFA.
-- Analis yang belum mendaftarkan MFA terkunci tanpa jalan keluar (harus selalu bisa mendaftar sendiri, dan admin bisa mereset).
 - Riwayat yang menjadi bukti kasus ikut terhapus oleh retensi.
 - Pencarian identitas dari kanal mana pun (web, Telegram, MCP/Nara) berjalan tanpa nomor kasus dan tujuan.
 
@@ -38,7 +41,11 @@ dan keputusan yang diambil builder.
 5. Route malware tetap membaca body dengan batas byte (lapis kedua), dan `readJsonBody` membatasi JSON 1 MiB.
 6. README tidak lagi mengklaim berkas tidak pernah diunggah; label "Sandbox" di antarmuka diganti "Analisis Statis".
 
-### T4 — MFA
+### T4 — MFA (butir 7–11 ditunda) dan kata sandi
+Butir 7–11 ditunda (lihat catatan di atas); hanya butir 12 yang dikerjakan di fase ini. Bila MFA dikerjakan nanti,
+anti-sasarannya: admin tanpa MFA tetap memegang hak admin; analis memakai OSINT Identitas/Data Breach tanpa MFA;
+analis yang belum mendaftar MFA terkunci tanpa jalan keluar.
+
 7. Sesi analis membawa status MFA (`aal1`/`aal2`, sudah/belum mendaftar faktor). Sesi simulasi lokal dianggap
    memenuhi MFA (tidak ada Supabase).
 8. **Hak admin memerlukan `aal2`.** Admin yang belum memverifikasi MFA diperlakukan sebagai analis sampai verifikasi,
@@ -63,6 +70,7 @@ dan keputusan yang diambil builder.
     dan dicatat `identity_history_purged` (jumlah, batas hari) di log audit.
 
 ## Bukan sasaran fase 1 (menyusul di fase 2/3)
+- MFA (butir 7–11): ditunda atas instruksi pengguna.
 - Peran/izin khusus OSINT Identitas dan persetujuan atasan untuk preset Lengkap (sisa T1).
 - Enkripsi kolom hasil OSINT (sisa T5), worker malware terisolasi (sisa T6), pembatas laju Redis (T7),
   rantai hash log audit (T8), label "dibuat AI" dan peringatan kontradiksi (sisa T9), pemeriksaan CI (T12),
@@ -71,6 +79,8 @@ dan keputusan yang diambil builder.
   prosedur hak subjek data (T10, T11).
 
 ## Keputusan yang diambil builder (mohon dicek)
+Keputusan 1, 4, dan 5 menyangkut MFA dan ikut ditunda.
+
 1. Admin tanpa MFA **turun ke hak analis**, bukan ditolak masuk: tidak ada yang terkunci, dan semua pemeriksaan admin
    yang tersebar ikut terlindungi tanpa diubah satu per satu.
 2. Cloud AI untuk OSINT Identitas dimatikan secara bawaan dan hanya dibuka dengan flag
@@ -89,7 +99,8 @@ dan keputusan yang diambil builder.
 - Profil identitas: tanpa flag tidak ada target Groq; dengan flag Groq lebih dulu.
 - Ringkasan malware: prompt tidak memuat string, URL, metadata, nama berkas.
 - Batas body: middleware (413/411), route malware tanpa `Content-Length` di atas batas → 413.
-- MFA: status sesi, admin turun ke analis, `403 MFA_REQUIRED` di route sensitif, enroll/verify/reset dengan klien tiruan.
+- MFA (ditunda): status sesi, admin turun ke analis, `403 MFA_REQUIRED` di route sensitif, enroll/verify/reset dengan klien tiruan.
+- Kata sandi: skema pendaftaran dan formulir atur ulang menolak kurang dari 12 karakter.
 - Dasar pencarian: skema, route, Telegram, MCP, audit, riwayat.
 - Retensi: hanya baris identitas lama tanpa kasus yang dihapus; audit dicatat.
 - `pnpm run typecheck`, `pnpm run lint`, `pnpm exec vitest run`.
