@@ -12,11 +12,13 @@ import { PrefillNotice, useAssistantPrefill } from "@/features/assistant/use-pre
 import { assessAccountActivity } from "@/features/identity-osint/bot-score";
 import { identityEdgePath, layoutIdentityGraph } from "@/features/identity-osint/graph-layout";
 import { expansionKind, isExpandable, mergeExpansion } from "@/features/identity-osint/graph-merge";
+import { TOOL_PRESETS, estimateSeconds, formatEstimate, toolSelectionText, type IdentityToolId } from "@/features/identity-osint/tools";
 import type { EvidenceLevel, IdentityNode, IdentityReport } from "@/features/identity-osint/types";
 import { useDeepLinkedScan } from "@/features/scan-history/use-deep-linked-scan";
 import { AccountActivityDetails, InstagramBotDetails } from "./account-analysis-panel";
 import { IdentityAiPanel, reviewLabels } from "./identity-ai-panel";
 import { MapsPanel } from "./places-map";
+import { IdentityToolPicker, TOOL_STORAGE_KEY, loadToolSelection, missingUsernameTool } from "./identity-tool-picker";
 import { ProfilePanel } from "./profile-panel";
 import { TrustPanel } from "./trust-panel";
 
@@ -457,9 +459,20 @@ export function IdentityWorkspace() {
     setPhone(params.get("phone") ?? "");
     setPrefilled(true);
   });
-  const [includeAi, setIncludeAi] = useState(true);
-  const [includeSocialProviders, setIncludeSocialProviders] = useState(true);
-  const [includeRegistrations, setIncludeRegistrations] = useState(true);
+  // Tool selection (preset or custom), remembered per browser; read after mount so server and client render alike.
+  const [tools, setTools] = useState<IdentityToolId[]>(() => [...TOOL_PRESETS.standard]);
+  useEffect(() => {
+    setTools(loadToolSelection(window.localStorage.getItem(TOOL_STORAGE_KEY)));
+  }, []);
+  const chooseTools = (next: IdentityToolId[]) => {
+    setTools(next);
+    try {
+      window.localStorage.setItem(TOOL_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      /* storage unavailable (private mode): the choice lasts for this page only */
+    }
+  };
+  const includeAi = tools.includes("ai");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<IdentityReport | null>(null);
@@ -513,6 +526,10 @@ export function IdentityWorkspace() {
       ? err.message
       : "Waktu pencarian habis. Periksa koneksi server lalu coba kembali.";
   const hasInput = !!(username.trim() || email.trim() || phone.trim());
+  const inputs = { username: !!username.trim(), email: !!email.trim(), phone: !!phone.trim() };
+  // With nothing typed yet, estimate for the most common search: a username.
+  const estimateInputs = hasInput ? inputs : { username: true, email: false, phone: false };
+  const blockedByTools = missingUsernameTool(tools, inputs);
 
   async function lookup(payload: {
     target: string;
@@ -524,7 +541,8 @@ export function IdentityWorkspace() {
     const response = await fetch("/api/modules/osint/identity", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...payload, includeSocialProviders, includeRegistrations }),
+      // With `tools` the server ignores the legacy booleans; an expansion drops AI.
+      body: JSON.stringify({ ...payload, tools: payload.includeAi ? tools : tools.filter((t) => t !== "ai") }),
       signal: AbortSignal.timeout(300000),
     });
     const body = (await response.json()) as {
@@ -678,59 +696,12 @@ export function IdentityWorkspace() {
               akan digabungkan dalam graf yang sama.
             </p>
 
-            <div className="space-y-2 rounded-md border border-hairline bg-canvas p-3.5">
-              <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm text-ink">
-                <input
-                  type="checkbox"
-                  checked={includeSocialProviders}
-                  onChange={(e) => setIncludeSocialProviders(e.target.checked)}
-                  disabled={loading}
-                  className="mt-1 h-4 w-4 accent-[var(--accent-primary)]"
-                />
-                <span>
-                  <span className="font-medium">
-                    Google Maps (Apify) dan pemeriksaan Instagram &amp; X
-                  </span>
-                  <span className="mt-0.5 block text-xs text-[var(--status-warn-text)]">
-                    Nomor atau domain yang memenuhi syarat dapat dikirim ke Apify untuk listing
-                    bisnis (dapat memakai kredit).
-                  </span>
-                </span>
-              </label>
-
-              <label className="flex min-h-11 cursor-pointer items-start gap-3 border-t border-hairline pt-2 text-sm text-ink">
-                <input
-                  type="checkbox"
-                  checked={includeRegistrations}
-                  onChange={(e) => setIncludeRegistrations(e.target.checked)}
-                  disabled={loading}
-                  className="mt-1 h-4 w-4 accent-[var(--accent-primary)]"
-                />
-                <span>
-                  <span className="font-medium">Cek registrasi dan jejak akun</span>
-                  <span className="mt-0.5 block text-xs text-stone">
-                    Email atau nomor dikirim ke platform yang diperiksa. Cek registrasi tidak
-                    menunjukkan pemilik akun.
-                  </span>
-                </span>
-              </label>
-
-              <label className="flex min-h-11 cursor-pointer items-start gap-3 border-t border-hairline pt-2 text-sm text-ink">
-                <input
-                  type="checkbox"
-                  checked={includeAi}
-                  onChange={(e) => setIncludeAi(e.target.checked)}
-                  disabled={loading}
-                  className="mt-1 h-4 w-4 accent-[var(--accent-primary)]"
-                />
-                <span>
-                  <span className="font-medium">Tambahkan penjelasan AI</span>
-                  <span className="mt-0.5 block text-xs text-stone">
-                    Bukti publik diringkas oleh layanan AI yang dikonfigurasi.
-                  </span>
-                </span>
-              </label>
-            </div>
+            <IdentityToolPicker
+              selected={tools}
+              onChange={chooseTools}
+              inputs={estimateInputs}
+              disabled={loading}
+            />
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
@@ -738,7 +709,7 @@ export function IdentityWorkspace() {
               type="submit"
               data-assistant-action="run"
               data-assistant-label="Jalankan OSINT akun media sosial, email, nomor telepon"
-              disabled={loading || !hasInput}
+              disabled={loading || !hasInput || blockedByTools}
               className="btn-editorial-primary inline-flex min-h-11 items-center gap-2 rounded-md px-5 py-2 text-xs font-bold tracking-[0.12em] uppercase transition disabled:cursor-not-allowed disabled:opacity-50"
             >
               {loading ? <ButtonSpinner /> : null}
@@ -771,8 +742,8 @@ export function IdentityWorkspace() {
             {includeAi ? ", disertai penjelasan AI" : ""}.
           </p>
           <p className="mt-1.5 text-xs text-stone">
-            Proses dapat berlangsung hingga 5 menit. Hasil parsial dan keterbatasan sumber akan
-            ditampilkan setelah selesai.
+            Perkiraan {formatEstimate(estimateSeconds(tools, estimateInputs))}. Hasil parsial dan
+            keterbatasan sumber akan ditampilkan setelah selesai.
           </p>
         </div>
       ) : null}
@@ -818,6 +789,9 @@ export function IdentityWorkspace() {
             <time dateTime={result.checkedAt} className="font-mono-data text-xs text-stone">
               Diperiksa {new Date(result.checkedAt).toLocaleString("id-ID")}
             </time>
+            {result.tools ? (
+              <p className="text-xs text-stone">{toolSelectionText(result.tools)}</p>
+            ) : null}
             <ul className="grid gap-2 sm:grid-cols-2">
               {result.sources.map((source) => (
                 <li

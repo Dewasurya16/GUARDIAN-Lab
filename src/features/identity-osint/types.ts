@@ -75,6 +75,8 @@ export interface IdentitySource {
 }
 
 export interface IdentityReport {
+  /** Tools the analyst selected for this search (absent on reports saved before the tool picker). */
+  tools?: { selected: import("./tools").IdentityToolId[]; preset: import("./tools").IdentityToolPreset };
   filtering?: { checkedProfiles: number; removedProfiles: number; unverifiedProfiles: number; uncheckedProfiles: number };
   aggregation?: { inputProfiles: number; uniqueProfiles: number; duplicatesRemoved: number };
   /** Automatic expansion: contacts looked up, depth reached, extra accounts inspected, handles discovered. */

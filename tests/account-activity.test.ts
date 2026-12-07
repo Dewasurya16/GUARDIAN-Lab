@@ -130,3 +130,36 @@ it.runIf(process.env.RUN_ACCOUNT_SMOKE==="1")("checks public profile metadata an
   expect(ai.profile?.accountAnalyses?.some(a=>a.botScore!==null)).toBe(true);
   console.log(JSON.stringify({sources:input.sources.map(s=>({name:s.name,status:s.status})),samples:activities.map(n=>({source:n.activity!.source,sampleSize:n.activity!.sampleSize,windowHours:n.activity!.windowHours})),provider:ai.provider,analyses:ai.profile?.accountAnalyses?.map(a=>({nodeId:a.nodeId,verdict:a.verdict,botScore:a.botScore}))}));
 },60000);
+
+describe("profile page check left out by the analyst",()=>{
+  it("does not fetch or judge non-social pages when only the paid Instagram/X check runs",async()=>{
+    const request=vi.fn<AccountRequest>(async()=>html("<title>Jane</title><h1>Jane</h1>"));
+    const input=report(["https://github.com/person","https://www.instagram.com/person"]);
+    await enrichAccountActivity(input,{now,request,inspectPages:false,includeSocialProviders:false});
+    expect(request).not.toHaveBeenCalled();
+    expect(input.nodes.find(n=>n.url==="https://github.com/person")?.availability).toBeUndefined();
+  });
+});
+
+describe("Instagram/X left out by the analyst (tool picker)",()=>{
+  it("leaves Instagram/X unjudged and reports no blocked provider",async()=>{
+    const request=vi.fn<AccountRequest>(async()=>html("<title>Jane</title><h1>Jane</h1><p>Bio</p>"));
+    const input=report(["https://example.com/person","https://www.instagram.com/person"]);
+    await enrichAccountActivity(input,{now,request,includeSocialProviders:false,skipUnselectedProviders:true});
+    const ig=input.nodes.find(n=>n.url==="https://www.instagram.com/person")!;
+    expect(ig.availability).toBeUndefined();
+    expect(ig.activityStatus).toBeUndefined();
+    expect(input.sources.map(s=>s.name)).not.toContain("Apify / Instagram");
+    expect(input.sources.find(s=>s.name==="Pemeriksaan profil & aktivitas")?.message).toContain("1/1 profil diperiksa");
+  });
+  it("keeps the legacy behaviour (blocked provider row) without the flag",async()=>{
+    const input=report(["https://www.instagram.com/person"]);
+    await enrichAccountActivity(input,{now,request:async()=>html("x"),includeSocialProviders:false});
+    expect(input.sources.find(s=>s.name==="Apify / Instagram")?.status).toBe("blocked");
+  });
+  it("says other pages were not checked when only the paid provider ran",async()=>{
+    const input=report(["https://example.com/person","https://www.instagram.com/person"]);
+    await enrichAccountActivity(input,{now,request:async()=>html("x"),inspectPages:false,includeSocialProviders:false});
+    expect(input.sources.find(s=>s.name==="Pemeriksaan profil & aktivitas")?.message).toContain("Cek halaman profil lain tidak dipilih");
+  });
+});

@@ -153,3 +153,17 @@ describe("manual expansion merge", () => {
     expect(base.expansions).toBeUndefined();
   });
 });
+
+describe("pivot without the contact lookup", () => {
+  it("still links and registration-checks published emails but does not call Gravatar/GitHub/DNS", async () => {
+    const report = usernameReport([{ id: "p1", url: "https://forum.example/u/person", emails: ["x@example.com"] }]);
+    const fetchImpl = vi.fn<typeof fetch>(async () => json({}, 404));
+    const resolveMx = vi.fn(async () => []);
+    const run = vi.fn(async () => ({ invalid: true }));
+    await pivotPublishedContacts(report, { now, fetchImpl, resolveMx, lookupContacts: false, registrations: { enabled: true, run }, userScanner: false });
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(resolveMx).not.toHaveBeenCalled();
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(report.nodes.some(n => n.kind === "email" && n.label === "x@example.com")).toBe(true);
+  });
+});

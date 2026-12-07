@@ -103,6 +103,8 @@ export function assessIdentityTrust(report: IdentityReport): TrustAssessment {
   const profiles = report.nodes.filter(n => n.kind === "profile");
   const valid = profiles.filter(isValidAccount);
   const corroborated = valid.filter(isCorroborated);
+  // Candidates no source read (profile check not selected, no user-scanner/provider data): unknown, not "none valid".
+  const unread = profiles.length > 0 && !profiles.some(p => p.availability || p.userScanner || isCorroborated(p) || p.instagramBot);
   const contactIds = new Set(report.nodes.filter(n => n.kind === "email" || (n.kind === "phone_info" && n.evidence !== "metadata")).map(n => n.id));
   if (report.kind !== "username") contactIds.add(report.nodes.find(n => n.kind === "target")?.id ?? "target");
   // Linked = an account tied to an email/phone, directly or through a profile such as Gravatar.
@@ -149,8 +151,8 @@ export function assessIdentityTrust(report: IdentityReport): TrustAssessment {
   const factors: TrustFactor[] = [
     { key: "valid_accounts", label: "Jumlah akun valid", weight: W.valid,
       rule: "20 poin per akun valid yang dikuatkan sumber (dipublikasikan/ditautkan, user-scanner confirmed/likely), 10 poin per akun yang hanya dapat diakses dengan username sama; maks. 100",
-      score: profiles.length ? clamp(corroborated.length * 20 + (valid.length - corroborated.length) * 10) : null,
-      detail: `${valid.length} dari ${profiles.length} akun dapat diakses; ${corroborated.length} dikuatkan sumber, ${valid.length - corroborated.length} hanya kecocokan username (bisa milik orang lain).` },
+      score: profiles.length && !unread ? clamp(corroborated.length * 20 + (valid.length - corroborated.length) * 10) : null,
+      detail: unread ? `${profiles.length} kandidat akun belum diperiksa (cek halaman profil tidak dijalankan), sehingga jumlah akun valid tidak dinilai.` : `${valid.length} dari ${profiles.length} akun dapat diakses; ${corroborated.length} dikuatkan sumber, ${valid.length - corroborated.length} hanya kecocokan username (bisa milik orang lain).` },
     { key: "cross_platform", label: "Konfirmasi lintas platform (user-scanner)", weight: W.cross,
       rule: "25 poin per akun terkonfirmasi + 12 per akun kemungkinan − 15 per akun bertentangan (60%), digabung dengan konsistensi nama antarprofil (40%)",
       score: crossScore,
@@ -208,7 +210,7 @@ export function assessIdentityTrust(report: IdentityReport): TrustAssessment {
   if (report.nodes.some(n => n.kind === "phone_info" && n.evidence === "metadata" && /VoIP|Tarif premium/.test(n.label))) scamSignals.push({ label: "Nomor VoIP / tarif premium", points: 10, detail: "Jenis nomor mudah dibuat anonim atau dipakai untuk penipuan tarif; bukan bukti penipuan." });
   if (contactTarget && footprintChecks && !registeredPlatforms && !profiles.length) scamSignals.push({ label: "Tanpa jejak registrasi", points: 10, detail: "Email/nomor tidak terdaftar di platform mana pun yang diperiksa dan tidak ada akun terkait: baru, sekali pakai, atau jarang dipakai." });
   const unlinked = report.combined?.inputs.filter(i => !report.combined!.corroborated.includes(i.nodeId)).length ?? 0;
-  if (unlinked) scamSignals.push({ label: "Kontak tidak terhubung ke akun", points: 10, detail: `${unlinked} email/nomor yang diberikan bersama target tidak dihubungkan oleh sumber mana pun.` });
+  if (unlinked && !unread) scamSignals.push({ label: "Kontak tidak terhubung ke akun", points: 10, detail: `${unlinked} email/nomor yang diberikan bersama target tidak dihubungkan oleh sumber mana pun.` });
   if (conflicting > confirmed) scamSignals.push({ label: "Identitas bertentangan", points: 10, detail: `${conflicting} akun bertentangan dengan ${confirmed} akun terkonfirmasi; handle mungkin dipakai beberapa pihak atau ditiru.` });
   const claimedPlaces = report.nodes.filter(n => n.kind === "place" && n.place?.unclaimed === false && !n.place.closed).length;
   if (claimedPlaces && scamSignals.length && !strong) scamSignals.push({ label: "Listing bisnis terverifikasi", points: -10, detail: `${claimedPlaces} listing Google Maps yang diklaim pemiliknya mencantumkan nomor/domain ini.` });

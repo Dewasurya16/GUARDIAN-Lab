@@ -552,3 +552,24 @@ describe("identity trust score — classification (trust-v6)", () => {
     });
   });
 });
+
+describe("identity trust score — profiles nobody checked (tool picker)", () => {
+  // Maigret/Sherlock candidates without the profile check: no availability, no user-scanner rating.
+  const unchecked = (id: string) => profile(id, { availability: undefined });
+
+  it("leaves the valid-accounts factor empty instead of scoring 0", () => {
+    const trust = assessIdentityTrust(report([unchecked("a"), unchecked("b"), unchecked("c")]));
+    expect(trust.factors.find(f => f.key === "valid_accounts")?.score).toBeNull();
+    expect(trust.score).toBeNull();
+  });
+
+  it("does not count unlinked extra contacts against the target when no profile could be read", () => {
+    const trust = assessIdentityTrust(report([unchecked("a")], { combined: { inputs: [{ kind: "email", value: "x@example.com", nodeId: "email-x" }], corroborated: [] } }));
+    expect(trust.risks.scam.signals.map(s => s.label)).not.toContain("Kontak tidak terhubung ke akun");
+  });
+
+  it("still scores 0 when profiles were checked and none was reachable", () => {
+    const trust = assessIdentityTrust(report([profile("a", { availability: { status: "unverified", reason: "", checkedAt: "" } })]));
+    expect(trust.factors.find(f => f.key === "valid_accounts")?.score).toBe(0);
+  });
+});

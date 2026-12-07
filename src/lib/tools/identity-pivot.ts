@@ -10,7 +10,8 @@ import { addEdge, addNode, expandEmail, expandPhone, handleFromProfileUrl, isInt
 export const EXPANSION_LIMITS = { depth: 2, emails: 8, phones: 8, inspections: 12, usernames: 15, timeoutMs: 40_000 } as const;
 
 /** userScanner: emails found here are scanned in the background (own request-level signal, not the 40 s pivot budget) and merged at the end. */
-export interface PivotOptions extends ContactLookupOptions { request?: AccountRequest; registrations?: RegistrationOptions; userScanner?: UserScannerOptions | false }
+/** lookupContacts=false (contact lookup not selected): emails are linked and registration-checked, not sent to Gravatar/GitHub/DNS. */
+export interface PivotOptions extends ContactLookupOptions { request?: AccountRequest; registrations?: RegistrationOptions; userScanner?: UserScannerOptions | false; lookupContacts?: boolean }
 
 interface LinkedContact { key: string; kind: "email" | "phone"; value: string; nodeId: string; meta?: PhoneMetadata; shares: number }
 
@@ -101,7 +102,7 @@ export async function pivotPublishedContacts(report: IdentityReport, options: Pi
     // user-scanner email footprint (budgeted in USER_SCANNER_LIMITS) runs in the background.
     for (const c of batch) if (c.kind === "email") footprints.push(runUserScanner(report, c.nodeId, "email", c.value, options.userScanner));
     expansions.push(...await Promise.all(batch.map(c => c.kind === "email"
-      ? expandEmail(report, c.nodeId, c.value, { ...options, signal, now })
+      ? options.lookupContacts === false ? Promise.resolve<Expansion>({ sources: [], searches: [] }) : expandEmail(report, c.nodeId, c.value, { ...options, signal, now })
       : Promise.resolve(expandPhone(report, c.nodeId, c.meta!, false)))));
     // Which platforms each published email/number is registered on (budgeted in REGISTRATION_LIMITS).
     await Promise.all(batch.map(c => checkRegistrations(report, c.nodeId, c.kind === "email" ? { kind: "email", value: c.value } : { kind: "phone", meta: c.meta! }, options.registrations && { ...options.registrations, signal })));

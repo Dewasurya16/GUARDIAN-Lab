@@ -28,7 +28,8 @@ const Row = z.object({
 });
 
 
-export interface InstagramBotOptions { config?: SocialProviderConfig; signal?: AbortSignal; fetchImpl?: typeof fetch; now?: number }
+/** skipAccounts: profile node ids an earlier wave already considered; not checked again, counted toward INSTAGRAM_BOT_LIMIT. */
+export interface InstagramBotOptions { config?: SocialProviderConfig; signal?: AbortSignal; fetchImpl?: typeof fetch; now?: number; skipAccounts?: ReadonlySet<string> }
 
 function toDetection(row: z.infer<typeof Row>, now: number): InstagramBotDetection {
   const status = row.status === "ok" ? "ok" : /not.?found|missing|does.?not.?exist/i.test(row.status ?? "") ? "not_found" : row.isPrivate ? "private" : row.status ? "error" : "ok";
@@ -60,8 +61,10 @@ export function instagramCandidates(report: IdentityReport): { node: IdentityNod
 export async function detectInstagramBots(report: IdentityReport, options: InstagramBotOptions = {}): Promise<void> {
   if (process.env.INSTAGRAM_BOT_DETECTOR === "false") return;
   const all = instagramCandidates(report);
-  if (!all.length) return;
-  const targets = all.slice(0, INSTAGRAM_BOT_LIMIT);
+  const skip = options.skipAccounts;
+  const done = skip ? Math.min(INSTAGRAM_BOT_LIMIT, all.filter(c => skip.has(c.node.id)).length) : 0;
+  const targets = all.filter(c => !skip?.has(c.node.id)).slice(0, INSTAGRAM_BOT_LIMIT - done);
+  if (!targets.length) return;
   const name = "Deteksi bot Instagram (Apify)";
   const config = options.config ?? loadSocialProviderConfig();
   if (!config.apifyToken) {
