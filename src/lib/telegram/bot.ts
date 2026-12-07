@@ -6,7 +6,7 @@ import { acceptsLongInput,appOrigin,featureGroups,featureKeyboard,featurePrompts
 import { executeTelegramFeature,executeTelegramQr,runTelegramIdentity } from "./executor";
 import { fetchWithRetry } from "@/lib/http/network-retry";
 import { decodeQrImage,MAX_QR_IMAGE_BYTES } from "./qr-image";
-import { formatIdentitySummary,parseIdentityInput,renderIdentityGraphHtml,type IdentityInput } from "./identity";
+import { formatIdentitySummary,parseIdentityInput,renderIdentityGraphHtml,type TelegramIdentityRequest } from "./identity";
 import type { IdentityReport } from "@/features/identity-osint/types";
 import { routeTelegramMessage,type TelegramRoute } from "./ai";
 import { COOLDOWN_REFUSAL,INJECTION_REFUSAL,STRIKE_LIMIT,assessInjection,sanitizeUserText } from "./guard";
@@ -118,7 +118,7 @@ async function linkedRole(userId:string):Promise<AnalystRole> {
   }catch{return "soc_analyst";}
 }
 interface Dependencies {store:typeof telegramStore;send:typeof telegramApi;active:typeof activeUser;route:typeof routeTelegramMessage;
-  role?:typeof linkedRole;identity?:(input:IdentityInput,userId:string,signal:AbortSignal)=>Promise<IdentityReport>;document?:typeof telegramSendDocument;
+  role?:typeof linkedRole;identity?:(input:TelegramIdentityRequest,userId:string,signal:AbortSignal)=>Promise<IdentityReport>;document?:typeof telegramSendDocument;
   download?:typeof telegramDownload;decodeQr?:typeof decodeQrImage}
 const TELEGRAM_MESSAGE_LIMIT=4096;
 export async function handleTelegramUpdate(raw:unknown,deps:Dependencies={store:telegramStore,send:telegramApi,active:activeUser,route:routeTelegramMessage}) {

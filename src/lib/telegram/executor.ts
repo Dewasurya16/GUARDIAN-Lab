@@ -11,19 +11,20 @@ import { defaultBreachMode, searchDataBreach } from "@/lib/tools/data-breach-sea
 import { runIdentityAnalysis } from "@/lib/tools/identity-analysis";
 import { checkQrLink } from "@/lib/tools/qr-link-check";
 import { breachText, detectOsSnapshot, phishingArgs, qrContentText, qrLinkText } from "./format";
-import type { IdentityInput } from "./identity";
+import type { TelegramIdentityRequest } from "./identity";
 
 /**
  * Telegram identity OSINT: same pipeline as the web route. Paid Instagram/X providers and the AI
  * narrative are off in chat to bound cost and time; the deterministic trust score still runs.
  */
-export async function runTelegramIdentity(input: IdentityInput, userId: string, signal: AbortSignal): Promise<IdentityReport> {
-  const report = await runIdentityAnalysis({ ...input, includeAi: false, includeSocialProviders: false }, { signal, userScannerPivot: false });
+export async function runTelegramIdentity(input: TelegramIdentityRequest, userId: string, signal: AbortSignal): Promise<IdentityReport> {
+  const { justification, ...lookup } = input;
+  const report: IdentityReport = { ...await runIdentityAnalysis({ ...lookup, includeAi: false, includeSocialProviders: false }, { signal, userScannerPivot: false }), justification };
   try {
     // Like the web route: record the activity, never the queried name, email, phone or results.
     await getSocWorkspaceRepository().appendAuditLog({ actorId: userId, actorType: "user", action: "identity_osint_lookup", resourceType: "identity_lookup",
       resourceId: `tg_${crypto.randomUUID()}`, dataClassification: "internal_sensitive", modelProvider: null, modelName: null,
-      metadata: { channel: "telegram", kind: report.kind, combinedInputs: report.combined?.inputs.map(i => i.kind) ?? [], combinedCorroborated: report.combined?.corroborated.length ?? 0,
+      metadata: { channel: "telegram", caseRef: justification.caseRef, purpose: justification.purpose, kind: report.kind, combinedInputs: report.combined?.inputs.map(i => i.kind) ?? [], combinedCorroborated: report.combined?.corroborated.length ?? 0,
         nodeCount: report.nodes.length, trust: report.trust ? { verdict: report.trust.verdict, score: report.trust.score } : null, abuseHits: report.abuse?.hits.length ?? 0 } });
   } catch { /* audit storage unavailable: the analysis result is still delivered */ }
   return report;

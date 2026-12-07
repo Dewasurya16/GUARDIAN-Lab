@@ -290,8 +290,8 @@ describe("Telegram OSINT Identitas",()=>{
     const full={...deps,identity,document};
     await handleTelegramUpdate({update_id:40,callback_query:{id:"c40",from:{id:42},message:update("/menu").message,data:"feature:osint_identity"}},full);
     expect(await deps.store.getPending("42")).toBe("osint_identity");
-    await handleTelegramUpdate(update("johndoe, john@mail.com, +62 812 3456 7890",41),full);
-    expect(identity).toHaveBeenCalledWith({target:"johndoe",kind:"username",email:"john@mail.com",phone:"+62 812 3456 7890"},"user",expect.any(AbortSignal));
+    await handleTelegramUpdate(update("johndoe, john@mail.com, +62 812 3456 7890\nKasus: SPRIN/012/XII/2026\nTujuan: verifikasi akun dalam aduan penipuan",41),full);
+    expect(identity).toHaveBeenCalledWith({target:"johndoe",kind:"username",email:"john@mail.com",phone:"+62 812 3456 7890",justification:{caseRef:"SPRIN/012/XII/2026",purpose:"verifikasi akun dalam aduan penipuan"}},"user",expect.any(AbortSignal));
     await vi.waitFor(()=>expect(document).toHaveBeenCalled());
     const texts=deps.send.mock.calls.map(c=>c[1].text).join("\n");
     expect(texts).toContain("Analisis dimulai");expect(texts).toContain("Indikasi akun valid (skor 70/100)");

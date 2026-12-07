@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { ASSISTANT_FEATURES, PREFILL_FLAG } from "@/features/assistant/catalog";
+import { CASE_REF_MAX, PURPOSE_MAX, parseJustification } from "@/features/identity-osint/justification";
 import type { IdentityReport } from "@/features/identity-osint/types";
 import { runIdentityAnalysis } from "@/lib/tools/identity-analysis";
 import { runMalwareHashScan } from "@/lib/tools/malware-scan";
@@ -140,19 +141,31 @@ export const osintIdentityLookup = defineTool({
   input: {
     username: z.string().max(100).nullable().default(null), email: z.string().max(254).nullable().default(null), phone: z.string().max(32).nullable().default(null),
     paid_providers: z.boolean().default(false).describe("Metrik Instagram/X + Bot Detector Instagram + lokasi bisnis Google Maps (berbayar)"),
+    case_ref: z.string().max(CASE_REF_MAX).nullable().default(null)
+      .describe("WAJIB. Nomor kasus atau surat tugas persis seperti disebut pengguna. Jangan mengarang; bila belum disebut, tanyakan dulu."),
+    purpose: z.string().max(PURPOSE_MAX).nullable().default(null)
+      .describe("WAJIB. Tujuan pencarian dengan kata-kata pengguna (minimal 10 karakter). Jangan mengarang; bila belum disebut, tanyakan dulu."),
   },
   grounded: { username: "username", email: "email", phone: "phone" },
+  validate: a => {
+    const basis = parseJustification({ caseRef: a.case_ref ?? undefined, purpose: a.purpose ?? undefined });
+    if (basis.ok) return null;
+    return a.case_ref && a.purpose ? basis.message : "Penelusuran identitas memerlukan nomor kasus atau surat tugas dan tujuan pencarian. Sebutkan keduanya bersama targetnya.";
+  },
   risk: a => (a.paid_providers ? 2 : 1), long: true,
   confirmText: a => `Penelusuran ${a.username ?? a.email ?? a.phone} dengan metrik Instagram, X, Bot Detector Instagram, dan lokasi bisnis Google Maps memakai kredit Apify, sekitar lima sen dolar per pencarian.`,
   startText: a => `Saya telusuri ${a.username ?? a.email ?? a.phone}. Prosesnya bisa beberapa menit, saya kabari saat selesai.`,
-  auditArgs: a => ({ kinds: (["username", "email", "phone"] as const).filter(k => a[k]), paidProviders: a.paid_providers }),
+  auditArgs: a => ({ kinds: (["username", "email", "phone"] as const).filter(k => a[k]), paidProviders: a.paid_providers, caseRef: a.case_ref, purpose: a.purpose }),
   async run(a, ctx) {
     const target = a.username ?? a.email ?? a.phone;
     if (!target) throw new Error("no target");
-    const report = await runIdentityAnalysis({
+    const basis = parseJustification({ caseRef: a.case_ref ?? undefined, purpose: a.purpose ?? undefined });
+    if (!basis.ok) throw new Error("no basis"); // validate() already answered the user
+    const found = await runIdentityAnalysis({
       target, kind: a.username ? "username" : a.email ? "email" : "phone", includeAi: false, includeSocialProviders: a.paid_providers,
       email: a.username ? a.email ?? undefined : undefined, phone: a.username || a.email ? (a.phone && target !== a.phone ? a.phone : undefined) : undefined,
     }, { signal: ctx.signal, userScannerPivot: ctx.entry !== "telegram" });
+    const report = { ...found, justification: basis.value };
     const t = report.trust;
     return {
       spoken: speakIdentity(report),

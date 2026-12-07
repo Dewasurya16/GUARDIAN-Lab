@@ -222,3 +222,14 @@ describe("assessment printed in the report", () => {
     expect(trustForPrint({ ...report, trust: undefined, abuse: undefined })).toBeNull();
   });
 });
+
+describe("printed basis of the search", () => {
+  it("prints the case reference and purpose when the search recorded them", () => {
+    const report = sample();
+    report.justification = { caseRef: "SPRIN/012/XII/2026", purpose: "Verifikasi akun yang dilaporkan dalam aduan penipuan" };
+    const html = render(report);
+    expect(html).toContain("Nomor kasus / surat tugas <b>SPRIN/012/XII/2026</b>");
+    expect(html).toContain("Verifikasi akun yang dilaporkan dalam aduan penipuan");
+    expect(render(sample())).not.toContain("Nomor kasus");
+  });
+});

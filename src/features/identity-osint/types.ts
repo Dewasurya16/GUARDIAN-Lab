@@ -75,6 +75,8 @@ export interface IdentitySource {
 }
 
 export interface IdentityReport {
+  /** Case reference and purpose the search was run for (absent on reports saved before it was required). */
+  justification?: import("./justification").IdentityJustification;
   /** Tools the analyst selected for this search (absent on reports saved before the tool picker). */
   tools?: { selected: import("./tools").IdentityToolId[]; preset: import("./tools").IdentityToolPreset };
   filtering?: { checkedProfiles: number; removedProfiles: number; unverifiedProfiles: number; uncheckedProfiles: number };

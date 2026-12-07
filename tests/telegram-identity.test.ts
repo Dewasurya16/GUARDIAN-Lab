@@ -10,10 +10,10 @@ describe("Telegram identity input", () => {
     ["john@mail.com 081234567890", { target: "john@mail.com", kind: "email", phone: "081234567890" }],
     ["+6281234567890", { target: "+6281234567890", kind: "phone" }],
   ])("parses %j", (raw, expected) => {
-    expect(parseIdentityInput(raw)).toEqual({ ok: true, input: expect.objectContaining(expected) });
+    expect(parseIdentityInput(`${raw}\nKasus: SPRIN/012/XII/2026\nTujuan: verifikasi akun dalam aduan penipuan`)).toEqual({ ok: true, input: expect.objectContaining(expected) });
   });
   it.each(["", "a, b", "a b c d", "john doe!", "+123456789012345678", "x@y.com, z@w.com"])("rejects %j", raw => {
-    expect(parseIdentityInput(raw).ok).toBe(false);
+    expect(parseIdentityInput(`${raw}\nKasus: SPRIN/012/XII/2026\nTujuan: verifikasi akun dalam aduan penipuan`).ok).toBe(false);
   });
 });
 

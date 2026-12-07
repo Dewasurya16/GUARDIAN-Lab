@@ -39,6 +39,8 @@ export async function executeTool(tool: AnyTool, rawArgs: unknown, ctx: ToolCont
   const parsed = z.object(tool.input).strict().safeParse(rawArgs ?? {});
   if (!parsed.success) return { status: "error", tool: name, spoken: "Isian untuk perintah itu tidak valid. Sebutkan ulang nilainya." };
   const args = parsed.data as Record<string, unknown>;
+  const problem = tool.validate?.(args as never);
+  if (problem) return { status: "error", tool: name, spoken: problem };
 
   if (tool.adminOnly && ctx.role !== "admin") return { status: "denied", tool: name, spoken: "Fitur ini hanya untuk Admin SOC." };
   const risk = riskOf(tool, args);

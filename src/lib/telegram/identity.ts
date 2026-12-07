@@ -1,7 +1,14 @@
+import { parseJustification, type IdentityJustification } from "@/features/identity-osint/justification";
 import type { IdentityNode, IdentityReport } from "@/features/identity-osint/types";
 
 /** Parsed Telegram identity input: one primary target plus optional extra email/phone. */
 export interface IdentityInput { target: string; kind: "username" | "email" | "phone"; email?: string; phone?: string }
+/** A search the chat may run: the input plus its case reference and purpose. */
+export interface TelegramIdentityRequest extends IdentityInput { justification: IdentityJustification }
+
+/** "Kasus: SPRIN/012/XII/2026" and "Tujuan: ..." lines, in any case and spacing. */
+const BASIS_LINE = /^\s*(kasus|tujuan)\s*:\s*(.*)$/i;
+const BASIS_MISSING = "Tambahkan dasar pencarian: baris Kasus: (nomor kasus atau surat tugas) dan baris Tujuan: (untuk apa data ini dicari).";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE = /^\+?[\d\s().-]+$/;
@@ -11,8 +18,25 @@ const digits = (v: string) => v.replace(/\D/g, "").length;
 /**
  * "johndoe", "johndoe, john@mail.com", "johndoe\n+62 812 3456 7890". Commas, semicolons and new
  * lines always separate; spaces separate too unless the piece is a phone number written with spaces.
+ * The "Kasus:" and "Tujuan:" lines are read first; both are required.
  */
-export function parseIdentityInput(raw: string): { ok: true; input: IdentityInput } | { ok: false; error: string } {
+export function parseIdentityInput(raw: string): { ok: true; input: TelegramIdentityRequest } | { ok: false; error: string } {
+  const basis: { caseRef?: string; purpose?: string } = {};
+  const rest: string[] = [];
+  for (const line of raw.split(/\r?\n/)) {
+    const match = BASIS_LINE.exec(line);
+    if (!match) rest.push(line);
+    else basis[match[1]!.toLowerCase() === "kasus" ? "caseRef" : "purpose"] = match[2];
+  }
+  const identity = parseTargets(rest.join("\n"));
+  if (!identity.ok) return identity;
+  if (basis.caseRef === undefined || basis.purpose === undefined) return { ok: false, error: BASIS_MISSING };
+  const justification = parseJustification(basis);
+  if (!justification.ok) return { ok: false, error: justification.message };
+  return { ok: true, input: { ...identity.input, justification: justification.value } };
+}
+
+function parseTargets(raw: string): { ok: true; input: IdentityInput } | { ok: false; error: string } {
   const tokens = raw.split(/[\n,;|]+/).map(t => t.trim()).filter(Boolean)
     .flatMap(t => PHONE.test(t) ? [t] : t.split(/\s+/)).filter(Boolean);
   if (!tokens.length) return { ok: false, error: "Kirim minimal satu username, email, atau nomor telepon." };
@@ -41,6 +65,7 @@ export function formatIdentitySummary(report: IdentityReport, input: IdentityInp
   const usernames = report.nodes.filter(n => n.kind === "username").length;
   const trust = report.trust;
   const lines = ["Hasil OSINT Akun Media Sosial, Email, Nomor Telepon",
+    ...(report.justification ? [`Kasus: ${report.justification.caseRef} · Tujuan: ${report.justification.purpose}`] : []),
     `Input: ${[`${input.kind === "username" ? "username" : input.kind === "email" ? "email" : "nomor"} ${report.target}`, input.email ? `email ${input.email}` : "", input.phone ? `nomor ${input.phone}` : ""].filter(Boolean).join(" · ")}`,
     "",
     `Verifikasi: ${trust ? `${trust.label}${trust.score !== null ? ` (skor ${trust.score}/100)` : ""}` : "belum dapat dinilai"}`,

@@ -38,8 +38,9 @@ export function appOrigin():string {
 }
 
 export const featurePrompts:Record<Exclude<FeatureId,InstantFeatureId>,string>={
-  osint_identity:["Kirim username saja, atau gabungkan dengan email dan/atau nomor telepon (maks. satu dari tiap jenis).",
-    "Pisahkan dengan koma atau baris baru. Contoh:","johndoe","johndoe, john@mail.com","johndoe, john@mail.com, +6281234567890","",
+  osint_identity:["Kirim username saja, atau gabungkan dengan email dan/atau nomor telepon (maks. satu dari tiap jenis), lalu dasar pencarian di baris Kasus: dan Tujuan:.",
+    "Contoh:","johndoe, john@mail.com, +6281234567890","Kasus: SPRIN/012/XII/2026","Tujuan: verifikasi akun yang dilaporkan dalam aduan penipuan","",
+    "Nomor kasus atau surat tugas (3–100 karakter) dan tujuan (10–300 karakter) wajib diisi dan dicatat di log audit.",
     "Semua input digabung dalam satu graph. Analisis berjalan di latar belakang hingga ±3 menit; hasil dan file graph dikirim otomatis."].join("\n"),
   phishing:["Kirim salah satu:","• URL, domain, IP, atau alamat email pengirim, misalnya https://contoh.com/login",
     "• isi email mentah (header + isi) yang ditempel",

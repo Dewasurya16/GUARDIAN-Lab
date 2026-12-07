@@ -11,7 +11,9 @@ vi.mock("@/lib/tools/identity-osint", async (original) => ({ ...await original<o
 import { POST } from "@/app/api/modules/osint/identity/route";
 
 let user = 0;
-const request = (body: unknown = { target: "private@example.com" }) => new Request("http://localhost/api/modules/osint/identity", { method: "POST", body: JSON.stringify(body) });
+// Every search carries its case reference and purpose; tests about the basis itself are in identity-justification.test.ts.
+const BASIS = { caseRef: "SPRIN/012/XII/2026", purpose: "Verifikasi akun yang dilaporkan dalam aduan" };
+const request = (body: object = { target: "private@example.com" }) => new Request("http://localhost/api/modules/osint/identity", { method: "POST", body: JSON.stringify({ justification: BASIS, ...body }) });
 const report: IdentityReport = { kind: "email", target: "private@example.com", checkedAt: "2026-01-01T00:00:00Z", nodes: [], edges: [], sources: [{ name: "GitHub", status: "empty", message: "none" }], notices: [], searches: [] };
 
 beforeEach(() => {

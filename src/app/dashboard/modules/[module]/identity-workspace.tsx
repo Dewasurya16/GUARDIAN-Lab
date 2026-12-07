@@ -12,11 +12,13 @@ import { PrefillNotice, useAssistantPrefill } from "@/features/assistant/use-pre
 import { assessAccountActivity } from "@/features/identity-osint/bot-score";
 import { identityEdgePath, layoutIdentityGraph } from "@/features/identity-osint/graph-layout";
 import { expansionKind, isExpandable, mergeExpansion } from "@/features/identity-osint/graph-merge";
+import { parseJustification, type IdentityJustification } from "@/features/identity-osint/justification";
 import { TOOL_PRESETS, estimateSeconds, formatEstimate, toolSelectionText, type IdentityToolId } from "@/features/identity-osint/tools";
 import type { EvidenceLevel, IdentityNode, IdentityReport } from "@/features/identity-osint/types";
 import { useDeepLinkedScan } from "@/features/scan-history/use-deep-linked-scan";
 import { AccountActivityDetails, InstagramBotDetails } from "./account-analysis-panel";
 import { IdentityAiPanel, reviewLabels } from "./identity-ai-panel";
+import { IdentityBasisFields, IdentityBasisNote } from "./identity-basis";
 import { MapsPanel } from "./places-map";
 import { IdentityToolPicker, TOOL_STORAGE_KEY, loadToolSelection, missingUsernameTool } from "./identity-tool-picker";
 import { ProfilePanel } from "./profile-panel";
@@ -451,6 +453,8 @@ export function IdentityWorkspace() {
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const [caseRef, setCaseRef] = useState("");
+  const [purpose, setPurpose] = useState("");
   const [prefilled, setPrefilled] = useState(false);
   useAssistantPrefill((params) => {
     if (params.get("mode") !== "identity") return;
@@ -488,6 +492,10 @@ export function IdentityWorkspace() {
     setUsername(savedReport.kind === "username" ? savedReport.target : "");
     setEmail(savedReport.kind === "email" ? savedReport.target : "");
     setPhone(savedReport.kind === "phone" ? savedReport.target : "");
+    if (savedReport.justification) {
+      setCaseRef(savedReport.justification.caseRef);
+      setPurpose(savedReport.justification.purpose);
+    }
     setDeepLinkNotice(`Menampilkan riwayat OSINT Identitas untuk ${savedReport.target}.`);
   });
 
@@ -537,6 +545,7 @@ export function IdentityWorkspace() {
     includeAi: boolean;
     email?: string;
     phone?: string;
+    justification: IdentityJustification;
   }): Promise<IdentityReport> {
     const response = await fetch("/api/modules/osint/identity", {
       method: "POST",
@@ -557,6 +566,11 @@ export function IdentityWorkspace() {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    const basis = parseJustification({ caseRef, purpose });
+    if (!basis.ok) {
+      setError(basis.message);
+      return;
+    }
     setLoading(true);
     setError(null);
     setExpandError(null);
@@ -571,7 +585,7 @@ export function IdentityWorkspace() {
         ? { target: e, kind: "email", phone: p || undefined }
         : { target: p, kind: "phone" };
     try {
-      setResult(await lookup({ ...payload, includeAi }));
+      setResult(await lookup({ ...payload, includeAi, justification: basis.value }));
     } catch (err) {
       setError(failure(err));
     } finally {
@@ -580,6 +594,14 @@ export function IdentityWorkspace() {
   }
 
   async function expand(node: IdentityNode) {
+    // An expansion belongs to the same case as the report it extends.
+    const basis = result?.justification
+      ? { ok: true as const, value: result.justification }
+      : parseJustification({ caseRef, purpose });
+    if (!basis.ok) {
+      setExpandError(`Perluasan dari ${node.label} memerlukan dasar pencarian: ${basis.message}`);
+      return;
+    }
     setExpandingId(node.id);
     setExpandError(null);
     try {
@@ -587,6 +609,7 @@ export function IdentityWorkspace() {
         target: node.label,
         kind: expansionKind(node),
         includeAi: false,
+        justification: basis.value,
       });
       setResult((current) => (current ? mergeExpansion(current, addition, node.id) : current));
     } catch (err) {
@@ -696,6 +719,14 @@ export function IdentityWorkspace() {
               akan digabungkan dalam graf yang sama.
             </p>
 
+            <IdentityBasisFields
+              caseRef={caseRef}
+              purpose={purpose}
+              onCaseRefChange={setCaseRef}
+              onPurposeChange={setPurpose}
+              disabled={loading}
+            />
+
             <IdentityToolPicker
               selected={tools}
               onChange={chooseTools}
@@ -752,6 +783,7 @@ export function IdentityWorkspace() {
 
       {result ? (
         <div data-assistant-result className="module-enter space-y-5">
+          {result.justification ? <IdentityBasisNote justification={result.justification} /> : null}
           <ProfilePanel report={result} />
           {expandError ? <ErrorStatePanel title="Perluasan gagal" message={expandError} /> : null}
           <IdentityGraph

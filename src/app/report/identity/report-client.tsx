@@ -225,6 +225,7 @@ export function IdentityReportDocument({ report: original, trust, analyst }: { r
         <span className="pr-pill"><Dot tone={tone} />{trust ? trust.label : "Belum dinilai"}</span>
         <p className="pr-meta"><span>Diperiksa <b>{dateTime(profile.checkedAt)}</b></span><span>Analis <b>{analyst}</b></span><span>Metode <b>{trust?.version ?? "—"}</b></span></p>
       </div>
+      {report.justification ? <p className="pr-meta"><span>Nomor kasus / surat tugas <b>{report.justification.caseRef}</b></span><span>Tujuan <b>{report.justification.purpose}</b></span></p> : null}
     </header>
 
     <div className="pr-hero pr-keep">

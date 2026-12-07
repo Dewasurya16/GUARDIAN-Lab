@@ -50,6 +50,12 @@ export interface ToolDefinition<S extends z.ZodRawShape = z.ZodRawShape> {
   confirmText?: (args: z.infer<z.ZodObject<S>>) => string;
   /** Sentence read aloud when a long job starts. */
   startText?: (args: z.infer<z.ZodObject<S>>) => string;
+  /**
+   * Why the call cannot run with these arguments, read aloud (e.g. a missing case reference); null to proceed.
+   * Checked after the schema and before role, risk and rate limits. Use it for arguments the model must ask the
+   * user for: a required field in the schema would be refused by the MCP SDK with an unreadable error.
+   */
+  validate?: (args: z.infer<z.ZodObject<S>>) => string | null;
   /** Hash or drop sensitive arguments before they reach the audit log. */
   auditArgs?: (args: z.infer<z.ZodObject<S>>) => Record<string, unknown>;
   run: (args: z.infer<z.ZodObject<S>>, ctx: ToolContext) => Promise<ToolRunResult>;
