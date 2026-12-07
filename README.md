@@ -135,6 +135,14 @@
    - Limits: 3 real searches per analyst per 10 minutes, 5,000 records per source, 1,000 printed rows.
    - Nara can open the page and fill the domain, and runs the search after "ya". The results area is marked `data-assistant-private`, so leaked data never reaches her page snapshot or Aivene.
 
+## Personal data safeguards (identity OSINT)
+
+Identity OSINT handles personal data of the people searched (UU 27/2022 PDP). Details: [docs/specs/identity-osint.md](docs/specs/identity-osint.md).
+
+- **Case reference and purpose are required** for every search (web form, Telegram `Kasus:`/`Tujuan:` lines, MCP `case_ref`/`purpose`). Both are written to the audit log and the history, and printed on the report.
+- **Retention:** history not attached to a case is deleted after `IDENTITY_HISTORY_RETENTION_DAYS` days (default 90), at server start and every 6 hours. Case evidence is kept.
+- **AI stays local by default:** the identity AI explanation uses local Ollama. Groq (abroad) is used only with `IDENTITY_AI_CLOUD_TRANSFER_APPROVED=true`, after the institution has a basis for cross-border transfer. `internal_sensitive` data never goes to a cloud model, also in `AI_ROUTING_MODE=cloud_only`.
+
 ## Quick Start (Local Development)
 
 ```bash

@@ -222,8 +222,31 @@ sumber DNS MX, GitHub, Gravatar serta StopForumSpam tampil "tidak tersedia". Pen
 | Maigret | 1 kali ulang per situs (lihat [maigret.md](./maigret.md)). |
 | Status pivot | "Batas waktu perluasan tercapai" hanya bila pencarian kontak benar-benar terpotong, bukan saat menunggu scan user-scanner email yang punya anggaran sendiri. |
 
+## Dasar pencarian (nomor kasus dan tujuan)
+
+Setiap pencarian wajib menyertakan **nomor kasus / surat tugas** (3–100 karakter) dan **tujuan** (10–300 karakter).
+Tanpa keduanya, pencarian tidak dijalankan (`422 JUSTIFICATION_REQUIRED` di API).
+
+| Kanal | Cara mengisi |
+|---|---|
+| Web | Kolom "Dasar pencarian (wajib)" di formulir. "Perluas dari node ini" memakai dasar laporan yang sedang dibuka. |
+| Telegram | Baris `Kasus:` dan `Tujuan:` di bawah username/email/nomor. |
+| MCP / Nara | Argumen `case_ref` dan `purpose` di `osint_identity_lookup`; bila kosong, Nara meminta keduanya. |
+
+Keduanya dicatat di metadata log audit (`caseRef`, `purpose`) dan payload riwayat, dan tampil di hasil, ringkasan
+Telegram, serta laporan cetak. Dasar hukum (UU PDP Pasal 20) ditetapkan di tingkat instansi (DPIA / rekam pemrosesan).
+
+## Retensi riwayat
+
+Riwayat OSINT Identitas yang **tidak** dilampirkan ke kasus dihapus setelah `IDENTITY_HISTORY_RETENTION_DAYS` hari
+(bawaan 90, rentang 1–3650; nilai di luar rentang memakai 90). Penghapusan berjalan saat server mulai lalu tiap 6 jam
+(`src/instrumentation.ts`) dan dicatat `identity_history_purged` (jumlah, batas hari, cutoff) di log audit. Riwayat yang
+menjadi bukti kasus disimpan bersama kasusnya; riwayat modul lain tidak tersentuh.
+
 ## Privasi
 
+- Penjelasan AI berjalan di Ollama lokal. Groq (luar negeri) hanya dipakai bila `IDENTITY_AI_CLOUD_TRANSFER_APPROVED=true`,
+  setelah instansi memiliki dasar transfer data pribadi ke luar negeri (UU PDP Pasal 56).
 - Audit log hanya mencatat jumlah pivot (`emails`, `phones`, `skipped`), bukan nilai kontak.
 - Pivot tidak menambahkan nilai kontak ke data AI; AI hanya menerima ID node email/nomor dan label hubungannya.
   (Bio GitHub yang sudah dikirim ke AI sebelum fitur ini tetap dapat memuat kontak yang ditulis pemilik akun.)
