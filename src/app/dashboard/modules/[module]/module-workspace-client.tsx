@@ -117,11 +117,11 @@ function QueueDispatchWorkspace({
     { code: string; title: string; subtitle: string; policy: string }
   > = {
     "malware-scan": {
-      code: "Module 02 // Isolated Sandbox",
-      title: "Malware & File Scan (Worker Terisolasi)",
+      code: "Module 02 // Analisis Statis",
+      title: "Malware & File Scan (Analisis Statis)",
       subtitle:
-        "Kirim metadata file karantina dan hash SHA-256 ke antrean worker ClamAV/YARA tanpa mengeksekusi berkas di server web.",
-      policy: "Isolasi Quarantine Bucket + Validasi SHA-256 64-Hex",
+        "Unggah berkas atau tempel hash SHA-256. Berkas dianalisis statis di memori server (struktur biner, PE, string, reputasi hash) tanpa pernah dijalankan atau disimpan.",
+      policy: "Tanpa eksekusi · Berkas tidak disimpan · Maks. 25 MB",
     },
     "web-security": {
       code: "Module 03 // Web Perimeter",

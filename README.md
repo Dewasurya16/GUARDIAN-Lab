@@ -7,7 +7,7 @@
 1. **Threat OSINT & Phishing (`/dashboard/modules/osint-phishing`)**
    - DNS A/AAAA/MX/TXT, RDAP, SPF/DKIM/DMARC, typosquatting, SSRF guard, plus **URLhaus (abuse.ch)** & **VirusTotal v3** enrichment and AI SOC summary.
 2. **Malware & File Scan (`/dashboard/modules/malware-scan`)**
-   - In-browser Drag & Drop **SHA-256** hashing (zero executable bytes uploaded to web server), static filename heuristics, **MalwareBazaar (abuse.ch)**, and **VirusTotal v3 (70+ AV engines)**.
+   - Drag & Drop upload (max 25 MB) or a pasted **SHA-256**: files are uploaded to the server, analysed statically in memory (magic bytes, entropy, PE headers, ZIP/document metadata, strings) and never executed; the file itself is not stored (the scan report is kept in history). Hash reputation from **MalwareBazaar (abuse.ch)**, **ThreatFox** and **VirusTotal v3 (70+ AV engines)**; only the SHA-256 leaves the server, and the analyst can switch that off. There is no sandbox: dynamic analysis is not performed.
 3. **Web Security Scan (`/dashboard/modules/web-security`)**
    - SSRF-guarded real HTTP Security Headers grading (`A–F`), `node:tls` SSL/TLS certificate inspection, and **urlscan.io** intelligence.
 4. **OS Hardening Audit (`/dashboard/modules/os-hardening`)**

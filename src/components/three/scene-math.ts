@@ -28,7 +28,7 @@ export function createOrbitalModuleNodes(radius = 2.35): OrbitalModuleNode[] {
     },
     {
       moduleKey: "malware-scan",
-      label: "Malware Sandbox",
+      label: "Malware Scan",
       colorHex: 0x9c6b27,
       theta: 1.92,
       phi: 1.38,
