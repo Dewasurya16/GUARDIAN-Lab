@@ -146,26 +146,23 @@ describe("Data Classification & RFC1918 Guard (src/lib/ai/hybrid-router.ts)", ()
     expect(invokeTarget.mock.calls[0]?.[0]?.provider).toBe("ollama");
   });
 
-  it("routes all payloads to Groq with OpenRouter failover when AI_ROUTING_MODE=cloud_only", async () => {
-    const cloudOnlyConfig: HybridRouterConfig = {
-      ...BASE_ROUTER_CONFIG,
-      routingMode: "cloud_only",
-      cloudProvider: "groq",
-      geminiApiKey: undefined,
-      groqApiKey: "test-groq-key",
-      openrouterApiKey: "test-openrouter-key",
-      openrouterModel: "google/gemini-2.0-flash-001",
-    };
+  const CLOUD_ONLY_CONFIG: HybridRouterConfig = {
+    ...BASE_ROUTER_CONFIG,
+    routingMode: "cloud_only",
+    cloudProvider: "groq",
+    geminiApiKey: undefined,
+    groqApiKey: "test-groq-key",
+    openrouterApiKey: "test-openrouter-key",
+    openrouterModel: "google/gemini-2.0-flash-001",
+  };
 
+  it("routes public_ioc to Groq with OpenRouter failover when AI_ROUTING_MODE=cloud_only", async () => {
     const decision = classifyAndResolveRoute(
-      {
-        declaredClassification: "internal_sensitive",
-        contentToInspect: "Alert on internal host 10.10.1.25",
-      },
-      cloudOnlyConfig,
+      { declaredClassification: "public_ioc", contentToInspect: "Domain evil-login.example flagged by URLhaus" },
+      CLOUD_ONLY_CONFIG,
     );
 
-    expect(decision.effectiveClassification).toBe("internal_sensitive");
+    expect(decision.effectiveClassification).toBe("public_ioc");
     expect(decision.primary.provider).toBe("groq");
     expect(decision.fallback?.provider).toBe("openrouter");
 
@@ -178,16 +175,51 @@ describe("Data Classification & RFC1918 Guard (src/lib/ai/hybrid-router.ts)", ()
 
     const outcome = await executeWithHybridRouter(
       {
-        declaredClassification: "internal_sensitive",
-        contentToInspect: "Alert on internal host 10.10.1.25",
+        declaredClassification: "public_ioc",
+        contentToInspect: "Domain evil-login.example flagged by URLhaus",
         runWithTarget: invokeTarget,
       },
-      cloudOnlyConfig,
+      CLOUD_ONLY_CONFIG,
     );
 
     expect(invokeTarget).toHaveBeenCalledTimes(2);
     expect(outcome.routedTarget.provider).toBe("openrouter");
     expect(outcome.fallbackUsed).toBe(true);
     expect(outcome.value).toEqual({ verdict: "ok-from-openrouter" });
+  });
+
+  it("keeps internal_sensitive payloads on local Ollama even when AI_ROUTING_MODE=cloud_only", async () => {
+    const declared = classifyAndResolveRoute(
+      { declaredClassification: "internal_sensitive", contentToInspect: "Laporan berkas tanpa indikator jaringan" },
+      CLOUD_ONLY_CONFIG,
+    );
+    expect(declared.primary.provider).toBe("ollama");
+    expect(declared.fallback).toBeNull();
+
+    // A public_ioc payload carrying a private address is escalated and kept local too.
+    const escalated = classifyAndResolveRoute(
+      { declaredClassification: "public_ioc", contentToInspect: "Alert on internal host 10.10.1.25" },
+      CLOUD_ONLY_CONFIG,
+    );
+    expect(escalated.effectiveClassification).toBe("internal_sensitive");
+    expect(escalated.primary.provider).toBe("ollama");
+    expect(escalated.fallback).toBeNull();
+
+    const invokeTarget = vi.fn(async () => {
+      throw new Error("connect ECONNREFUSED 127.0.0.1:11434");
+    });
+
+    await expect(
+      executeWithHybridRouter(
+        {
+          declaredClassification: "internal_sensitive",
+          contentToInspect: "Laporan berkas tanpa indikator jaringan",
+          runWithTarget: invokeTarget,
+        },
+        CLOUD_ONLY_CONFIG,
+      ),
+    ).rejects.toMatchObject({ name: "HybridRouterError", code: "LOCAL_MODEL_UNAVAILABLE" });
+    expect(invokeTarget).toHaveBeenCalledTimes(1);
+    expect(invokeTarget.mock.calls[0]?.[0]).toMatchObject({ provider: "ollama" });
   });
 });

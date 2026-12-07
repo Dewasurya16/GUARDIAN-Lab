@@ -301,6 +301,26 @@ export function classifyAndResolveRoute(
       ? "internal_sensitive"
       : "public_ioc";
 
+  const ollamaTarget = buildOllamaTarget(config);
+  // Checked before the routing mode: cloud_only chooses the provider for public data only. Sensitive or
+  // private-network payloads never leave the host, whatever the mode (UU PDP Pasal 56; review finding T3).
+  const mustForceLocal = effectiveClassification === "internal_sensitive";
+
+  if (mustForceLocal) {
+    return {
+      declaredClassification: input.declaredClassification,
+      effectiveClassification: "internal_sensitive",
+      escalatedFromPublic,
+      primary: ollamaTarget,
+      // Never allow cloud fallback for sensitive or private-network payloads.
+      fallback: null,
+      sensitiveReport,
+      routeReason: escalatedFromPublic
+        ? `Auto-escalated from public_ioc to local Ollama: ${sensitiveReport.reasons.join("; ")}`
+        : `Declared internal_sensitive; locked strictly to local Ollama${routingMode === "cloud_only" ? " (cloud_only mode never applies to sensitive data)" : ""}.`,
+    };
+  }
+
   if (routingMode === "cloud_only") {
     const primaryCloud =
       resolveConfiguredCloudTarget(config) ??
@@ -328,24 +348,6 @@ export function classifyAndResolveRoute(
       routeReason: fallbackCloud
         ? `Cloud-only mode active: routed to ${primaryCloud.provider} with ${fallbackCloud.provider} fallback.`
         : `Cloud-only mode active: routed directly to ${primaryCloud.provider}.`,
-    };
-  }
-
-  const ollamaTarget = buildOllamaTarget(config);
-  const mustForceLocal = effectiveClassification === "internal_sensitive";
-
-  if (mustForceLocal) {
-    return {
-      declaredClassification: input.declaredClassification,
-      effectiveClassification: "internal_sensitive",
-      escalatedFromPublic,
-      primary: ollamaTarget,
-      // Never allow cloud fallback for sensitive or private-network payloads.
-      fallback: null,
-      sensitiveReport,
-      routeReason: escalatedFromPublic
-        ? `Auto-escalated from public_ioc to local Ollama: ${sensitiveReport.reasons.join("; ")}`
-        : "Declared internal_sensitive; locked strictly to local Ollama.",
     };
   }
 
@@ -402,9 +404,7 @@ export async function executeWithHybridRouter<T>(
     const errorMessage =
       primaryError instanceof Error ? primaryError.message : String(primaryError);
     const routingMode: AiRoutingMode = config.routingMode ?? "hybrid";
-    const mustFailClosedLocal =
-      routingMode === "hybrid" &&
-      decision.effectiveClassification === "internal_sensitive";
+    const mustFailClosedLocal = decision.effectiveClassification === "internal_sensitive";
 
     if (mustFailClosedLocal || !decision.fallback) {
       routerLogger.error(
