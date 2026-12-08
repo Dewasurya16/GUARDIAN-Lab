@@ -39,6 +39,12 @@ beforeEach(() => {
 });
 
 describe("GET /api/modules/jobs", () => {
+  it("leaves identity OSINT lookups out of the history, including ones stored before they stopped being kept", async () => {
+    mocks.listJobs.mockReturnValue([{ ...row("osint", 10, "benign"), queue_name: "guardians-identity", module: "osint_phishing" }, row("a", 95, "malicious")]);
+    const body = await (await get()).json();
+    expect(body.data.map((job: { id: string }) => job.id)).toEqual(["a"]);
+  });
+
   it("requires an analyst session", async () => {
     mocks.auth.mockResolvedValue({ status: "unauthenticated" });
     expect((await get()).status).toBe(401);

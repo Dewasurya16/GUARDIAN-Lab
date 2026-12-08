@@ -1,8 +1,6 @@
 "use client";
 
-import Link from "next/link";
 import React, { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { DeepLinkScanNotice } from "@/components/scan-history/deep-link-banner";
 import {
   ModuleVisualStage,
   type ModuleStageState,
@@ -14,7 +12,6 @@ import { identityEdgePath, layoutIdentityGraph } from "@/features/identity-osint
 import { expansionKind, isExpandable, mergeExpansion } from "@/features/identity-osint/graph-merge";
 import { TOOL_PRESETS, estimateSeconds, formatEstimate, toolSelectionText, type IdentityToolId } from "@/features/identity-osint/tools";
 import type { EvidenceLevel, IdentityNode, IdentityReport } from "@/features/identity-osint/types";
-import { useDeepLinkedScan } from "@/features/scan-history/use-deep-linked-scan";
 import { AccountActivityDetails, InstagramBotDetails } from "./account-analysis-panel";
 import { IdentityAiPanel, reviewLabels } from "./identity-ai-panel";
 import { MapsPanel } from "./places-map";
@@ -478,18 +475,6 @@ export function IdentityWorkspace() {
   const [result, setResult] = useState<IdentityReport | null>(null);
   const [expandingId, setExpandingId] = useState<string | null>(null);
   const [expandError, setExpandError] = useState<string | null>(null);
-  const [deepLinkNotice, setDeepLinkNotice] = useState<string | null>(null);
-
-  const { loadingDeepLink, deepLinkError } = useDeepLinkedScan((job) => {
-    const savedReport = job.result?.identityReport as IdentityReport | undefined;
-    if (!savedReport) return;
-    setError(null);
-    setResult(savedReport);
-    setUsername(savedReport.kind === "username" ? savedReport.target : "");
-    setEmail(savedReport.kind === "email" ? savedReport.target : "");
-    setPhone(savedReport.kind === "phone" ? savedReport.target : "");
-    setDeepLinkNotice(`Menampilkan riwayat OSINT Identitas untuk ${savedReport.target}.`);
-  });
 
   useEffect(() => {
     const jobId = new URLSearchParams(window.location.search).get("assistantJob");
@@ -560,7 +545,6 @@ export function IdentityWorkspace() {
     setLoading(true);
     setError(null);
     setExpandError(null);
-    setDeepLinkNotice(null);
     setResult(null);
     const u = username.trim().replace(/^@/, "");
     const e = email.trim();
@@ -606,11 +590,6 @@ export function IdentityWorkspace() {
   return (
     <div className="space-y-6">
       <PrefillNotice show={prefilled} />
-      <DeepLinkScanNotice
-        loading={loadingDeepLink}
-        error={deepLinkError}
-        notice={deepLinkNotice}
-      />
 
       {/* Editorial Module Header */}
       <header className="module-enter flex flex-col gap-3 border-b border-hairline pb-5 sm:flex-row sm:items-end sm:justify-between">
@@ -626,14 +605,6 @@ export function IdentityWorkspace() {
             dan tinjau keterkaitannya dalam satu graf bukti yang transparan.
           </p>
         </div>
-
-        <Link
-          href="/dashboard/riwayat"
-          className="btn-editorial-secondary inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-md px-3.5 text-xs font-semibold transition"
-        >
-          <span>Riwayat Scan</span>
-          <span aria-hidden="true">&rarr;</span>
-        </Link>
       </header>
 
       {/* 12-Column Asymmetric Hero: Form (7 cols) + Live 3D Constellation Stage (5 cols) */}
@@ -716,7 +687,7 @@ export function IdentityWorkspace() {
               <span>{loading ? "Menganalisis Sumber Publik..." : "Cari Bukti Identitas"}</span>
             </button>
             <span className="font-mono-data text-[11px] text-stone">
-              Tercatat otomatis di Riwayat Scan
+              Hasil tidak disimpan ke Riwayat Scan
             </span>
           </div>
         </form>

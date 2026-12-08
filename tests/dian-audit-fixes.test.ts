@@ -89,9 +89,8 @@ describe("Dian Bug #5: resultJobQueryFor scopes each module to its own queue/mod
     expect(resultJobQueryFor("/dashboard/modules/phishing")).toBe(
       "queue=guardians-osint&limit=1",
     );
-    expect(resultJobQueryFor("/dashboard/modules/osint")).toBe(
-      "queue=guardians-identity&limit=1",
-    );
+    // OSINT lookups are not kept as scan jobs, so there is nothing to look up.
+    expect(resultJobQueryFor("/dashboard/modules/osint")).toBeNull();
     expect(resultJobQueryFor("/dashboard/modules/data-breach")).toBe(
       "queue=guardians-data-breach&limit=1",
     );

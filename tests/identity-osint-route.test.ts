@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { IdentityReport } from "@/features/identity-osint/types";
 
-const mocks = vi.hoisted(() => ({ auth: vi.fn(), lookup: vi.fn(), audit: vi.fn(), ai: vi.fn(), activity: vi.fn(), abuse: vi.fn() }));
+const mocks = vi.hoisted(() => ({ auth: vi.fn(), lookup: vi.fn(), audit: vi.fn(), ai: vi.fn(), activity: vi.fn(), abuse: vi.fn(), record: vi.fn() }));
+vi.mock("@/features/soc-workspace/scan-history", () => ({ recordCompletedScanJob: mocks.record }));
 vi.mock("@/lib/tools/abuse-reports", () => ({ checkAbuseReports: mocks.abuse }));
 vi.mock("@/lib/tools/account-activity", () => ({ enrichAccountActivity: mocks.activity }));
 vi.mock("@/lib/auth/session", () => ({ getCurrentAnalystSession: mocks.auth }));
@@ -24,6 +25,12 @@ beforeEach(() => {
 });
 
 describe("identity endpoint access and audit", () => {
+  it("keeps no scan history: the result goes back to the analyst and only the audit entry stays", async () => {
+    expect((await POST(request())).status).toBe(200);
+    expect(mocks.record).not.toHaveBeenCalled();
+    expect(mocks.audit).toHaveBeenCalledOnce();
+  });
+
   it("calculates account scores independently of the AI service", async () => {
     mocks.activity.mockImplementation(async data => {
       data.nodes.push({id:"x",kind:"profile",label:"X",url:"https://x.com/example",source:"Test",evidence:"candidate",detail:"Test",activity:{source:"Test",sourceUrl:"https://x.com/example",checkedAt:report.checkedAt,createdAt:"2025-01-01",accountAgeDays:400,totalPosts:1000,sampleKind:"posts",sampleSize:30,windowHours:29,postsPerDay:24,medianIntervalMinutes:60,intervalVariation:0,sampledTimestamps:[],limitations:[]}});

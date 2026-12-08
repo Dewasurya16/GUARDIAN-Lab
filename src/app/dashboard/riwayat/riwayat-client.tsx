@@ -25,8 +25,8 @@ import type {
   ScanSummaryModule,
 } from "@/features/scan-history/summarize";
 
+// OSINT Identitas is not here: its lookups are not kept as history.
 const ACTIVE_FEATURE_TABS: readonly ScanSummaryModule[] = [
-  "identity_osint",
   "osint_phishing",
   "qr_phishing",
   "malware_scan",
@@ -223,9 +223,9 @@ export function RiwayatClient({
             Riwayat Scan
           </h1>
           <p className="mt-1 max-w-3xl text-sm text-stone">
-            Seluruh riwayat dari OSINT Identitas, Phishing &amp; Email, QR Phishing,
-            Malware, Web Security, OS Hardening, dan Data Breach dipisahkan rapi per
-            fitur (10 baris per halaman). Klik temuan untuk langsung membuka hasilnya di
+            Seluruh riwayat dari Phishing &amp; Email, QR Phishing, Malware, Web
+            Security, OS Hardening, dan Data Breach dipisahkan rapi per fitur (10 baris
+            per halaman). Pencarian OSINT Identitas tidak disimpan di sini. Klik temuan untuk langsung membuka hasilnya di
             halaman fitur terkait.
           </p>
           <div className="mt-3 max-w-md">

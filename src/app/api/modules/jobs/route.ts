@@ -15,6 +15,10 @@ export const runtime = "nodejs";
 
 const jobsLogger = createChildLogger({ route: "/api/modules/jobs" });
 
+// Identity OSINT lookups are no longer kept as history (2026-12-08). Rows stored before that stay in the table
+// but are left out here, so the history, its CSV and Dian never show them.
+const UNLISTED_QUEUE = "guardians-identity";
+
 // Severity is derived from each row's result, so with a severity filter the newest
 // SEVERITY_WINDOW rows are summarized first and the limit is applied afterwards.
 const SEVERITY_WINDOW = 500;
@@ -103,7 +107,7 @@ export async function GET(request: Request) {
       queue: queueFilter,
       limit: fetchLimit,
       requestedBy,
-    });
+    }).filter((row) => row.queue_name !== UNLISTED_QUEUE);
     return NextResponse.json({ requestId, data: await withSummaries(requestId, rows, severity, limit) }, { status: 200 });
   }
 
@@ -114,6 +118,7 @@ export async function GET(request: Request) {
       .select(
         "id, incident_id, queue_name, bullmq_job_id, module, status, payload, result, created_at, completed_at",
       )
+      .neq("queue_name", UNLISTED_QUEUE)
       .order("created_at", { ascending: false })
       .limit(fetchLimit);
 

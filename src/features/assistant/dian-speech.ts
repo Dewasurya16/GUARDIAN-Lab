@@ -201,7 +201,6 @@ const RESULT_JOB_QUERY: Record<string, string> = {
   "web-security": "queue=guardians-web-security&limit=1",
   "os-hardening": "module=os_hardening&limit=1",
   phishing: "queue=guardians-osint&limit=1",
-  osint: "queue=guardians-identity&limit=1",
   "data-breach": "queue=guardians-data-breach&limit=1",
 };
 
